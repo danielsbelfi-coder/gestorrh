@@ -44,7 +44,12 @@ function textoJornada(contrato, jornada) {
     const parcial = contrato.tipo_jornada === "parcial" ? " Se trata de una jornada parcial, regida por los artículos 40 bis y siguientes del Código del Trabajo." : ""
     // Con jornada asignada se imprime la distribución diaria (art. 10 N° 5 del Código del Trabajo).
     if (jornada?.dias) {
-        return `${clausulaDistribucion(jornada, contrato.horas_semanales)}${parcial} El tiempo de colación no se considerará trabajado para computar la duración de la jornada, conforme al artículo 34 del Código del Trabajo.`
+        // Paquete AK: colación imputable a la jornada (resolución del sistema excepcional o acuerdo de las partes).
+        const imputable = jornada.dias.some((d) => d.colacion_imputable === true)
+        const colacion = imputable
+            ? ` El tiempo de colación se considerará trabajado y se imputará a la jornada${jornada.tipo === "excepcional" && jornada.resolucion_numero ? `, conforme a la Resolución N° ${jornada.resolucion_numero} de la Dirección del Trabajo` : ""}.`
+            : " El tiempo de colación no se considerará trabajado para computar la duración de la jornada, conforme al artículo 34 del Código del Trabajo."
+        return `${clausulaDistribucion(jornada, contrato.horas_semanales)}${parcial}${colacion}`
     }
     return `La jornada ordinaria de trabajo será de ${Number(contrato.horas_semanales)} horas semanales, distribuidas en ${contrato.dias_trabajados} días a la semana.${parcial} La jornada diaria se interrumpirá por el tiempo destinado a colación, que no se considerará trabajado para computar la duración de la jornada, conforme al artículo 34 del Código del Trabajo.`
 }

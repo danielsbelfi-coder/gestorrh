@@ -11,7 +11,7 @@
 //      inasistencias, los días fuera del contrato y los de otra jornada (anexo dentro del ciclo).
 // 2) Art. 31: en el 22 bis la jornada ordinaria más la extraordinaria no puede pasar de 52 horas en la semana.
 
-const { diaDelCiclo, numeroDelCiclo, minutosDelTurno } = require("../contratos/jornada_legal.js")
+const { diaDelCiclo, numeroDelCiclo, minutosDelTurno, colacionDescontable } = require("../contratos/jornada_legal.js")
 const { jornadaEn, TIPOS_DIA_COMPLETO } = require("./libro_asistencia.js")
 
 const MAXIMO_SEMANAL_22_BIS = 52
@@ -24,7 +24,7 @@ function sumarDias(fecha, dias) {
 }
 
 function minutosOrdinarios(dia) {
-    return minutosDelTurno(dia) - Number(dia.colacion ?? 0)
+    return minutosDelTurno(dia) - colacionDescontable(dia)
 }
 
 // Promedio semanal pactado del ciclo, en minutos.

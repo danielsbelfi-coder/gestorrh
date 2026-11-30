@@ -707,7 +707,9 @@ function horasDelDia(dia) {
     }
     // Turno que cruza la medianoche (salida anterior a la entrada): termina al día siguiente.
     const minutos = fin - inicio + (fin < inicio ? 1440 : 0)
-    return Math.round(((minutos - Number(dia.colacion ?? 0)) / 60) * 100) / 100
+    // Paquete AK: colación imputable a la jornada: se registra, pero cuenta como tiempo trabajado.
+    const colacion = dia.colacion_imputable === true ? 0 : Number(dia.colacion ?? 0)
+    return Math.round(((minutos - colacion) / 60) * 100) / 100
 }
 
 // Distribución en una línea. Semanal: «Lunes a jueves de 8:00 a 18:00; viernes de 8:00 a 17:00 · colación 60 min».
@@ -734,7 +736,8 @@ function textoDistribucion(dias, tipo = "semanal") {
     const cruza = (g) => minutosDeHora(g.salida) < minutosDeHora(g.entrada)
     const tramos = grupos.map((g) => g.trabaja ? `${nombre(g)} de ${hora(g.entrada)} a ${hora(g.salida)}${cruza(g) ? " (día sig.)" : ""}` : `${nombre(g)} descanso`)
     const colaciones = [...new Set(grupos.filter((g) => g.trabaja).map((g) => g.colacion))]
-    const texto = `${tramos.join("; ")}${colaciones.length === 1 ? ` · colación ${colaciones[0]} min` : ""}`
+    const imputable = dias.some((d) => d.colacion_imputable === true) ? " imputable" : ""
+    const texto = `${tramos.join("; ")}${colaciones.length === 1 ? ` · colación ${colaciones[0]} min${imputable}` : imputable ? " · colación imputable" : ""}`
     return texto.charAt(0).toUpperCase() + texto.slice(1)
 }
 

@@ -15,7 +15,7 @@ function validarNombre(nombre) {
     return texto
 }
 
-const CAMPOS_CICLO = ["tipo", "ciclo_dias", "inicio_ciclo", "resolucion_numero", "resolucion_fecha", "resolucion_vigencia_hasta", "horas_mensuales", "dias_trabajados", "festivos", "festivo_compensacion"]
+const CAMPOS_CICLO = ["colacion_imputable", "tipo", "ciclo_dias", "inicio_ciclo", "resolucion_numero", "resolucion_fecha", "resolucion_vigencia_hasta", "horas_mensuales", "dias_trabajados", "festivos", "festivo_compensacion"]
 
 // Paquete AD: festivos que caen en un día de trabajo. «turno»: se trabajan según la jornada (art. 38: exceptuados del
 // descanso o sistemas de turnos) y cada uno se compensa con un día de descanso o se paga con recargo (art. 38 inc. 5°).

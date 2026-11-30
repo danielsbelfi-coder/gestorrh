@@ -14,7 +14,7 @@
 // - Cada marca indica el recargo de sus horas extra: 50 % (por defecto) o 100 % (por trato o contrato). Los totales
 //   separan minutos_extra_50 y minutos_extra_100 (16-11-2026: las horas extra del mes solo se registran aquí).
 
-const { diaDelCiclo, minutosDelTurno } = require("../contratos/jornada_legal.js")
+const { diaDelCiclo, minutosDelTurno, colacionDescontable } = require("../contratos/jornada_legal.js")
 
 const TOLERANCIA_MINUTOS = 5
 const MAXIMO_EXTRA_DIARIO = 120
@@ -61,6 +61,11 @@ function enLicencia(licencias, fecha) {
     return (licencias ?? []).some((l) => String(l.fecha_inicio).slice(0, 10) <= fecha && String(l.fecha_termino).slice(0, 10) >= fecha)
 }
 
+// Paquete AK: marca de colación imputable que acompaña a la colación del día esperado.
+function imputable(dia) {
+    return dia?.colacion_imputable === true ? { colacion_imputable: true } : {}
+}
+
 function esperadoDelDia({ fecha, desde, hasta, tramosJornada, feriados, licencias }) {
     if (fecha < desde || (hasta && fecha > hasta)) {
         return { tipo: "fuera_contrato" }
@@ -77,7 +82,7 @@ function esperadoDelDia({ fecha, desde, hasta, tramosJornada, feriados, licencia
         if (jornada !== null && jornada.tipo !== "art25" && jornada.festivos === "turno") {
             const delTurno = diaDelCiclo(jornada, fecha)
             if (delTurno?.trabaja) {
-                const laboral = { tipo: "laboral", entrada: delTurno.entrada, salida: delTurno.salida, colacion: Number(delTurno.colacion ?? 0), festivo: true, nombre: feriado.nombre }
+                const laboral = { tipo: "laboral", entrada: delTurno.entrada, salida: delTurno.salida, colacion: Number(delTurno.colacion ?? 0), ...imputable(delTurno), festivo: true, nombre: feriado.nombre }
                 return minutosDe(delTurno.salida) < minutosDe(delTurno.entrada) ? { ...laboral, cruza: true } : laboral
             }
         }
@@ -88,7 +93,7 @@ function esperadoDelDia({ fecha, desde, hasta, tramosJornada, feriados, licencia
         // Colación: la de ese día si la jornada lo trabaja (un viernes corto sin colación no descuenta nada);
         // si no, la más frecuente de la plantilla, como en un día libre.
         const colacion = delDia?.trabaja ? Number(delDia.colacion ?? 0) : colacionHabitual(dias)
-        return { tipo: "feriado", nombre: feriado.nombre, colacion, enJornada: dias === null || jornada?.tipo === "art25" ? null : Boolean(delDia?.trabaja) }
+        return { tipo: "feriado", nombre: feriado.nombre, colacion, ...imputable(dias?.find((d) => d.trabaja)), enJornada: dias === null || jornada?.tipo === "art25" ? null : Boolean(delDia?.trabaja) }
     }
     if (dias === null) {
         return { tipo: "sin_horario" }
@@ -99,9 +104,9 @@ function esperadoDelDia({ fecha, desde, hasta, tramosJornada, feriados, licencia
     }
     const dia = diaDelCiclo(jornada, fecha)
     if (!dia || !dia.trabaja) {
-        return { tipo: "libre", colacion: colacionHabitual(dias) }
+        return { tipo: "libre", colacion: colacionHabitual(dias), ...imputable(dias.find((d) => d.trabaja)) }
     }
-    const laboral = { tipo: "laboral", entrada: dia.entrada, salida: dia.salida, colacion: Number(dia.colacion ?? 0) }
+    const laboral = { tipo: "laboral", entrada: dia.entrada, salida: dia.salida, colacion: Number(dia.colacion ?? 0), ...imputable(dia) }
     // Turno que termina al día siguiente (paquete U).
     return minutosDe(dia.salida) < minutosDe(dia.entrada) ? { ...laboral, cruza: true } : laboral
 }
@@ -178,7 +183,7 @@ function calcularLibro({ anio, mes, desde, hasta = null, tramosJornada = [], fer
         if (m.tipo === "domingo_libre" && m.estado_aprobacion === "aprobada" && m.fecha_reemplazo) {
             const domingo = esperadoDelDia({ fecha: String(m.fecha).slice(0, 10), desde, hasta, tramosJornada, feriados, licencias })
             if (domingo.tipo === "laboral") {
-                reemplazos.set(String(m.fecha_reemplazo).slice(0, 10), { tipo: "laboral", entrada: domingo.entrada, salida: domingo.salida, colacion: domingo.colacion, ...(domingo.cruza ? { cruza: true } : {}), reemplazo: true })
+                reemplazos.set(String(m.fecha_reemplazo).slice(0, 10), { tipo: "laboral", entrada: domingo.entrada, salida: domingo.salida, colacion: domingo.colacion, ...imputable(domingo), ...(domingo.cruza ? { cruza: true } : {}), reemplazo: true })
             }
         }
     }
@@ -227,8 +232,8 @@ function calcularLibro({ anio, mes, desde, hasta = null, tramosJornada = [], fer
             if (aprobada) {
                 fila.esperadoOriginal = esperado
                 fila.esperado = marca.tipo === "festivo_libre"
-                    ? { tipo: "feriado", nombre: esperado.nombre, colacion: esperado.colacion, enJornada: true }
-                    : { tipo: "libre", colacion: esperado.colacion, compensatorio: true }
+                    ? { tipo: "feriado", nombre: esperado.nombre, colacion: esperado.colacion, ...imputable(esperado), enJornada: true }
+                    : { tipo: "libre", colacion: esperado.colacion, ...imputable(esperado), compensatorio: true }
                 if (marca.tipo === "descanso_compensatorio") {
                     totales.dias_descanso_compensatorio++
                 }
@@ -245,7 +250,7 @@ function calcularLibro({ anio, mes, desde, hasta = null, tramosJornada = [], fer
             }
             if (aprobada) {
                 fila.esperadoOriginal = esperado
-                fila.esperado = { tipo: "libre", colacion: esperado.colacion, domingoLibre: true }
+                fila.esperado = { tipo: "libre", colacion: esperado.colacion, ...imputable(esperado), domingoLibre: true }
                 const reemplazo = marca.fecha_reemplazo ? String(marca.fecha_reemplazo).slice(0, 10) : null
                 if (reemplazo !== null && !reemplazos.has(reemplazo)) {
                     fila.advertencias.push("El día de reemplazo no está en el libro o no es un día libre: no se considera el reemplazo")
@@ -263,7 +268,7 @@ function calcularLibro({ anio, mes, desde, hasta = null, tramosJornada = [], fer
             }
             if (aprobada) {
                 fila.esperadoOriginal = esperado
-                fila.esperado = { tipo: "libre", colacion: esperado.colacion, sabado38bis: true }
+                fila.esperado = { tipo: "libre", colacion: esperado.colacion, ...imputable(esperado), sabado38bis: true }
                 totales.sabados_38bis++
             }
             return fila
@@ -308,7 +313,7 @@ function calcularLibro({ anio, mes, desde, hasta = null, tramosJornada = [], fer
             }
             // Una salida anterior a la entrada es del día siguiente (paquete U).
             const salida = despuesDe(salidaMarca, entrada)
-            fila.minutosExtra = Math.max(0, salida - entrada - esperado.colacion)
+            fila.minutosExtra = Math.max(0, salida - entrada - colacionDescontable(esperado))
             fila.advertencias.push(`Trabajó en día ${esperado.tipo === "feriado" ? "feriado" : "libre"}: todas las horas se proponen como extra; revisar antes de aprobar`)
         } else {
             const calculo = calcularDiaLaboral(esperado, marca)
@@ -349,7 +354,7 @@ function calcularLibro({ anio, mes, desde, hasta = null, tramosJornada = [], fer
         fila.festivoTrabajado = true
         totales.festivos_trabajados++
         if (jornadaEn(tramosJornada, fila.fecha)?.festivo_compensacion === "pago") {
-            const ordinarios = minutosDelTurno(fila.esperado) - Number(fila.esperado.colacion ?? 0)
+            const ordinarios = minutosDelTurno(fila.esperado) - colacionDescontable(fila.esperado)
             totales.minutos_festivo_pago += Math.max(0, ordinarios - (fila.cuenta ? fila.minutosDescuento : 0))
         } else {
             fila.festivoPorCompensar = true
@@ -373,7 +378,7 @@ function calcularLibro({ anio, mes, desde, hasta = null, tramosJornada = [], fer
                 continue
             }
             totales.domingos_trabajados++
-            const ordinarios = minutosDelTurno(fila.esperado) - Number(fila.esperado.colacion ?? 0)
+            const ordinarios = minutosDelTurno(fila.esperado) - colacionDescontable(fila.esperado)
             totales.minutos_domingo_ordinarios += Math.max(0, ordinarios - (fila.cuenta ? fila.minutosDescuento : 0))
         } else if (tipo === "libre" || tipo === "feriado") {
             if (fila.cuenta && fila.minutosExtra > 0) {

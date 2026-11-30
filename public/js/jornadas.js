@@ -107,8 +107,14 @@ function leerDias() {
         trabaja: fila.querySelector(".trabaja").checked,
         entrada: fila.querySelector(".entrada").value,
         salida: fila.querySelector(".salida").value,
-        colacion: Number(fila.querySelector(".colacion").value || 0)
+        colacion: Number(fila.querySelector(".colacion").value || 0),
+        ...colacionImputable()
     }))
+}
+
+// Paquete AK: la marca va en cada día de la jornada.
+function colacionImputable() {
+    return document.getElementById("colacionImputable").checked ? { colacion_imputable: true } : {}
 }
 
 // Paquete AD: la compensación solo se elige si los festivos se trabajan según el turno.
@@ -124,6 +130,7 @@ function aplicarTipo() {
     document.getElementById("tablaDias").hidden = tipo === "art25"
     document.querySelectorAll("[data-excepcional]").forEach((el) => { el.hidden = tipo !== "excepcional" })
     document.querySelectorAll("[data-festivos]").forEach((el) => { el.hidden = tipo === "art25" })
+    document.querySelectorAll("[data-colacion]").forEach((el) => { el.hidden = tipo === "art25" })
     aplicarFestivos()
     const ciclo = document.getElementById("cicloDias")
     if (tipo === "promedio" || tipo === "rotativa") {
@@ -166,7 +173,8 @@ function recalcular() {
             trabaja,
             entrada: fila.querySelector(".entrada").value,
             salida: fila.querySelector(".salida").value,
-            colacion: Number(fila.querySelector(".colacion").value || 0)
+            colacion: Number(fila.querySelector(".colacion").value || 0),
+            ...colacionImputable()
         }
         const horas = horasDelDia(dia)
         const nocturno = trabaja && dia.entrada && dia.salida && dia.salida < dia.entrada
@@ -206,7 +214,8 @@ function recalcular() {
                 trabaja: fila.querySelector(".trabaja").checked,
                 entrada: fila.querySelector(".entrada").value,
                 salida: fila.querySelector(".salida").value,
-                colacion: Number(fila.querySelector(".colacion").value || 0)
+                colacion: Number(fila.querySelector(".colacion").value || 0),
+                ...colacionImputable()
             }))
             const diasSemana = semana.filter((d) => d.trabaja).length
             const horasSemana = Math.round(semana.reduce((suma, d) => suma + (d.trabaja ? horasDelDia(d) : 0), 0) * 100) / 100
@@ -259,6 +268,7 @@ document.getElementById("tipo").addEventListener("change", function () {
 // Cambiar el largo del ciclo conserva los días ya cargados que siguen existiendo.
 document.getElementById("cicloDias").addEventListener("change", () => dibujarFilas(leerDias()))
 document.getElementById("festivos").addEventListener("change", aplicarFestivos)
+document.getElementById("colacionImputable").addEventListener("change", recalcular)
 document.getElementById("inicioCiclo").addEventListener("change", () => dibujarFilas(leerDias()))
 
 // «Armar el ciclo»: N días de trabajo con el mismo horario y luego M de descanso.
@@ -325,7 +335,7 @@ formulario.addEventListener("submit", async function (evento) {
     }
 
     const tipo = tipoActual()
-    const cuerpo = { nombre: document.getElementById("nombre").value.trim(), tipo, dias: tipo === "art25" ? [] : leerDias() }
+    const cuerpo = { nombre: document.getElementById("nombre").value.trim(), tipo, dias: tipo === "art25" ? [] : leerDias(), colacion_imputable: tipo !== "art25" && document.getElementById("colacionImputable").checked }
     if (tipo === "art25") {
         cuerpo.horas_mensuales = Number(document.getElementById("horasMensuales").value)
         cuerpo.dias_trabajados = Number(document.getElementById("diasReferencia").value)
@@ -376,6 +386,7 @@ document.getElementById("tablaJornadas").addEventListener("click", async functio
         document.getElementById("diasReferencia").value = Number(jornadaEnEdicion.dias_trabajados ?? 6)
         document.getElementById("festivos").value = jornadaEnEdicion.festivos ?? "descanso"
         document.getElementById("festivoCompensacion").value = jornadaEnEdicion.festivo_compensacion ?? "descanso"
+        document.getElementById("colacionImputable").checked = (jornadaEnEdicion.dias ?? []).some((d) => d.colacion_imputable === true)
         aplicarTipo()
         dibujarFilas(jornadaEnEdicion.dias)
         document.getElementById("tituloPanel").textContent = `Editar: ${jornadaEnEdicion.nombre}`

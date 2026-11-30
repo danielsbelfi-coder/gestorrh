@@ -174,3 +174,21 @@ test("jornada del art. 25 (paquete V): tope mensual, referencia semanal y cláus
     assert.match(validarJornada([], "2028-05-01", { tipo: "art25", horas_mensuales: 180 }).advertencias.join(), /40 horas semanales promedio/)
     assert.match(clausulaDistribucion({ tipo: "art25", horas_mensuales: "180.00", dias: [] }, 42), /^La jornada ordinaria de trabajo será de 180 horas mensuales, conforme al artículo 25/)
 })
+
+test("paquete AK: colación imputable (resolución 14x14, 06:00 a 18:00, 1 h imputable): 12 h diarias y 42 semanales", () => {
+    const dias = ciclo(28, rango(1, 14), { entrada: "06:00", salida: "18:00", colacion: 60 })
+    const opciones = { tipo: "excepcional", ciclo_dias: 28, inicio_ciclo: "2026-12-07", ...RESOLUCION }
+    const sin = validarJornada(dias, "2026-11-30", opciones)
+    assert.strictEqual(sin.horasSemanales, 38.5)
+
+    const con = validarJornada(dias, "2026-11-30", { ...opciones, colacion_imputable: true })
+    assert.deepStrictEqual(con.errores, [])
+    assert.strictEqual(con.horasSemanales, 42)
+    assert.ok(con.dias.filter((d) => d.trabaja).every((d) => d.colacion_imputable === true && d.colacion === 60))
+    assert.strictEqual(horasDelDia(con.dias[0]), 12)
+    assert.match(clausulaDistribucion({ ...opciones, dias: con.dias }, 42), /60 minutos de colación diaria, imputable a la jornada de trabajo/)
+
+    // Sin la opción, la marca se mantiene si ya viene en los días (editar por API sin tocarla); con false se quita.
+    assert.strictEqual(validarJornada(con.dias, "2026-11-30", opciones).horasSemanales, 42)
+    assert.strictEqual(validarJornada(con.dias, "2026-11-30", { ...opciones, colacion_imputable: false }).horasSemanales, 38.5)
+})

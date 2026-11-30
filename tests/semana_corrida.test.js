@@ -129,3 +129,8 @@ test("art. 25 (paquete W): un festivo con turno de conducción se trabaja y sigu
     // 2 días trabajados = 70.000 / 2 × (festivo 02 + domingo 07) = 70.000.
     assert.deepEqual([s.base, s.divisor, s.fechas, s.monto], [70000, 2, ["2027-02-02", "2027-02-07"], 70000])
 })
+
+test("paquete AK: horas del día con colación imputable", () => {
+    assert.equal(sc.horasDelDia({ tipo: "laboral", entrada: "06:00", salida: "18:00", colacion: 60 }), 11)
+    assert.equal(sc.horasDelDia({ tipo: "laboral", entrada: "06:00", salida: "18:00", colacion: 60, colacion_imputable: true }), 12)
+})

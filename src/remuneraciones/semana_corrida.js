@@ -6,6 +6,7 @@
 // aprobadas de cada día y los domingos y festivos. Los días de inasistencia, permiso sin goce y vacaciones del resumen
 // aprobado mandan (puede ser manual): si el resumen tiene más que las marcas, la diferencia se descuenta igual.
 
+const { colacionDescontable } = require("../contratos/jornada_legal.js")
 const DOMINGO = 7
 const NO_PAGADAS = ["inasistencia", "permiso_sin_goce"]
 // Días que no se cuentan como "debió trabajar" para el divisor (art. 45; DT 110/001).
@@ -21,7 +22,7 @@ function horasDelDia(esperado) {
     const hasta = minutosDe(esperado.salida)
     // Turno que cruza la medianoche (paquete U): la salida es del día siguiente.
     const minutos = hasta - desde + (hasta < desde ? 1440 : 0)
-    return Math.max(0, minutos - Number(esperado.colacion ?? 0)) / 60
+    return Math.max(0, minutos - colacionDescontable(esperado)) / 60
 }
 
 const marcaAprobada = (fila, tipos) => fila.marca?.estado_aprobacion === "aprobada" && tipos.includes(fila.marca.tipo)

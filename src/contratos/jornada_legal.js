@@ -45,11 +45,17 @@ function minutosDelTurno(dia) {
     return hasta - desde + (hasta < desde ? 1440 : 0)
 }
 
+// Paquete AK: colación imputable a la jornada (por resolución de la DT o por acuerdo): se registra, pero cuenta como
+// tiempo trabajado. Va en cada día de la jornada (colacion_imputable: true).
+function colacionDescontable(dia) {
+    return dia?.colacion_imputable === true ? 0 : Number(dia?.colacion ?? 0)
+}
+
 function horasDelDia(dia) {
     if (!dia?.trabaja) {
         return 0
     }
-    return redondear((minutosDelTurno(dia) - Number(dia.colacion ?? 0)) / 60)
+    return redondear((minutosDelTurno(dia) - colacionDescontable(dia)) / 60)
 }
 
 const TIPOS = ["semanal", "rotativa", "promedio", "bisemanal", "excepcional", "art25"]
@@ -141,7 +147,7 @@ function validarArt25(fecha, opciones) {
 }
 
 // Revisa una jornada. fecha: desde cuándo rige (para el máximo legal), en AAAA-MM-DD.
-// opciones: { tipo, ciclo_dias, inicio_ciclo, resolucion_numero, resolucion_fecha, resolucion_vigencia_hasta }; sin
+// opciones: { tipo, ciclo_dias, inicio_ciclo, colacion_imputable, resolucion_numero, resolucion_fecha, resolucion_vigencia_hasta }; sin
 // opciones es una jornada semanal de lunes a domingo, como antes del paquete T.
 // Devuelve { dias, horasSemanales, diasTrabajados (ambos promedio semanal del ciclo), cicloDias, errores, advertencias }.
 function validarJornada(entrada, fecha, opciones = {}) {
@@ -174,13 +180,18 @@ function validarJornada(entrada, fecha, opciones = {}) {
         return vacio(`La jornada debe indicar los ${ciclo} días del ciclo`)
     }
 
+    // Paquete AK: colación imputable para toda la jornada (opción), o la que ya traen los días.
+    const imputable = opciones.colacion_imputable === undefined
+        ? entrada.some((d) => d?.colacion_imputable === true)
+        : opciones.colacion_imputable === true || opciones.colacion_imputable === "true"
     const dias = [...entrada]
         .map((d) => ({
             dia: Number(d.dia),
             trabaja: d.trabaja === true,
             entrada: d.trabaja === true ? String(d.entrada ?? "") : null,
             salida: d.trabaja === true ? String(d.salida ?? "") : null,
-            colacion: d.trabaja === true ? Number(d.colacion ?? 0) : 0
+            colacion: d.trabaja === true ? Number(d.colacion ?? 0) : 0,
+            ...(imputable ? { colacion_imputable: true } : {})
         }))
         .sort((a, b) => a.dia - b.dia)
 
@@ -366,9 +377,11 @@ function textoDistribucion(dias, tipo = "semanal") {
         : `${nombre(g)} de descanso`)
     const trabajo = grupos.filter((g) => g.trabaja)
     const colaciones = [...new Set(trabajo.map((g) => g.colacion))]
-    const textoColacion = colaciones.length === 1
+    const imputable = dias.some((d) => d.colacion_imputable === true)
+    const textoColacion = (colaciones.length === 1
         ? `, con ${colaciones[0]} minutos de colación diaria`
-        : `, con la colación indicada para cada día (${trabajo.map((g) => `${g.colacion} min`).join(", ")})`
+        : `, con la colación indicada para cada día (${trabajo.map((g) => `${g.colacion} min`).join(", ")})`)
+        + (imputable ? ", imputable a la jornada de trabajo" : "")
 
     const texto = tramos.join("; ") + textoColacion
     return texto.charAt(0).toUpperCase() + texto.slice(1)
@@ -421,6 +434,7 @@ module.exports = {
     HORAS_MENSUALES_ART25,
     maximoSemanal,
     horasDelDia,
+    colacionDescontable,
     cruzaMedianoche,
     minutosDelTurno,
     validarJornada,

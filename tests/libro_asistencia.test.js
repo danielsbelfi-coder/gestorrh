@@ -234,3 +234,10 @@ test("jornada del art. 25 (paquete V): días «turnos», sin marcas con hora, co
     assert.strictEqual(r.totales.dias_inasistencia, 1)
     assert.strictEqual(r.totales.minutos_extra, 0)
 })
+
+test("paquete AK: con colación imputable, el trabajo en día libre no descuenta la colación", () => {
+    const imputable = JORNADA.map((d) => d.trabaja ? { ...d, colacion_imputable: true } : d)
+    const r = calcularLibro({ anio: 2027, mes: 10, desde: "2027-01-01", tramosJornada: [{ desde: "2027-01-01", dias: imputable }], feriados: FERIADOS, marcas: [marca("2027-10-09", "09:00", "14:00")] })
+    assert.strictEqual(dia(r, "2027-10-09").minutosExtra, 300)
+    assert.deepStrictEqual(dia(r, "2027-10-08").esperado, { tipo: "laboral", entrada: "08:00", salida: "17:00", colacion: 60, colacion_imputable: true })
+})
