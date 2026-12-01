@@ -19,6 +19,11 @@ async function corregir(req, res) {
     res.status(200).json(anexo)
 }
 
+async function anular(req, res) {
+    const { anularAnexo } = require("./contrato_anexo.service.js")
+    res.status(200).json(await anularAnexo(req.params.contratoId, req.params.id, req.body?.motivo, req.empresasPermitidas, req.usuario.id))
+}
+
 async function descartar(req, res) {
     const anexo = await descartarAnexo(req.params.contratoId, req.params.id, req.empresasPermitidas, req.usuario.id)
     res.status(200).json(anexo)
@@ -50,6 +55,7 @@ async function documento(req, res) {
 }
 
 module.exports = {
+    anular,
     documento,
     crear,
     corregir,

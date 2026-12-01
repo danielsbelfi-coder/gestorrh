@@ -332,7 +332,8 @@ async function firmarAnexo(id, empresasPermitidas, usuarioId, fechaFirma) {
 
 // Documento del anexo (PDF): la modificación con la comparecencia de las partes; el contrato no se reescribe.
 async function documentoAnexo(contratoId, anexoId, empresasPermitidas) {
-    const anexo = await ContratoAnexo.findOne({ where: { id: anexoId, contrato_id: contratoId } })
+    // Paquete AS: el PDF de un anexo anulado se sigue pudiendo descargar (consta lo que se firmó).
+    const anexo = await ContratoAnexo.unscoped().findOne({ where: { id: anexoId, contrato_id: contratoId } })
     const contrato = anexo && await ContratoTrabajo.findByPk(contratoId, { include: [Cargo, { model: Trabajador, include: [Persona] }] })
     if (!contrato || !empresasPermitidas.includes(contrato.Trabajador.empresa_id)) {
         throw new NotFoundError("Anexo no encontrado")
@@ -362,13 +363,113 @@ async function listarAnexos(contratoId, empresasPermitidas) {
         throw new NotFoundError("Contrato no encontrado")
     }
 
-    return await ContratoAnexo.findAll({
+    // Paquete AS: la lista muestra también los anulados (con su motivo).
+    return await ContratoAnexo.unscoped().findAll({
         where: { contrato_id: contrato.id },
         order: [["fecha_vigencia", "ASC"], ["id", "ASC"]]
     })
 }
 
+// ¿El contrato tiene hoy el valor que dejó este anexo? (números comparados como números: 600000 = "600000.00").
+function rigeEnElContrato(anexo, contrato) {
+    if (anexo.campo_modificado === CAMPO_SUCURSAL) {
+        const nuevo = leerValorLugar(anexo.valor_nuevo)
+        return nuevo !== null && mismoLugar(contrato, nuevo)
+    }
+    const actual = contrato[anexo.campo_modificado]
+    const nuevo = anexo.valor_nuevo
+    const numero = (v) => (v !== null && v !== undefined && String(v).trim() !== "" && !Number.isNaN(Number(v)) ? Number(v) : null)
+    if (numero(actual) !== null && numero(nuevo) !== null) {
+        return numero(actual) === numero(nuevo)
+    }
+    return String(actual ?? "") === String(nuevo ?? "")
+}
+
+// Paquete AS: anular un anexo firmado por error (como «Anular (error)» de un contrato). El anexo queda guardado con
+// su firma, el motivo y la fecha, y el contrato vuelve al valor anterior. Condiciones:
+// - ADMIN o JEFE_RRHH (FIRMAR_ANEXO), contrato vigente, motivo de al menos 5 caracteres;
+// - es el último anexo firmado de ese campo (si hay otro posterior, se anula primero ese);
+// - no se usó en un periodo cerrado ni en un finiquito: ahí corresponde otro anexo que corrija.
+// Las liquidaciones de periodos abiertos desde la vigencia se avisan para recalcularlas.
+async function anularAnexo(contratoId, anexoId, motivo, empresasPermitidas, usuarioId) {
+    const contrato = await ContratoTrabajo.findByPk(contratoId, { include: [Trabajador] })
+    if (contrato === null || !empresasPermitidas.includes(contrato.Trabajador.empresa_id)) {
+        throw new NotFoundError("Contrato no encontrado")
+    }
+    await exigirRol(usuarioId, contrato.Trabajador.empresa_id, PERMISOS.FIRMAR_ANEXO)
+    const anexo = await ContratoAnexo.unscoped().findOne({ where: { id: anexoId, contrato_id: contrato.id } })
+    if (anexo === null) {
+        throw new NotFoundError("Anexo no encontrado")
+    }
+    if (anexo.fecha_anulacion) {
+        throw new ConflictError("El anexo ya está anulado")
+    }
+    if (anexo.estado_firma !== "firmado") {
+        throw new ConflictError("Solo se anula un anexo firmado; uno pendiente se corrige o se descarta")
+    }
+    if (contrato.estado !== "vigente") {
+        throw new ConflictError("El contrato ya no está vigente (terminado o anulado): sus anexos no se anulan")
+    }
+    if (typeof motivo !== "string" || motivo.trim().length < 5) {
+        throw new ValidationError("Indica el motivo de la anulación (al menos 5 caracteres)")
+    }
+
+    const campo = anexo.campo_modificado
+    const posterior = await ContratoAnexo.findOne({
+        where: {
+            contrato_id: contrato.id,
+            campo_modificado: campo,
+            estado_firma: "firmado",
+            id: { [Op.ne]: anexo.id },
+            [Op.or]: [{ fecha_vigencia: { [Op.gt]: anexo.fecha_vigencia } }, { fecha_vigencia: anexo.fecha_vigencia, id: { [Op.gt]: anexo.id } }]
+        }
+    })
+    if (posterior || !rigeEnElContrato(anexo, contrato)) {
+        throw new ConflictError(`Hay un anexo posterior que cambia el mismo dato${posterior ? ` (#${posterior.id}, rige desde ${String(posterior.fecha_vigencia).split("-").reverse().join("-")})` : ""}: anúlalo primero, o corrige con un anexo nuevo`)
+    }
+
+    const { Liquidacion, PeriodoRemuneracion, Finiquito } = require("../shared/associations.js")
+    const anio = Number(String(anexo.fecha_vigencia).slice(0, 4))
+    const mes = Number(String(anexo.fecha_vigencia).slice(5, 7))
+    const desdeVigencia = { [Op.or]: [{ anio: { [Op.gt]: anio } }, { anio, mes: { [Op.gte]: mes } }] }
+    const usadas = await Liquidacion.findAll({
+        where: { trabajador_id: contrato.trabajador_id, vigente: true },
+        include: [{ model: PeriodoRemuneracion, where: desdeVigencia, required: true }]
+    })
+    const cerradas = usadas.filter((l) => l.PeriodoRemuneracion.estado === "cerrado")
+    if (cerradas.length > 0) {
+        const p = cerradas[0].PeriodoRemuneracion
+        throw new ConflictError(`El anexo ya se usó en el periodo cerrado ${String(p.mes).padStart(2, "0")}-${p.anio}: no se anula; corrige con un anexo nuevo`)
+    }
+    if (await Finiquito.count({ where: { trabajador_id: contrato.trabajador_id } }) > 0) {
+        throw new ConflictError("El trabajador tiene un finiquito registrado: el anexo no se anula; si hay que corregir el finiquito, elimínalo primero")
+    }
+
+    const hoy = hoyEnChile()
+    await sequelize.transaction(async (transaction) => {
+        await anexo.update({ fecha_anulacion: hoy, motivo_anulacion: motivo.trim(), usuario_anulo_id: usuarioId }, { transaction })
+        if (campo === CAMPO_SUCURSAL) {
+            const lugar = leerValorLugar(anexo.valor_anterior) ?? {}
+            await contrato.update({
+                sucursal_id: lugar.sucursal_id ?? null,
+                lugar_prestacion_servicios: lugar.lugar_prestacion_servicios ?? contrato.lugar_prestacion_servicios,
+                comuna_prestacion: lugar.comuna_prestacion ?? null
+            }, { transaction })
+        } else {
+            await contrato.update({ [campo]: anexo.valor_anterior }, { transaction })
+        }
+    })
+
+    const avisos = usadas.map((l) => `Recalcula la liquidación de ${String(l.PeriodoRemuneracion.mes).padStart(2, "0")}-${l.PeriodoRemuneracion.anio}: se calculó con el anexo anulado`)
+    if (campo === "tipo_contrato") {
+        avisos.push("El contrato vuelve a su tipo anterior. Las renovaciones que se descartaron al pasar a indefinido siguen descartadas: si corresponde, crea un anexo nuevo")
+    }
+    return { anexo, avisos }
+}
+
 module.exports = {
+    anularAnexo,
+    rigeEnElContrato,
     documentoAnexo,
     crearAnexo,
     corregirAnexo,

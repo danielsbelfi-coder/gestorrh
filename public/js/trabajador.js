@@ -289,11 +289,11 @@ async function dibujarContratos() {
                             <td>${escaparHtml(CAMPOS_ANEXO[a.campo_modificado]?.texto ?? a.campo_modificado)}</td>
                             <td>${escaparHtml(valorContrato(a.campo_modificado, a.valor_anterior))}</td>
                             <td><strong>${escaparHtml(valorContrato(a.campo_modificado, a.valor_nuevo))}</strong></td>
-                            <td>${escaparHtml(a.motivo ?? "")}</td>
-                            <td>${insignia("firma", a.estado_firma).replace(">Rechazado<", ">Descartado<")}${a.estado_firma === "firmado" && a.fecha_firma ? ` <span class="texto-suave">${escaparHtml(fechaCorta(a.fecha_firma))}</span>` : ""}</td>
+                            <td>${escaparHtml(a.motivo ?? "")}${a.fecha_anulacion ? `<br><span class="texto-suave">Anulado el ${escaparHtml(fechaCorta(a.fecha_anulacion))}: ${escaparHtml(a.motivo_anulacion ?? "")}</span>` : ""}</td>
+                            <td>${insignia("firma", a.estado_firma).replace(">Rechazado<", ">Descartado<")}${a.estado_firma === "firmado" && a.fecha_firma ? ` <span class="texto-suave">${escaparHtml(fechaCorta(a.fecha_firma))}</span>` : ""}${a.fecha_anulacion ? ' <span class="insignia peligro">Anulado</span>' : ""}</td>
                             <td>${a.estado_firma === "pendiente" && c.estado === "vigente" ? `<button type="button" class="chico" data-firmar-anexo="${a.id}" data-contrato="${c.id}">Firmar</button>
                                 <button type="button" class="chico secundario" data-corregir-anexo="${a.id}" data-contrato="${c.id}">Corregir</button>
-                                <button type="button" class="chico peligro" data-descartar-anexo="${a.id}" data-contrato="${c.id}">Descartar</button> ` : ""}<button type="button" class="chico secundario" data-pdf-anexo="${a.id}" data-contrato="${c.id}">PDF</button></td>
+                                <button type="button" class="chico peligro" data-descartar-anexo="${a.id}" data-contrato="${c.id}">Descartar</button> ` : ""}${a.estado_firma === "firmado" && !a.fecha_anulacion && c.estado === "vigente" ? `<button type="button" class="chico peligro" data-anular-anexo="${a.id}" data-contrato="${c.id}">Anular (error)</button> ` : ""}<button type="button" class="chico secundario" data-pdf-anexo="${a.id}" data-contrato="${c.id}">PDF</button></td>
                         </tr>`).join("")}
                     </tbody>
                 </table>`}
@@ -304,7 +304,7 @@ async function dibujarContratos() {
 
 // Anexo firmado que pasó el contrato a indefinido (el contrato original sigue siendo plazo fijo u obra o faena).
 function conversionDe(anexosDelContrato) {
-    return anexosDelContrato.find((a) => a.campo_modificado === "tipo_contrato" && a.estado_firma === "firmado") ?? null
+    return anexosDelContrato.find((a) => a.campo_modificado === "tipo_contrato" && a.estado_firma === "firmado" && !a.fecha_anulacion) ?? null
 }
 
 llenarSelect(document.getElementById("campoAnexo"),
@@ -488,6 +488,23 @@ document.getElementById("contratos").addEventListener("click", async function (e
 
     if (boton.dataset.corregirAnexo) {
         abrirCorreccionAnexo(Number(boton.dataset.contrato), Number(boton.dataset.corregirAnexo))
+        return
+    }
+
+    // Paquete AS: anular un anexo firmado por error.
+    if (boton.dataset.anularAnexo) {
+        const motivo = prompt(`Anular el anexo #${boton.dataset.anularAnexo}, que YA ESTÁ FIRMADO.\n\nÚsalo solo si se firmó con un error. El anexo queda guardado como anulado, con el motivo, y el contrato vuelve al valor anterior.\n\nNo se puede si ya se usó en un periodo cerrado o en un finiquito (ahí corresponde un anexo nuevo que corrija), ni si hay un anexo posterior que cambia el mismo dato (anula primero ese).\n\nMotivo de la anulación:`)
+        if (motivo === null) {
+            return
+        }
+        const resultado = await llamarApi(`/api/contratos/${boton.dataset.contrato}/anexos/${boton.dataset.anularAnexo}/anular`, { method: "PATCH", body: JSON.stringify({ motivo: motivo.trim() }) })
+        if (resultado.status !== 200) {
+            mensaje("error", resultado.datos?.error ?? "No se pudo anular el anexo")
+            return
+        }
+        const avisos = resultado.datos.avisos ?? []
+        mensaje("info", `Anexo #${boton.dataset.anularAnexo} anulado; el contrato volvió al valor anterior.${avisos.length ? " " + avisos.join(". ") + "." : ""}`)
+        await cargarFicha()
         return
     }
 

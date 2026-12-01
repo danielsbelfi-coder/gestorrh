@@ -42,9 +42,16 @@ const ContratoAnexo = sequelize.define("ContratoAnexo", {
     usuario_firmo_id: {
         type: DataTypes.INTEGER,
         allowNull: true
-    }
+    },
+    // Paquete AS: anexo firmado anulado por error (conserva su firma para que conste).
+    fecha_anulacion: { type: DataTypes.DATEONLY, allowNull: true },
+    motivo_anulacion: { type: DataTypes.TEXT, allowNull: true },
+    usuario_anulo_id: { type: DataTypes.INTEGER, allowNull: true }
 }, {
-    tableName: "contratos_anexo"
+    tableName: "contratos_anexo",
+    // Paquete AS: un anexo anulado no existe para ningún cálculo (contrato del mes, libro, Previred, LRE,
+    // finiquito, documento original...). Solo la lista de anexos y su PDF lo leen, con ContratoAnexo.unscoped().
+    defaultScope: { where: { fecha_anulacion: null } }
 }
 )
 
