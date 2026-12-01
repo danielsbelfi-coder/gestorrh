@@ -1,0 +1,25 @@
+// Paquete AY: /api/informes/... (sección Informes).
+const express = require("express")
+const servicio = require("./informes.service.js")
+
+const router = express.Router()
+const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+async function enviarExcel(res, promesa) {
+    const { archivo, nombre } = await promesa
+    res.attachment(nombre)
+    res.type(XLSX)
+    res.status(200).send(archivo)
+}
+
+router.get("/ausentismo", async (req, res) => {
+    res.status(200).json(await servicio.informeAusentismo(req.query ?? {}, req.empresasPermitidas, req.usuario.id))
+})
+router.get("/ausentismo/excel", async (req, res) => enviarExcel(res, servicio.excelAusentismo(req.query ?? {}, req.empresasPermitidas, req.usuario.id)))
+
+router.get("/vacaciones", async (req, res) => {
+    res.status(200).json(await servicio.informeVacaciones(req.query ?? {}, req.empresasPermitidas, req.usuario.id))
+})
+router.get("/vacaciones/excel", async (req, res) => enviarExcel(res, servicio.excelVacaciones(req.query ?? {}, req.empresasPermitidas, req.usuario.id)))
+
+module.exports = router

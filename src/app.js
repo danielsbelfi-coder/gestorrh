@@ -42,6 +42,7 @@ const dj1887Routes = require("./remuneraciones/dj1887.routes")
 const vacacionRoutes = require("./asistencia/vacacion.routes")
 const centroCostoRoutes = require("./empresas/centro_costo.routes")
 const informeCostoRoutes = require("./remuneraciones/informe_costo.routes")
+const informesRoutes = require("./informes/informes.routes")
 
 // Detrás de un proxy (Render, Railway, Nginx...) la IP real del cliente viene en X-Forwarded-For.
 // TRUST_PROXY = cuántos proxies hay delante del servidor (normalmente 1). Sin definir, se ignora esa cabecera.
@@ -101,6 +102,7 @@ app.use("/api/dj1887", verificarSesion, dj1887Routes)
 app.use("/api/vacaciones", verificarSesion, vacacionRoutes)
 app.use("/api/centros-costo", verificarSesion, centroCostoRoutes)
 app.use("/api/informes-costo", verificarSesion, informeCostoRoutes)
+app.use("/api/informes", verificarSesion, informesRoutes)
 // Catálogo de bancos para la ficha de la persona y la nómina bancaria.
 app.get("/api/bancos", verificarSesion, (req, res) => {
     const { BANCOS } = require("./shared/bancos.js")

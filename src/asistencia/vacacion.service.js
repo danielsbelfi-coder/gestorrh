@@ -516,5 +516,7 @@ module.exports = {
     guardarProgresivo,
     crearVacacion, aprobarVacacion, rechazarVacacion, anularVacacion, eliminarVacacion,
     listarVacaciones, saldoTrabajador, guardarSaldoInicial, mesesEntre,
-    registrarPagoAdicionales, eliminarPagoAdicionales
+    registrarPagoAdicionales, eliminarPagoAdicionales,
+    // Paquete AY: para el informe de saldos de vacaciones.
+    saldoDe, saldoAdicionalesDe
 }

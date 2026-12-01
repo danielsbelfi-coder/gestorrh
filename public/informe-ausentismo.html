@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GestorRH - Ausentismo</title>
+    <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="css/app.css">
+</head>
+
+<body>
+    <body>
+    <main class="contenido" data-empresa data-titulo="Ausentismo">
+        <div class="encabezado-pagina">
+            <div>
+                <h1>Ausentismo</h1>
+                <p>Días perdidos por centro de costo y mes, según los resúmenes de asistencia: inasistencias, licencias médicas y permisos sin goce. La tasa es días perdidos sobre los días calendario con relación laboral. Las vacaciones y los minutos de atraso se informan aparte (no son ausentismo).</p>
+            </div>
+        </div>
+        <p id="mensajeError" role="alert"></p>
+        <p id="mensajeInfo" role="status"></p>
+
+        <section class="tarjeta barra-acciones">
+            <div class="acciones-grupo">
+                <label>Desde<input type="month" id="desde"></label>
+                <label>Hasta<input type="month" id="hasta"></label>
+                <button type="button" id="btnVer">Ver</button>
+                <button type="button" class="secundario" id="btnExcel">Descargar Excel</button>
+            </div>
+        </section>
+
+        <section class="tarjeta" id="seccionResumen" hidden>
+            <h3>Tasa de ausentismo por centro y mes</h3>
+            <p class="texto-suave">Pulsa un centro para ver el detalle por trabajador.</p>
+            <div class="tabla-marco" id="tablaResumen"></div>
+        </section>
+
+        <section class="tarjeta" id="seccionDetalle" hidden>
+            <h3 id="tituloDetalle"></h3>
+            <div class="tabla-marco" id="tablaDetalle"></div>
+        </section>
+    </main>
+
+    <script src="js/api.js"></script>
+    <script src="js/layout.js"></script>
+    <script src="js/avisos.js"></script>
+    <script src="js/componentes.js"></script>
+    <script src="js/informe-ausentismo.js"></script>
+</body>
+
+</html>

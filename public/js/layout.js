@@ -113,10 +113,18 @@ function gruposDeEmpresa(usuario, conInicio, empresa = [["empresas.html", "Empre
                 ["variables.html", "Variables del mes", "variables"],
                 ["conceptos.html", "Conceptos", "conceptos"],
                 ["liquidaciones.html", "Liquidaciones", "liquidaciones"],
-                ["informe-horas.html", "Horas extra y atrasos", "reloj"],
-                ["informe-costo.html", "Costo por centro", "consumo"],
                 ["finiquitos.html", "Finiquitos", "finiquitos"],
                 ["legales.html", "Archivos legales", "legales"]
+            ]
+        },
+        // Paquete AY: todos los informes en su propia sección.
+        {
+            titulo: "Informes",
+            enlaces: [
+                ["informe-horas.html", "Horas extra y atrasos", "reloj"],
+                ["informe-costo.html", "Costo por centro", "consumo"],
+                ["informe-ausentismo.html", "Ausentismo", "licencias"],
+                ["informe-vacaciones.html", "Saldos de vacaciones", "vacaciones"]
             ]
         },
         ...(conInicio ? [{ titulo: "Parámetros", enlaces: [["parametros.html", "Parámetros legales", "parametros"], ["feriados.html", "Feriados", "feriados"]] }] : [])

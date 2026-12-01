@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GestorRH - Saldos de vacaciones</title>
+    <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="css/app.css">
+</head>
+
+<body>
+    <body>
+    <main class="contenido" data-empresa data-titulo="Saldos de vacaciones">
+        <div class="encabezado-pagina">
+            <div>
+                <h1>Saldos de vacaciones</h1>
+                <p>Saldo de cada trabajador a una fecha: feriado legal ganado en períodos cumplidos, tomado y disponible, proporcional del período en curso, días adicionales del D.S. 48 y horas de feriado por compensación de horas extra (art. 32).</p>
+            </div>
+        </div>
+        <p id="mensajeError" role="alert"></p>
+        <p id="mensajeInfo" role="status"></p>
+
+        <section class="tarjeta barra-acciones">
+            <div class="acciones-grupo">
+                <label>A la fecha<input type="date" id="fecha"></label>
+                <label class="casilla"><input type="checkbox" id="soloConAvisos"> Solo con avisos (acumulación, anticipadas, horas por vencer)</label>
+                <button type="button" id="btnVer">Ver</button>
+                <button type="button" class="secundario" id="btnExcel">Descargar Excel</button>
+            </div>
+        </section>
+
+        <section class="tarjeta" id="seccionTotales" hidden></section>
+        <div id="tablaVacaciones"></div>
+    </main>
+
+    <script src="js/api.js"></script>
+    <script src="js/layout.js"></script>
+    <script src="js/avisos.js"></script>
+    <script src="js/componentes.js"></script>
+    <script src="js/informe-vacaciones.js"></script>
+</body>
+
+</html>
