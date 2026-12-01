@@ -157,6 +157,19 @@ const verificarSesion = async (req, res, next) => {
             empresasPermitidas = elegida.empresas
         }
 
+        // Paquete AO: rol ASISTENCIA (digitador): en esas empresas solo las rutas de asistencia y sin datos de dinero.
+        if (!usuario.rol_plataforma) {
+            const { aplicarRolAsistencia, limpiar } = require("../rol_asistencia.js")
+            const rolesPorEmpresa = new Map(vinculos.map((v) => [v.empresa_id, v.Rol.codigo]))
+            req.rolesPorEmpresa = Object.fromEntries(rolesPorEmpresa)
+            const aplicado = aplicarRolAsistencia({ metodo: req.method, url: req.originalUrl, empresasPermitidas, rolesPorEmpresa })
+            empresasPermitidas = aplicado.empresasPermitidas
+            if (aplicado.limpiarRespuesta) {
+                const jsonOriginal = res.json.bind(res)
+                res.json = (cuerpo) => jsonOriginal(limpiar(cuerpo))
+            }
+        }
+
         req.empresasPermitidas = empresasPermitidas
 
         next()

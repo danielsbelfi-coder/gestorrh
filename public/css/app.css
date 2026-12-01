@@ -1987,3 +1987,12 @@ button.enlace {
     color: var(--borde);
     font-size: 0.8rem;
 }
+
+/* Paquete AO: el digitador de asistencia ingresa, pero no aprueba, rechaza ni devuelve a pendiente. */
+body.rol-digitador #aprobarMes,
+body.rol-digitador #btnAprobarTodas,
+body.rol-digitador [data-estado],
+body.rol-digitador [data-aprobar],
+body.rol-digitador [data-aprobar-descanso] {
+    display: none !important;
+}

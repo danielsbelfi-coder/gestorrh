@@ -38,6 +38,12 @@ function icono(nombre) {
     return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONOS[nombre]}</svg>`
 }
 
+// Paquete AO: usuario cuyo único rol, en todas sus empresas, es ASISTENCIA («Digitador de asistencia»).
+function esDigitador(usuario) {
+    const roles = Object.values(usuario.roles_empresas ?? {})
+    return !usuario.rol_plataforma && roles.length > 0 && roles.every((rol) => rol === "ASISTENCIA")
+}
+
 function gruposDelMenu(usuario) {
     if (usuario.rol_plataforma === "soporte") {
         // Soporte administra lo común de la plataforma; las empresas de los clientes solo aparecen si un administrador las autorizó.
@@ -57,6 +63,11 @@ function gruposDelMenu(usuario) {
 
     if (usuario.cuenta_estado === "cancelada") {
         return [{ titulo: "Cuenta", enlaces: [["empresas.html", "Exportar datos", "empresas"]] }]
+    }
+
+    // Paquete AO: digitador de asistencia en todas sus empresas: solo sus tres pantallas.
+    if (esDigitador(usuario)) {
+        return [{ titulo: "Asistencia", enlaces: [["libro.html", "Libro de asistencia", "libro"], ["asistencias.html", "Marcas de asistencia", "asistencias"], ["turnos.html", "Turnos de conducción", "bus"]] }]
     }
 
     // Orden del proceso: primero la empresa y sus usuarios, luego las personas, el periodo y la asistencia, y al final las liquidaciones.
@@ -246,6 +257,15 @@ async function iniciarLayout() {
 
     document.body.classList.add("app")
 
+    // Paquete AO: el digitador de asistencia solo usa sus pantallas; el resto lo lleva al libro.
+    const PAGINAS_DE_DIGITADOR = ["libro.html", "asistencias.html", "turnos.html", "cambiar-password.html", "seguridad.html", "activar-2fa.html"]
+    if (esDigitador(usuario)) {
+        document.body.classList.add("rol-digitador")
+        if (!PAGINAS_DE_DIGITADOR.includes(location.pathname.split("/").pop() || "index.html")) {
+            window.location.href = "libro.html"
+            return
+        }
+    }
     // Soporte solo mira las pantallas de clientes: se ocultan los botones de crear y guardar (el servidor igual los rechazaría).
     const PAGINAS_DE_SOPORTE = ["soporte.html", "parametros.html", "feriados.html", "cambiar-password.html", "seguridad.html"]
     if (usuario.rol_plataforma === "soporte" && !PAGINAS_DE_SOPORTE.includes(location.pathname.split("/").pop())) {

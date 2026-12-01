@@ -4,11 +4,12 @@ const { ForbiddenError } = require("./errors");
 // Roles que hoy se pueden asignar y que dan acceso a una empresa. SUPERVISOR (ver solo a su equipo) y
 // LECTURA (portal del trabajador: su asistencia, sus liquidaciones y sus contratos) quedan para más adelante:
 // existen en la tabla de roles, pero no se asignan y un vínculo antiguo con ellos no da acceso.
-const ROLES_ASIGNABLES = ["ADMIN", "JEFE_RRHH", "RRHH"]
+// ASISTENCIA (paquete AO, «Digitador de asistencia»): solo ingresa asistencia, sin aprobar; ver rol_asistencia.js.
+const ROLES_ASIGNABLES = ["ADMIN", "JEFE_RRHH", "RRHH", "ASISTENCIA"]
 
 const PERMISOS = {
-    REGISTRAR_ASISTENCIA: ["ADMIN", "JEFE_RRHH", "RRHH"],
-    SOLICITAR_CORRECCION: ["ADMIN", "JEFE_RRHH", "RRHH"],
+    REGISTRAR_ASISTENCIA: ["ADMIN", "JEFE_RRHH", "RRHH", "ASISTENCIA"],
+    SOLICITAR_CORRECCION: ["ADMIN", "JEFE_RRHH", "RRHH", "ASISTENCIA"],
     APROBAR_CORRECCION: ["ADMIN", "JEFE_RRHH"],
     GESTIONAR_FICHAS: ["ADMIN", "JEFE_RRHH", "RRHH"],
     CREAR_ANEXO: ["ADMIN", "JEFE_RRHH", "RRHH"],

@@ -160,7 +160,9 @@ function usuarioEnUso(req, res) {
         totp_activo: totp_activo === true,
         requiere_2fa: requiere2fa(req.usuario),
         // El navegador lo envía en la cabecera X-CSRF-Token en cada petición que escribe.
-        csrf_token: req.sesion.csrf_token
+        csrf_token: req.sesion.csrf_token,
+        // Paquete AO: rol en cada empresa (el menú del digitador de asistencia muestra solo sus pantallas).
+        roles_empresas: req.rolesPorEmpresa ?? {}
     }
 
     // Para el aviso de la barra superior: qué empresas puede consultar soporte ahora y hasta cuándo.

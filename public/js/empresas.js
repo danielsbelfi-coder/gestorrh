@@ -76,6 +76,7 @@ async function cargarAccesoUsuarios() {
                 <option value="ADMIN">ADMIN</option>
                 <option value="JEFE_RRHH">JEFE_RRHH</option>
                 <option value="RRHH">RRHH</option>
+                <option value="ASISTENCIA">ASISTENCIA (digitador)</option>
             </select>
         </label>`).join("")
 }
