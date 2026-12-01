@@ -140,16 +140,9 @@ function saldoVacaciones({ fechaIngreso, fechaTermino = null, hoy, saldoInicial 
     }
 }
 
-// Feriado a pagar en el finiquito: pendientes de los períodos + proporcional (0 con art. 44) en días hábiles, más los
-// inhábiles (sábados, domingos y feriados) que caen al recorrer esos días desde el siguiente al término.
-// saldo: resultado de saldoVacaciones a la fecha del término. feriados: fechas "AAAA-MM-DD".
-function feriadoFiniquito({ saldo, fechaTermino, feriados = [], art44 = false }) {
-    const pendientes = saldo.disponible
-    const proporcional = art44 ? 0 : (saldo.enCurso?.proporcional ?? 0)
-    const neto = Math.round((pendientes + proporcional) * 100) / 100
-    const habiles = Math.max(0, neto)
-    const anticipados = neto < 0 ? -neto : 0
-
+// Inhábiles (sábados, domingos y feriados) que caen al recorrer «habiles» días hábiles desde el día siguiente al
+// término (los del final no cuentan).
+function inhabilesAlRecorrer(fechaTermino, habiles, feriados = []) {
     const festivos = new Set(feriados.map((f) => String(f).slice(0, 10)))
     let inhabiles = 0
     let contados = 0
@@ -165,6 +158,114 @@ function feriadoFiniquito({ saldo, fechaTermino, feriados = [], art44 = false })
             pendientesInhabiles = 0
         }
     }
+    return inhabiles
+}
+
+// Paquete AL: días adicionales de descanso de los sistemas excepcionales (D.S. 48, arts. 7 y 17; Dict. DT 601/26).
+// Se ganan por período de vacaciones (desde el ingreso), en proporción a los días del período con una jornada que los
+// tiene: segmentos [{ desde, hasta, dias }] (dias = días adicionales al año de esa jornada). Un período cumplido los
+// deja disponibles; el en curso, como proporcional (se paga al término). tomadas: vacaciones aprobadas de tipo
+// adicional [{ id, desde, dias }]. Devuelve null si nunca tuvo días adicionales ni los tomó.
+function saldoAdicionales({ fechaIngreso, fechaTermino = null, hoy, segmentos = [], tomadas = [] }) {
+    const conDias = segmentos.filter((s) => Number(s.dias) > 0)
+    if (conDias.length === 0 && tomadas.length === 0) {
+        return null
+    }
+    const referencia = fechaTermino && fechaTermino < hoy ? fechaTermino : hoy
+    const diasEntre = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000) + 1
+    const ganadosEn = (desde, hasta, largo) => conDias.reduce((suma, s) => {
+        const inicio = s.desde > desde ? s.desde : desde
+        const fin = s.hasta < hasta ? s.hasta : hasta
+        return inicio <= fin ? suma + Number(s.dias) * diasEntre(inicio, fin) / largo : suma
+    }, 0)
+    const redondear = (n) => Math.round(n * 100) / 100
+
+    const periodos = periodosAnuales(fechaIngreso, referencia).map((p) => {
+        const cumplido = p.hasta < referencia
+        const largo = diasEntre(p.desde, p.hasta)
+        return {
+            ...p,
+            cumplido,
+            ganados: cumplido ? redondear(ganadosEn(p.desde, p.hasta, largo)) : 0,
+            proporcional: cumplido ? 0 : redondear(ganadosEn(p.desde, referencia, largo)),
+            tomados: 0
+        }
+    })
+
+    const cumplidos = periodos.filter((p) => p.cumplido && p.ganados > 0)
+    let anticipados = 0
+    for (const vacacion of [...tomadas].sort((a, b) => a.desde.localeCompare(b.desde))) {
+        let resto = Number(vacacion.dias)
+        for (const p of cumplidos) {
+            const libre = p.ganados - p.tomados
+            if (resto <= 0 || libre <= 0) {
+                continue
+            }
+            const parte = Math.min(libre, resto)
+            p.tomados += parte
+            resto -= parte
+        }
+        anticipados += resto
+    }
+    for (const p of periodos) {
+        p.pendientes = redondear(p.ganados - p.tomados)
+    }
+
+    const ganados = redondear(cumplidos.reduce((suma, p) => suma + p.ganados, 0))
+    const tomados = tomadas.reduce((suma, v) => suma + Number(v.dias), 0)
+    const enCurso = periodos.find((p) => !p.cumplido) ?? null
+    const avisos = []
+    // Son anuales y deben ejercerse en el año (Dict. DT 601/26).
+    const atrasados = cumplidos.filter((p) => p.pendientes > 0 && sumarAnios(p.hasta, 1) < referencia)
+    if (atrasados.length > 0) {
+        avisos.push(`Días adicionales (D.S. 48) sin usar del período ${atrasados.map((p) => p.numero).join(", ")}: son anuales y deben darse en el año siguiente a ganarse`)
+    }
+    if (anticipados > 0) {
+        avisos.push(`Tiene ${redondear(anticipados)} día(s) adicionales anticipados: se descuentan de lo que gane después`)
+    }
+    return {
+        referencia,
+        periodos: periodos.filter((p) => p.ganados > 0 || p.proporcional > 0 || p.tomados > 0),
+        ganados,
+        tomados,
+        disponible: redondear(ganados - tomados),
+        proporcional: enCurso?.proporcional ?? 0,
+        anticipados: redondear(anticipados),
+        avisos
+    }
+}
+
+// Días adicionales a pagar en el finiquito (art. 73, como el feriado): disponibles + proporcional (0 con art. 44), con
+// los inhábiles que caen al recorrerlos a continuación del feriado legal (habilesLegal).
+function adicionalesFiniquito({ saldo, fechaTermino, feriados = [], art44 = false, habilesLegal = 0 }) {
+    if (saldo === null) {
+        return null
+    }
+    const proporcional = art44 ? 0 : saldo.proporcional
+    const neto = Math.round((saldo.disponible + proporcional) * 100) / 100
+    const habiles = Math.max(0, neto)
+    const inhabiles = inhabilesAlRecorrer(fechaTermino, habilesLegal + habiles, feriados) - inhabilesAlRecorrer(fechaTermino, habilesLegal, feriados)
+    return {
+        pendientes: Math.max(0, saldo.disponible),
+        proporcional,
+        habiles,
+        inhabiles,
+        diasPorPagar: Math.round((habiles + inhabiles) * 100) / 100,
+        anticipados: neto < 0 ? -neto : 0
+    }
+}
+
+// Feriado a pagar en el finiquito: pendientes de los períodos + proporcional (0 con art. 44) en días hábiles, más los
+// inhábiles (sábados, domingos y feriados) que caen al recorrer esos días desde el siguiente al término.
+// saldo: resultado de saldoVacaciones a la fecha del término. feriados: fechas "AAAA-MM-DD".
+function feriadoFiniquito({ saldo, fechaTermino, feriados = [], art44 = false }) {
+    const pendientes = saldo.disponible
+    const proporcional = art44 ? 0 : (saldo.enCurso?.proporcional ?? 0)
+    const neto = Math.round((pendientes + proporcional) * 100) / 100
+    const habiles = Math.max(0, neto)
+    const anticipados = neto < 0 ? -neto : 0
+
+    const inhabiles = inhabilesAlRecorrer(fechaTermino, habiles, feriados)
 
     return {
         pendientes: Math.max(0, pendientes),
@@ -215,4 +316,4 @@ function remuneracionVariableVacaciones(meses, diasCorridos) {
     return { promedio, dias: diasCorridos, monto: Math.round(promedio / DIAS_MES * diasCorridos), meses: usados.length }
 }
 
-module.exports = { CODIGOS_VARIABLES_ART71, mesesTrabajadosArt71, diasCorridosEnMes, remuneracionVariableVacaciones, feriadoFiniquito, DIAS_POR_PERIODO, TOPE_ANIOS_PREVIOS, diasProgresivos, fechasHabiles, diasHabiles, sumarAnios, periodosAnuales, saldoVacaciones }
+module.exports = { saldoAdicionales, adicionalesFiniquito, inhabilesAlRecorrer, CODIGOS_VARIABLES_ART71, mesesTrabajadosArt71, diasCorridosEnMes, remuneracionVariableVacaciones, feriadoFiniquito, DIAS_POR_PERIODO, TOPE_ANIOS_PREVIOS, diasProgresivos, fechasHabiles, diasHabiles, sumarAnios, periodosAnuales, saldoVacaciones }

@@ -13,6 +13,7 @@ const tabla = crearTabla({
         { titulo: "Desde", valor: (v) => v.desde, html: (v) => escaparHtml(fechaCorta(v.desde)) },
         { titulo: "Hasta", valor: (v) => v.hasta, html: (v) => escaparHtml(fechaCorta(v.hasta)) },
         { titulo: "Días hábiles", valor: (v) => v.dias_habiles, numero: true },
+        { titulo: "Tipo", valor: (v) => (v.tipo === "adicional" ? "Adicionales D.S. 48" : "Feriado legal") },
         {
             titulo: "Estado", valor: (v) => textoEstado("vacacion", v.estado),
             html: (v) => insignia("vacacion", v.estado) + (v.anticipadas && ["pendiente", "aprobada"].includes(v.estado) ? ` <span class="insignia info">Anticipadas</span>` : "")
@@ -63,7 +64,14 @@ async function mostrarSaldo() {
         return
     }
     const s = resultado.datos
+    // Paquete AL: días adicionales del sistema excepcional (D.S. 48), con su propio saldo.
+    const a = s.adicionales
+    document.getElementById("campoTipoVacacion").hidden = !a
+    if (!a) {
+        document.getElementById("tipoVacacion").value = "legal"
+    }
     vista.textContent = `Saldo disponible: ${dias(s.disponible)} día(s) hábil(es)${s.enCurso ? ` · proporcional del período en curso: ${dias(s.enCurso.proporcional)}` : ""}.`
+        + (a ? ` Días adicionales (D.S. 48): ${dias(a.disponible)} disponible(s) · proporcional: ${dias(a.proporcional)}.${a.avisos.length ? ` ${a.avisos.join(". ")}.` : ""}` : "")
 }
 
 document.getElementById("trabajador").addEventListener("change", mostrarSaldo)
@@ -80,6 +88,7 @@ document.getElementById("formVacacion").addEventListener("submit", async functio
         trabajador_id: trabajadorId,
         desde: document.getElementById("desde").value,
         hasta: document.getElementById("hasta").value,
+        tipo: document.getElementById("tipoVacacion").value,
         observaciones: document.getElementById("observaciones").value.trim()
     }, "Solicitud registrada.")
     if (creada) {

@@ -137,13 +137,24 @@ async function dibujarVacaciones() {
         <p class="texto-suave">Feriado progresivo: ${s.aniosPrevios > 0 ? `${s.aniosPrevios} año(s) con empleadores anteriores reconocidos` : "sin años con empleadores anteriores registrados"}${s.enCurso?.progresivos ? `; el período en curso tiene ${s.enCurso.progresivos} día(s) progresivo(s)` : ""} (se registran en <a href="persona.html?id=${persona.id}">la ficha de la persona</a>).</p>
         ${s.avisos.map((a) => `<p class="alerta advertencia">${escaparHtml(a)}</p>`).join("")}
         ${filas ? `<table><thead><tr><th>Período</th><th class="numero">Ganados</th><th class="numero">Tomados</th><th class="numero">Pendientes</th></tr></thead><tbody>${filas}</tbody></table>`
-            : `<p class="texto-suave">Todavía no cumple su primer año: los 15 días se ganan el ${escaparHtml(fechaCorta(s.enCurso?.hasta ? s.enCurso.hasta : ""))} (al terminar el período).</p>`}`
+            : `<p class="texto-suave">Todavía no cumple su primer año: los 15 días se ganan el ${escaparHtml(fechaCorta(s.enCurso?.hasta ? s.enCurso.hasta : ""))} (al terminar el período).</p>`}
+        ${s.adicionales ? textoAdicionalesDs48(s.adicionales) : ""}`
     if (s.saldoInicial) {
         document.getElementById("corteSaldo").value = s.saldoInicial.fecha_corte
         document.getElementById("diasSaldo").value = String(Number(s.saldoInicial.dias)).replace(".", ",")
         document.getElementById("documentoSaldo").value = s.saldoInicial.documento ?? ""
     }
     document.getElementById("borrarSaldo").hidden = !s.saldoInicial
+}
+
+// Paquete AL: días adicionales de descanso del sistema excepcional (D.S. 48), con su propio saldo por período.
+function textoAdicionalesDs48(a) {
+    const filas = a.periodos.map((p) => `<tr><td>Período ${p.numero}: ${escaparHtml(fechaCorta(p.desde))} al ${escaparHtml(fechaCorta(p.hasta))}${p.cumplido ? "" : " (en curso)"}</td>
+        <td class="numero">${dias(p.cumplido ? p.ganados : p.proporcional)}${p.cumplido ? "" : " <span class=\"texto-suave\">prop.</span>"}</td><td class="numero">${dias(p.tomados)}</td><td class="numero"><strong>${dias(p.cumplido ? p.pendientes : 0)}</strong></td></tr>`).join("")
+    return `<h3>Días adicionales de descanso (sistema excepcional, D.S. 48)</h3>
+        <p class="saldo-vacaciones">Disponible: <strong>${dias(a.disponible)}</strong> día(s) · proporcional del período en curso: ${dias(a.proporcional)}</p>
+        ${a.avisos.map((t) => `<p class="alerta advertencia">${escaparHtml(t)}</p>`).join("")}
+        ${filas ? `<table><thead><tr><th>Período</th><th class="numero">Ganados</th><th class="numero">Tomados</th><th class="numero">Pendientes</th></tr></thead><tbody>${filas}</tbody></table>` : ""}`
 }
 
 document.getElementById("formSaldoInicial").addEventListener("submit", async function (evento) {

@@ -272,6 +272,7 @@ function mostrarDetalle(fila) {
                 <thead><tr><th>Haberes</th><th class="numero">Monto</th></tr></thead>
                 <tbody>
                     ${filaMonto(`Feriado legal y proporcional (${feriado.diasPorPagar === undefined ? "—" : dias(feriado.diasPorPagar)} días)`, f.monto_feriado)}
+                    ${Number(f.monto_adicionales_ds48 ?? 0) > 0 ? filaMonto(`Días adicionales de descanso, D.S. 48 (${dias(d.adicionalesDs48?.pendientes ?? 0)} pendientes + ${dias(d.adicionalesDs48?.proporcional ?? 0)} proporcionales + ${dias(d.adicionalesDs48?.inhabiles ?? 0)} inhábiles)`, f.monto_adicionales_ds48) : ""}
                     ${filaMonto("Indemnización sustitutiva del aviso previo", f.monto_aviso_previo)}
                     ${filaMonto(d.indemnizacionObra
                         ? `Indemnización por término de obra o faena (${d.indemnizacionObra.meses} meses × 2,5 = ${dias(d.indemnizacionObra.dias)} días)`

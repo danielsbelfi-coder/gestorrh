@@ -11,6 +11,8 @@ const Finiquito = sequelize.define("Finiquito", {
     imputacion_afc: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
     descuentos: { type: DataTypes.JSONB, allowNull: false, defaultValue: [] },
     monto_feriado: { type: DataTypes.INTEGER, allowNull: false },
+    // Paquete AL: días adicionales de descanso del sistema excepcional (D.S. 48) pendientes al término (art. 73).
+    monto_adicionales_ds48: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
     monto_aviso_previo: { type: DataTypes.INTEGER, allowNull: false },
     monto_anios_servicio: { type: DataTypes.INTEGER, allowNull: false },
     // Paquete AF: domingos del art. 38 bis no otorgados en la anualidad incompleta (Ord. DT 806/14).

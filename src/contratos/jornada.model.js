@@ -23,6 +23,8 @@ const Jornada = sequelize.define("Jornada", {
     // Paquete AD: festivos en día de trabajo (descanso | turno) y compensación del festivo trabajado (descanso | pago).
     festivos: { type: DataTypes.ENUM("descanso", "turno"), allowNull: false, defaultValue: "descanso" },
     festivo_compensacion: { type: DataTypes.ENUM("descanso", "pago"), allowNull: false, defaultValue: "descanso" },
+    // Paquete AL: días adicionales de descanso al año que fija la resolución del sistema excepcional (D.S. 48).
+    dias_adicionales_feriado: { type: DataTypes.DECIMAL(5, 2), allowNull: true },
     activo: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true }
 }, {
     tableName: "jornadas",

@@ -138,6 +138,8 @@ const CODIGO_IMPUTACION_AFC = 3185
 function lineasFiniquitoLre(finiquito) {
     return [
         { codigo: "FINIQUITO_FERIADO", codigo_lre: 2313, tipo: "haber", monto: finiquito.monto_feriado },
+        // Paquete AL: días adicionales del D.S. 48 pendientes al término, compensados como el feriado (art. 73).
+        { codigo: "FINIQUITO_ADICIONALES_DS48", codigo_lre: 2313, tipo: "haber", monto: finiquito.monto_adicionales_ds48 ?? 0 },
         { codigo: "FINIQUITO_ANIOS_SERVICIO", codigo_lre: 2314, tipo: "haber", monto: finiquito.monto_anios_servicio },
         { codigo: "FINIQUITO_AVISO_PREVIO", codigo_lre: 2315, tipo: "haber", monto: finiquito.monto_aviso_previo },
         // Los domingos del art. 38 bis no otorgados van en la última liquidación (paquete AJ, LRE 2123), no aquí.

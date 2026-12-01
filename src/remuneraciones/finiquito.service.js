@@ -234,7 +234,8 @@ async function calcularFiniquito(datos, empresasPermitidas, usuarioId) {
         diasPendientes,
         diasInhabiles,
         imputacionAfc: Number(datos.imputacion_afc ?? 0),
-        descuentos: lista
+        descuentos: lista,
+        diasAdicionales: feriado.adicionales?.diasPorPagar ?? 0
     })
 
     // Vacaciones anticipadas no devengadas: se descuentan en dinero al valor diario del feriado (base / 30).
@@ -275,6 +276,7 @@ async function calcularFiniquito(datos, empresasPermitidas, usuarioId) {
         monto_aviso_previo: montos.montoAvisoPrevio,
         monto_anios_servicio: montos.montoAniosServicio,
         monto_domingos_38bis: montos.montoDomingos38bis,
+        monto_adicionales_ds48: montos.montoAdicionalesDs48,
         total_descuentos: montos.totalDescuentos,
         total_a_pagar: montos.totalAPagar,
         detalle_calculo: {
@@ -296,6 +298,8 @@ async function calcularFiniquito(datos, empresasPermitidas, usuarioId) {
                 art44: feriado.art44, diasPendientes, diasInhabiles, diasPorPagar: montos.diasFeriado,
                 anticipados: feriado.anticipados, anticipadasNoRecuperadas, periodos: feriado.periodos
             },
+            // Paquete AL: días adicionales del D.S. 48 (pendientes + proporcional, con sus inhábiles).
+            ...(feriado.adicionales ? { adicionalesDs48: { ...feriado.adicionales, monto: montos.montoAdicionalesDs48 } } : {}),
             saldoPagoExceso: { saldo: saldoPendiente, descontado: saldoDescontado, noRecuperado: saldoPendiente - saldoDescontado },
         }
     }

@@ -57,7 +57,8 @@ async function tramosDeJornada(contrato, transaction) {
             jornada_id: jornada?.id ?? null,
             nombre: jornada?.nombre ?? null,
             festivos: jornada?.festivos ?? "descanso",
-            festivo_compensacion: jornada?.festivo_compensacion ?? "descanso"
+            festivo_compensacion: jornada?.festivo_compensacion ?? "descanso",
+            dias_adicionales_feriado: jornada?.dias_adicionales_feriado ? Number(jornada.dias_adicionales_feriado) : 0
         }
     })
 }

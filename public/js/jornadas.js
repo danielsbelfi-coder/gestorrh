@@ -33,6 +33,7 @@ const tabla = crearTabla({
         { titulo: "Nombre", valor: (j) => j.nombre },
         { titulo: "Tipo", valor: (j) => TIPOS_JORNADA[j.tipo ?? "semanal"] },
         { titulo: "Distribución", valor: (j) => j.tipo === "art25" ? `${Number(j.horas_mensuales)} horas mensuales · según la programación de servicios` : textoDistribucion(j.dias, j.tipo) + (j.tipo && j.tipo !== "semanal" && j.inicio_ciclo ? ` · ciclo de ${j.ciclo_dias} días desde el ${fechaCorta(j.inicio_ciclo)}` : "")
+            + (Number(j.dias_adicionales_feriado) > 0 ? ` · ${String(Number(j.dias_adicionales_feriado)).replace(".", ",")} días adicionales de descanso al año (D.S. 48)` : "")
             + (j.festivos === "turno" ? ` · festivos según el turno, ${j.festivo_compensacion === "pago" ? "pagados con recargo" : "con día compensatorio"}` : "") },
         { titulo: "Horas semanales", valor: (j) => Number(j.horas_semanales), numero: true },
         { titulo: "Días por semana", valor: (j) => Number(j.dias_trabajados), numero: true },
@@ -352,6 +353,7 @@ formulario.addEventListener("submit", async function (evento) {
         cuerpo.resolucion_numero = document.getElementById("resolucionNumero").value.trim()
         cuerpo.resolucion_fecha = document.getElementById("resolucionFecha").value
         cuerpo.resolucion_vigencia_hasta = document.getElementById("resolucionVigencia").value
+        cuerpo.dias_adicionales_feriado = document.getElementById("diasAdicionales").value.trim()
     }
     const resultado = jornadaEnEdicion
         ? await llamarApi(`/api/jornadas/${jornadaEnEdicion.id}`, { method: "PATCH", body: JSON.stringify(cuerpo) })
@@ -382,6 +384,7 @@ document.getElementById("tablaJornadas").addEventListener("click", async functio
         document.getElementById("resolucionNumero").value = jornadaEnEdicion.resolucion_numero ?? ""
         document.getElementById("resolucionFecha").value = jornadaEnEdicion.resolucion_fecha ?? ""
         document.getElementById("resolucionVigencia").value = jornadaEnEdicion.resolucion_vigencia_hasta ?? ""
+        document.getElementById("diasAdicionales").value = jornadaEnEdicion.dias_adicionales_feriado ? String(Number(jornadaEnEdicion.dias_adicionales_feriado)).replace(".", ",") : ""
         document.getElementById("horasMensuales").value = Number(jornadaEnEdicion.horas_mensuales ?? 180)
         document.getElementById("diasReferencia").value = Number(jornadaEnEdicion.dias_trabajados ?? 6)
         document.getElementById("festivos").value = jornadaEnEdicion.festivos ?? "descanso"

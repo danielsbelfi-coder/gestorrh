@@ -12,6 +12,10 @@ function armarFiniquito({ finiquito, empresa, cargo, lugarServicios }) {
 
     const haberes = [
         { nombre: "Feriado legal y proporcional", monto: finiquito.monto_feriado },
+        {
+            nombre: `Días adicionales de descanso del sistema excepcional (D.S. 48, ${String(detalle?.adicionalesDs48?.diasPorPagar ?? 0).replace(".", ",")} días)`,
+            monto: finiquito.monto_adicionales_ds48 ?? 0
+        },
         { nombre: "Indemnización sustitutiva del aviso previo", monto: finiquito.monto_aviso_previo },
         {
             // Ley 21.122: en un contrato por obra o faena terminado por el art. 159 N° 5, el mismo monto es la indemnización

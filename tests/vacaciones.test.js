@@ -136,3 +136,40 @@ test("art. 71: con menos de 3 meses completos se usan los que haya; sin ninguno,
     assert.deepEqual(v.mesesTrabajadosArt71([{ periodo: "a", completo: false }, { periodo: "b", completo: false }]).map((m) => m.periodo), ["a", "b"])
     assert.deepEqual(v.mesesTrabajadosArt71([]), [])
 })
+
+const { saldoAdicionales, adicionalesFiniquito, inhabilesAlRecorrer } = require("../src/asistencia/vacaciones.js")
+
+test("paquete AL: días adicionales D.S. 48 por período, en proporción al tiempo con la jornada", () => {
+    assert.strictEqual(saldoAdicionales({ fechaIngreso: "2025-03-01", hoy: "2026-11-30", segmentos: [] }), null)
+
+    // 9 días al año desde el ingreso; el período 1 (01-03-2025 al 28-02-2026) cumplido; el 2 en curso.
+    const s = saldoAdicionales({ fechaIngreso: "2025-03-01", hoy: "2026-11-30", segmentos: [{ desde: "2025-03-01", hasta: "2026-11-30", dias: 9 }] })
+    assert.strictEqual(s.ganados, 9)
+    assert.strictEqual(s.disponible, 9)
+    assert.strictEqual(s.proporcional, Math.round(9 * 275 / 365 * 100) / 100)
+
+    // Pasó a la jornada excepcional a mitad del período 1 (desde el 01-09-2025: 181 de 365 días).
+    const mitad = saldoAdicionales({ fechaIngreso: "2025-03-01", hoy: "2026-03-15", segmentos: [{ desde: "2025-09-01", hasta: "2026-03-15", dias: 9 }] })
+    assert.strictEqual(mitad.ganados, Math.round(9 * 181 / 365 * 100) / 100)
+
+    // Lo tomado se descuenta; lo que pasa del saldo queda anticipado.
+    const tomadas = saldoAdicionales({ fechaIngreso: "2025-03-01", hoy: "2026-11-30", segmentos: [{ desde: "2025-03-01", hasta: "2026-11-30", dias: 9 }], tomadas: [{ id: 1, desde: "2026-04-06", dias: 5 }, { id: 2, desde: "2026-07-06", dias: 6 }] })
+    assert.strictEqual(tomadas.disponible, -2)
+    assert.strictEqual(tomadas.anticipados, 2)
+    assert.match(tomadas.avisos.join(), /anticipados/)
+
+    // Pendientes de un período que terminó hace más de un año: aviso (son anuales).
+    const viejo = saldoAdicionales({ fechaIngreso: "2023-03-01", hoy: "2026-11-30", segmentos: [{ desde: "2023-03-01", hasta: "2026-11-30", dias: 9 }] })
+    assert.match(viejo.avisos.join(), /período 1, 2/)
+})
+
+test("paquete AL: finiquito con días adicionales a continuación del feriado legal", () => {
+    const saldo = { disponible: 4.5, proporcional: 2.25 }
+    // Término viernes 27-11-2026; feriado legal de 5 hábiles (30-11 al 04-12); los adicionales siguen el lunes 07-12.
+    const r = adicionalesFiniquito({ saldo, fechaTermino: "2026-11-27", habilesLegal: 5 })
+    assert.strictEqual(r.habiles, 6.75)
+    assert.strictEqual(r.inhabiles, inhabilesAlRecorrer("2026-11-27", 11.75) - inhabilesAlRecorrer("2026-11-27", 5))
+    assert.strictEqual(r.diasPorPagar, Math.round((6.75 + r.inhabiles) * 100) / 100)
+    assert.strictEqual(adicionalesFiniquito({ saldo, fechaTermino: "2026-11-27", art44: true }).proporcional, 0)
+    assert.strictEqual(adicionalesFiniquito({ saldo: null, fechaTermino: "2026-11-27" }), null)
+})

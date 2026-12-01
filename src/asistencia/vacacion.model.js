@@ -9,6 +9,8 @@ const Vacacion = sequelize.define("Vacacion", {
     dias_habiles: { type: DataTypes.INTEGER, allowNull: false },
     estado: { type: DataTypes.ENUM("pendiente", "aprobada", "rechazada", "anulada"), allowNull: false, defaultValue: "pendiente" },
     anticipadas: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+    // Paquete AL: legal (feriado anual) o adicional (días adicionales del sistema excepcional, D.S. 48).
+    tipo: { type: DataTypes.ENUM("legal", "adicional"), allowNull: false, defaultValue: "legal" },
     observaciones: { type: DataTypes.TEXT, allowNull: true },
     motivo: { type: DataTypes.TEXT, allowNull: true },
     usuario_registro_id: { type: DataTypes.INTEGER, allowNull: false },

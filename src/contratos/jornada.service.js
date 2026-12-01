@@ -38,6 +38,18 @@ function camposFestivos(datos, tipo) {
     return { festivos, festivo_compensacion: compensacion }
 }
 
+// Paquete AL: días adicionales de descanso al año de la resolución del sistema excepcional (D.S. 48). Vacío = sin días.
+function diasAdicionales(valor, tipo) {
+    if (tipo !== "excepcional" || valor === undefined || valor === null || String(valor).trim() === "") {
+        return null
+    }
+    const dias = Number(String(valor).replace(",", "."))
+    if (!Number.isFinite(dias) || dias < 0 || dias > 30) {
+        throw new ValidationError("Los días adicionales de descanso deben ser un número entre 0 y 30")
+    }
+    return dias > 0 ? Math.round(dias * 100) / 100 : null
+}
+
 // Valida la distribución (días, tipo legal y ciclo) contra el máximo legal de hoy; devuelve los campos calculados
 // y las advertencias. La jornada semanal no guarda inicio de ciclo ni resolución.
 function camposDeDias(datos) {
@@ -59,6 +71,7 @@ function camposDeDias(datos) {
             resolucion_numero: excepcional ? String(datos.resolucion_numero).trim() : null,
             resolucion_fecha: excepcional ? String(datos.resolucion_fecha).slice(0, 10) : null,
             resolucion_vigencia_hasta: excepcional ? String(datos.resolucion_vigencia_hasta).slice(0, 10) : null,
+            dias_adicionales_feriado: diasAdicionales(datos.dias_adicionales_feriado, tipo),
             horas_semanales: resultado.horasSemanales,
             dias_trabajados: resultado.diasTrabajados,
             ...camposFestivos(datos, tipo)
@@ -114,6 +127,10 @@ async function actualizarJornada(id, datos, empresasPermitidas, usuarioId) {
 
     if (datos?.nombre !== undefined) {
         cambios.nombre = validarNombre(datos.nombre)
+    }
+    // Los días adicionales (D.S. 48) se pueden corregir aunque la jornada esté asignada: vienen de la resolución.
+    if (datos?.dias_adicionales_feriado !== undefined) {
+        cambios.dias_adicionales_feriado = diasAdicionales(datos.dias_adicionales_feriado, datos.tipo ?? jornada.tipo)
     }
     // Cambiar los días o cualquier dato del ciclo cambia la distribución: se valida todo junto, completando con lo
     // que ya tiene la jornada.

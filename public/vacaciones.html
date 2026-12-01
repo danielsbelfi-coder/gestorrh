@@ -26,6 +26,12 @@
                 <label>Desde<input type="date" id="desde" required></label>
                 <label>Hasta<input type="date" id="hasta" required></label>
                 <label class="campo-ancho">Trabajador<input type="search" id="trabajador" placeholder="Escribe nombre o RUT…" required></label>
+                <label id="campoTipoVacacion" hidden>Tipo
+                    <select id="tipoVacacion">
+                        <option value="legal">Feriado legal</option>
+                        <option value="adicional">Días adicionales de descanso (D.S. 48)</option>
+                    </select>
+                </label>
                 <label class="campo-ancho">Observaciones (opcional)<input type="text" id="observaciones" maxlength="300"></label>
                 <button type="submit">Registrar</button>
             </form>
