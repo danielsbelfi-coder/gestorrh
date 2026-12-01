@@ -7,6 +7,9 @@ let tipos = []
 let tipoEnEdicion = null
 let turnoEnEdicion = null
 let datosMes = null
+// Paquete AU: se puede llegar con ?trabajador_id=&mes=AAAA-MM&revisar=1 (desde un aviso de la liquidación).
+const parametros = new URLSearchParams(location.search)
+let trabajadorPedido = parametros.get("trabajador_id")
 
 const CLASES = { terminal: "Terminal", cruce: "Cruce", aduana: "Aduana", mantencion: "Mantención", retraso_operativo: "Retraso operativo", descanso_bordo: "Descanso a bordo", descanso_tierra: "Descanso en tierra", otro: "Otro" }
 
@@ -152,13 +155,21 @@ async function cargarTrabajadores() {
     const { anio, mes } = anioMes()
     const r = await llamarApi(`/api/turnos-conduccion/trabajadores?empresa_id=${empresaActual()}&anio=${anio}&mes=${mes}`)
     const lista = r.status === 200 ? r.datos : []
-    const elegido = selectorTrabajador.value
+    const elegido = trabajadorPedido ?? selectorTrabajador.value
+    trabajadorPedido = null
     selectorTrabajador.innerHTML = lista.length
-        ? lista.map((t) => `<option value="${t.id}">${escaparHtml(`${t.nombre} · ${t.rut}`)}</option>`).join("")
+        ? lista.map((t) => `<option value="${t.id}">${escaparHtml(`${t.nombre} · ${t.rut}${t.por_revisar ? ` · ⚠ ${t.por_revisar} por revisar` : ""}`)}</option>`).join("")
         : `<option value="">Nadie tiene jornada del art. 25 este mes</option>`
-    if (lista.some((t) => String(t.id) === elegido)) {
-        selectorTrabajador.value = elegido
+    if (lista.some((t) => String(t.id) === String(elegido))) {
+        selectorTrabajador.value = String(elegido)
     }
+    // Paquete AU: lista de quienes tienen turnos por revisar, para ir directo a ellos.
+    const conProblemas = lista.filter((t) => t.por_revisar > 0)
+    document.getElementById("porRevisar").hidden = conProblemas.length === 0
+    document.getElementById("listaPorRevisar").innerHTML = conProblemas.map((t) => {
+        const partes = [t.con_errores ? `${t.con_errores} con error` : "", t.pendientes ? `${t.pendientes} sin aprobar` : ""].filter(Boolean).join(", ")
+        return `<button type="button" class="chico secundario" data-revisar="${t.id}">${escaparHtml(`${t.nombre}: ${partes}`)}</button>`
+    }).join("")
     cargarMes()
 }
 
@@ -204,8 +215,10 @@ function dibujarMes() {
             </tbody></table></div>`
         : ""
 
-    document.getElementById("filasTurnos").innerHTML = turnos.length
-        ? turnos.map((t) => {
+    const soloRevisar = document.getElementById("soloRevisar").checked
+    const visibles = soloRevisar ? turnos.filter((t) => t.estado_aprobacion !== "aprobado" || t.calculo.errores.length > 0) : turnos
+    document.getElementById("filasTurnos").innerHTML = visibles.length
+        ? visibles.map((t) => {
             const c = t.calculo
             const pausas = c.pausas.filter((p) => !p.imputable)
             const avisos = [...c.errores.map((e) => `<li class="error">${escaparHtml(e)}</li>`), ...c.alertas.map((a) => `<li class="aviso">${escaparHtml(a)}</li>`)].join("")
@@ -223,7 +236,7 @@ function dibujarMes() {
                     <button type="button" class="chico secundario" data-eliminar="${t.id}">Eliminar</button></td>
             </tr>`
         }).join("")
-        : `<tr><td colspan="9" class="texto-suave">Sin turnos registrados en el mes.</td></tr>`
+        : `<tr><td colspan="9" class="texto-suave">${soloRevisar && turnos.length ? "No hay turnos por revisar en el mes." : "Sin turnos registrados en el mes."}</td></tr>`
     if (!document.getElementById("diasRepetir").hidden) {
         dibujarCalendario()
     }
@@ -568,6 +581,19 @@ document.getElementById("mesSiguiente").addEventListener("click", () => moverMes
 campoMes.addEventListener("change", cargarTrabajadores)
 selectorTrabajador.addEventListener("change", () => { salirDeTurno(); cargarMes() })
 
-campoMes.value = mesActual()
+document.getElementById("soloRevisar").addEventListener("change", () => { if (datosMes) dibujarMes() })
+document.getElementById("listaPorRevisar").addEventListener("click", (evento) => {
+    const id = evento.target.closest("[data-revisar]")?.dataset.revisar
+    if (!id) {
+        return
+    }
+    selectorTrabajador.value = id
+    document.getElementById("soloRevisar").checked = true
+    salirDeTurno()
+    cargarMes().then(() => document.getElementById("contenedorTurnos").scrollIntoView({ behavior: "smooth", block: "start" }))
+})
+
+campoMes.value = /^\d{4}-\d{2}$/.test(parametros.get("mes") ?? "") ? parametros.get("mes") : mesActual()
+document.getElementById("soloRevisar").checked = parametros.get("revisar") === "1"
 aplicarImputable()
 document.addEventListener("empresa-lista", () => { limpiarMensajes(); salirDeTipo(); salirDeTurno(); cargarTipos(); cargarTrabajadores() })

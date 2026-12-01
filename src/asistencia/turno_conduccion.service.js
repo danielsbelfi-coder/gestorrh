@@ -397,9 +397,17 @@ async function trabajadoresConTurnos({ empresa_id, anio, mes }, empresasPermitid
     const vistos = new Map()
     for (const c of contratos) {
         const p = c.Trabajador.Persona
-        vistos.set(c.Trabajador.id, { id: c.Trabajador.id, nombre: `${p.nombres} ${p.apellido_paterno} ${p.apellido_materno ?? ""}`.trim(), rut: `${p.rut}-${p.dv}` })
+        vistos.set(c.Trabajador.id, { id: c.Trabajador.id, nombre: `${p.nombres} ${p.apellido_paterno} ${p.apellido_materno ?? ""}`.trim(), rut: `${p.rut}-${p.dv}`, trabajador: c.Trabajador })
     }
-    return [...vistos.values()].sort((a, b) => a.nombre.localeCompare(b.nombre))
+    // Paquete AU: cuántos turnos tiene cada uno por revisar en el mes (sin aprobar o con errores).
+    const lista = []
+    for (const { trabajador, ...dato } of vistos.values()) {
+        const { resumen } = await calcularMes(trabajador, Number(anio), Number(mes))
+        const pendientes = resumen.porRevisar.filter((t) => t.pendiente).length
+        const conErrores = resumen.porRevisar.filter((t) => t.errores > 0).length
+        lista.push({ ...dato, por_revisar: resumen.porRevisar.length, pendientes, con_errores: conErrores })
+    }
+    return lista.sort((a, b) => a.nombre.localeCompare(b.nombre))
 }
 
 // Lo que los turnos aportan a las remuneraciones del mes (paquete W): solo turnos aprobados y sin errores.
@@ -422,6 +430,7 @@ async function datosParaRemuneraciones(trabajador, anio, mes) {
         fechasTrabajadas: new Set(validas.map((f) => String(f.turno.fecha).slice(0, 10))),
         pendientes: resumen.pendientes,
         conErrores: resumen.conErrores,
+        porRevisar: resumen.porRevisar,
         horasMensuales: Number(jornada.horas_mensuales ?? 180),
         huella
     }

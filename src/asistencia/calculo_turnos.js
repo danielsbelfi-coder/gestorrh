@@ -227,6 +227,10 @@ function resumenTurnos({ turnos, tipos, topeHoras, anterior = null }) {
             aprobados: aprobados.length,
             pendientes: filas.filter((f) => f.turno.estado_aprobacion !== "aprobado").length,
             conErrores: filas.filter((f) => f.calculo.errores.length > 0).length,
+            // Paquete AU: turnos por revisar (sin aprobar o con errores), para ir directo a ellos.
+            porRevisar: filas
+                .filter((f) => f.turno.estado_aprobacion !== "aprobado" || f.calculo.errores.length > 0)
+                .map((f) => ({ id: f.turno.id, fecha: String(f.turno.fecha).slice(0, 10), hora_inicio: f.turno.hora_inicio, pendiente: f.turno.estado_aprobacion !== "aprobado", errores: f.calculo.errores.length })),
             alertas: filas.reduce((s, f) => s + f.calculo.alertas.length, 0),
             minutosJornada,
             topeHoras: Number(topeHoras),
@@ -238,4 +242,16 @@ function resumenTurnos({ turnos, tipos, topeHoras, anterior = null }) {
     }
 }
 
-module.exports = { calcularTurno, resumenTurnos, topeDelMes, valorizarPausa, minutosDe }
+// Paquete AU: «03-02 (con error), 05-02 (sin aprobar)…», hasta 10 fechas.
+function textoTurnosPorRevisar(porRevisar, maximo = 10) {
+    const partes = porRevisar.slice(0, maximo).map((t) => {
+        const [, mes, dia] = t.fecha.split("-")
+        const motivo = t.errores > 0 ? (t.pendiente ? "con error, sin aprobar" : "con error") : "sin aprobar"
+        return `${dia}-${mes} ${t.hora_inicio ? `${String(t.hora_inicio).slice(0, 5)} ` : ""}(${motivo})`
+    })
+    const resto = porRevisar.length - partes.length
+    return partes.join(", ") + (resto > 0 ? ` y ${resto} más` : "")
+}
+
+module.exports = {
+    textoTurnosPorRevisar, calcularTurno, resumenTurnos, topeDelMes, valorizarPausa, minutosDe }

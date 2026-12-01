@@ -301,6 +301,22 @@ async function mostrarDetalle(liquidacion) {
     panel.scrollIntoView({ behavior: "smooth", block: "start" })
 }
 
+// Paquete AU: si las advertencias hablan de turnos de conducción por revisar, enlace directo a esos turnos.
+function enlaceTurnos(trabajadorId, advertencias) {
+    const periodo = periodos.find((p) => String(p.id) === String(selectorPeriodo.value))
+    if (!periodo || !(advertencias ?? []).some((a) => a.includes("turno(s) de conducción"))) {
+        return null
+    }
+    return { href: `turnos.html?trabajador_id=${trabajadorId}&mes=${periodo.anio}-${String(periodo.mes).padStart(2, "0")}&revisar=1`, texto: "Ver turnos por revisar" }
+}
+
+function mostrarEnlaceTurnos(trabajadorId, advertencias) {
+    const enlace = enlaceTurnos(trabajadorId, advertencias)
+    if (enlace) {
+        mostrarProblemasConNombre([{ nombre: nombreDe(trabajadorId), motivos: ["tiene turnos de conducción por revisar"], enlace }])
+    }
+}
+
 async function calcularUna(periodoId, trabajadorId) {
     return await llamarApi(`/api/periodos-remuneracion/${periodoId}/liquidaciones`, {
         method: "POST",
@@ -326,6 +342,7 @@ document.getElementById("formCalcular").addEventListener("submit", async functio
 
     const texto = resultado.status === 201 ? "Liquidación calculada." : "Borrador recalculado."
     mensaje("info", [texto, ...(resultado.datos.advertencias ?? [])].join(" "))
+    mostrarEnlaceTurnos(trabajadorId, resultado.datos.advertencias)
     this.reset()
     cargarLiquidaciones()
 })
@@ -369,7 +386,7 @@ document.getElementById("btnCalcularTodas").addEventListener("click", async func
         if (resultado.status === 200 || resultado.status === 201) {
             calculadas++
             if (resultado.datos.advertencias?.length) {
-                problemas.push({ nombre: nombreDe(trabajador.id), motivos: resultado.datos.advertencias })
+                problemas.push({ nombre: nombreDe(trabajador.id), motivos: resultado.datos.advertencias, enlace: enlaceTurnos(trabajador.id, resultado.datos.advertencias) })
             }
         } else {
             problemas.push({ nombre: nombreDe(trabajador.id), motivos: [resultado.datos?.error ?? "Error al calcular"] })
@@ -433,6 +450,7 @@ document.getElementById("tablaLiquidaciones").addEventListener("click", async fu
             return
         }
         mensaje("info", ["Nueva versión creada como borrador.", ...(resultado.datos.advertencias ?? [])].join(" "))
+        mostrarEnlaceTurnos(liquidacion.trabajador_id, resultado.datos.advertencias)
     }
 
     if (accion === "eliminar") {

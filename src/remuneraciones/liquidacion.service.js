@@ -989,8 +989,11 @@ async function prepararCalculo(periodo, trabajador) {
             const turnos = await datosParaRemuneraciones(trabajador, periodo.anio, periodo.mes)
             const avisos = avisosLibroDesincronizado({ horasLibro: { 50: turnos.horasSobreTope, 100: 0 }, aprobadas, resumen, totales: libro.totales })
                 .map((aviso) => aviso.replace("el libro de asistencia tiene", "los turnos de conducción tienen"))
-            if (turnos.pendientes > 0) {
-                avisos.push(`Hay ${turnos.pendientes} turno(s) de conducción sin aprobar o con errores en el mes: no se consideran. Apruébalos en Turnos de conducción, genera el resumen de nuevo y vuelve a calcular`)
+            // Paquete AU: con las fechas, para ubicarlos (en Turnos de conducción, «Solo por revisar»).
+            const porRevisar = turnos.porRevisar ?? []
+            if (porRevisar.length > 0) {
+                const { textoTurnosPorRevisar } = require("../asistencia/calculo_turnos.js")
+                avisos.push(`Hay ${porRevisar.length} turno(s) de conducción sin aprobar o con errores en el mes: ${textoTurnosPorRevisar(porRevisar)}. No se consideran: corrígelos o apruébalos en Turnos de conducción, genera el resumen de nuevo y vuelve a calcular`)
             }
             const espera = aprobadas.filter((v) => v.fuente === "turnos" && v.concepto.codigo === "TIEMPO_ESPERA").reduce((suma, v) => suma + Number(v.monto ?? 0), 0)
             if (espera !== turnos.montoEsperas) {

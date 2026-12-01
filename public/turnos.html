@@ -67,6 +67,13 @@
                 <button type="button" class="secundario chico" id="mesSiguiente" aria-label="Mes siguiente">›</button>
             </div>
             <button type="button" id="aprobarMes" hidden>Aprobar los turnos del mes</button>
+            <label class="casilla"><input type="checkbox" id="soloRevisar"> Solo turnos por revisar (sin aprobar o con errores)</label>
+        </section>
+
+        <section class="tarjeta" id="porRevisar" hidden>
+            <h3>Por revisar en el mes</h3>
+            <p class="texto-suave">Trabajadores con turnos sin aprobar o con errores. Esos turnos no se consideran en el resumen ni en la liquidación. Pulsa un nombre para ver solo sus turnos por revisar.</p>
+            <div id="listaPorRevisar" class="acciones-grupo"></div>
         </section>
 
         <section id="resumenTurnos" hidden>

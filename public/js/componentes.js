@@ -382,9 +382,10 @@ function buscadorVigenteEnFecha(input, campoFecha, trabajadores, textoDe) {
 }
 
 // Lista de problemas con nombre del trabajador: [{ nombre, motivos }]
+// enlace (opcional, paquete AU): { href, texto } para ir directo a corregirlo.
 function mostrarProblemasConNombre(problemas) {
     document.getElementById("listaProblemas").innerHTML = problemas.map((problema) =>
-        `<li><strong>${escaparHtml(problema.nombre)}:</strong> ${escaparHtml(problema.motivos.join("; "))}</li>`).join("")
+        `<li><strong>${escaparHtml(problema.nombre)}:</strong> ${escaparHtml(problema.motivos.join("; "))}${problema.enlace ? ` <a href="${escaparHtml(problema.enlace.href)}">${escaparHtml(problema.enlace.texto)}</a>` : ""}</li>`).join("")
 }
 
 // Selector de periodos de la empresa de trabajo. Devuelve los periodos (del más reciente al más antiguo).

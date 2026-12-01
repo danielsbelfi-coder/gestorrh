@@ -79,3 +79,19 @@ test("resumen del mes: descanso entre turnos, solo aprobados, tope y horas sobre
     assert.equal(topeDelMes(180, 16), 96)
     assert.equal(topeDelMes(180, 13), 78)
 })
+
+test("turnos por revisar: sin aprobar o con errores, con su fecha (paquete AU)", () => {
+    const { textoTurnosPorRevisar } = require("../src/asistencia/calculo_turnos.js")
+    const turnos = [
+        { id: 1, fecha: "2027-03-01", hora_inicio: "06:00", hora_fin: "14:00", estado_aprobacion: "aprobado", pausas: [] },
+        // Pausa fuera del turno: error, aunque esté aprobado.
+        { id: 2, fecha: "2027-03-03", hora_inicio: "08:00", hora_fin: "12:00", estado_aprobacion: "aprobado", pausas: [{ tipo_espera_id: 1, inicio: "20:00", fin: "21:00" }] },
+        { id: 3, fecha: "2027-03-05", hora_inicio: "14:00", hora_fin: "20:00", estado_aprobacion: "pendiente", pausas: [] }
+    ]
+    const { filas, resumen } = resumenTurnos({ turnos, tipos: TIPOS, topeHoras: 180 })
+    assert.ok(filas[1].calculo.errores.length > 0)
+    assert.deepEqual(resumen.porRevisar.map((t) => [t.id, t.fecha, t.pendiente, t.errores > 0]), [[2, "2027-03-03", false, true], [3, "2027-03-05", true, false]])
+    assert.equal(textoTurnosPorRevisar(resumen.porRevisar), "03-03 08:00 (con error), 05-03 14:00 (sin aprobar)")
+    const muchos = Array.from({ length: 12 }, (_, i) => ({ fecha: `2027-03-${String(i + 1).padStart(2, "0")}`, pendiente: true, errores: 0 }))
+    assert.match(textoTurnosPorRevisar(muchos), /10-03 \(sin aprobar\) y 2 más$/)
+})
