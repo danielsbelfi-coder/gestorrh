@@ -88,12 +88,13 @@ async function cargarCompensacionHe(periodo) {
     panel.hidden = false
     const abierto = periodo.estado === "abierto"
     const horasTexto = (minutos) => `${Math.floor(minutos / 60)}:${String(minutos % 60).padStart(2, "0")} h`
-    document.getElementById("tablaCompensacionHe").innerHTML = `<table><thead><tr><th>Trabajador</th><th class="numero">Horas extra 50 % del libro</th><th class="numero">Compensadas este mes</th><th class="numero">Aún caben en la anualidad</th><th class="numero">Feriado disponible</th><th></th></tr></thead><tbody>${resultado.datos.map((c) => {
+    document.getElementById("tablaCompensacionHe").innerHTML = `<table><thead><tr><th>Trabajador</th><th class="numero">Horas extra del libro (50 % / 100 %)</th><th class="numero">Compensadas al 50 %</th><th class="numero">Compensadas al 100 %</th><th class="numero">Aún caben en la anualidad</th><th class="numero">Feriado disponible</th><th></th></tr></thead><tbody>${resultado.datos.map((c) => {
         const t = datosTrabajadores.porId.get(c.trabajador_id)
         return `<tr>
             <td>${escaparHtml(t?.nombre ?? `Trabajador ${c.trabajador_id}`)}${c.pacto ? "" : ' <span class="insignia advertencia">Sin pacto vigente</span>'}${c.avisos.map((a) => `<br><span class="texto-suave">${escaparHtml(a)}</span>`).join("")}</td>
-            <td class="numero">${escaparHtml(String(c.horas_extra_50).replace(".", ","))} h</td>
+            <td class="numero">${escaparHtml(String(c.horas_extra_50).replace(".", ","))} h / ${escaparHtml(String(c.horas_extra_100 ?? 0).replace(".", ","))} h</td>
             <td class="numero">${abierto && c.pacto ? `<input type="text" inputmode="decimal" class="horas-compensar" data-trabajador="${c.trabajador_id}" value="${String(c.horas_compensadas).replace(".", ",")}" size="5"> h` : `${escaparHtml(String(c.horas_compensadas).replace(".", ","))} h`}</td>
+            <td class="numero">${abierto && c.pacto && (c.horas_extra_100 > 0 || c.horas_compensadas_100 > 0) ? `<input type="text" inputmode="decimal" class="horas-compensar-100" data-trabajador="${c.trabajador_id}" value="${String(c.horas_compensadas_100 ?? 0).replace(".", ",")}" size="5"> h` : `${escaparHtml(String(c.horas_compensadas_100 ?? 0).replace(".", ","))} h`}</td>
             <td class="numero" title="Anualidad del ${escaparHtml(fechaCorta(c.tope.desde))} al ${escaparHtml(fechaCorta(c.tope.hasta))}: ${c.tope.dias} días de ${String(c.tope.horas_dia).replace(".", ",")} h">${escaparHtml(c.tope.horas_extra_disponibles.toLocaleString("es-CL"))} h extra</td>
             <td class="numero">${escaparHtml(horasTexto(c.saldo_minutos))}</td>
             <td>${abierto && c.pacto ? `<button type="button" class="chico" data-compensar="${c.trabajador_id}">Guardar</button>` : ""}</td>
@@ -108,15 +109,16 @@ document.getElementById("tablaCompensacionHe").addEventListener("click", async f
     }
     limpiarMensajes()
     const horas = this.querySelector(`.horas-compensar[data-trabajador="${trabajadorId}"]`).value.trim() || "0"
+    const horas100 = this.querySelector(`.horas-compensar-100[data-trabajador="${trabajadorId}"]`)?.value.trim() || "0"
     const resultado = await llamarApi("/api/resumenes-asistencia/compensacion-he", {
         method: "PUT",
-        body: JSON.stringify({ periodo_id: periodoElegido().id, trabajador_id: Number(trabajadorId), horas })
+        body: JSON.stringify({ periodo_id: periodoElegido().id, trabajador_id: Number(trabajadorId), horas, horas_100: horas100 })
     })
     if (resultado.status !== 200) {
         mensaje("error", resultado.datos?.error ?? "No se pudo guardar la compensación")
         return
     }
-    mensaje("info", `Compensación guardada: ${String(resultado.datos.horas).replace(".", ",")} h extra = ${Math.round(resultado.datos.minutos_feriado / 60 * 100) / 100} h de feriado. Las horas extra del mes quedaron pendientes de aprobar en Variables.`)
+    mensaje("info", `Compensación guardada: ${String(resultado.datos.horas).replace(".", ",")} h al 50 %${Number(resultado.datos.horas_100) > 0 ? ` y ${String(resultado.datos.horas_100).replace(".", ",")} h al 100 %` : ""} = ${Math.round(resultado.datos.minutos_feriado / 60 * 100) / 100} h de feriado. Las horas extra del mes quedaron pendientes de aprobar en Variables.`)
     await cargarResumenes()
 })
 

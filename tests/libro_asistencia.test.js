@@ -241,3 +241,11 @@ test("paquete AK: con colación imputable, el trabajo en día libre no descuenta
     assert.strictEqual(dia(r, "2027-10-09").minutosExtra, 300)
     assert.deepStrictEqual(dia(r, "2027-10-08").esperado, { tipo: "laboral", entrada: "08:00", salida: "17:00", colacion: 60, colacion_imputable: true })
 })
+
+test("paquete AN: medio día de feriado por horas extra compensadas no se descuenta", () => {
+    const r = calcularLibro({ anio: 2027, mes: 10, desde: "2027-01-01", tramosJornada: [{ desde: "2027-01-01", dias: JORNADA }], feriados: FERIADOS, marcas: [marca("2027-10-08", "08:00", "13:00")], mediosDias: [{ fecha: "2027-10-08", minutos: 240 }] })
+    assert.strictEqual(dia(r, "2027-10-08").minutosDescuento, 0)
+    assert.strictEqual(dia(r, "2027-10-08").medioDiaCompensado, 240)
+    const sin = calcularLibro({ anio: 2027, mes: 10, desde: "2027-01-01", tramosJornada: [{ desde: "2027-01-01", dias: JORNADA }], feriados: FERIADOS, marcas: [marca("2027-10-08", "08:00", "13:00")] })
+    assert.strictEqual(dia(sin, "2027-10-08").minutosDescuento, 240)
+})

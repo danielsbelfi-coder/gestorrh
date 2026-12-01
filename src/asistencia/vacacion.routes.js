@@ -9,6 +9,14 @@ router.get("/", async (req, res) => {
 router.post("/", async (req, res) => {
     res.status(201).json(await s.crearVacacion(req.body ?? {}, req.empresasPermitidas, req.usuario.id))
 })
+// Paquete AN: días adicionales del D.S. 48 pagados en dinero (por acuerdo).
+router.post("/pagos-adicionales", async (req, res) => {
+    res.status(201).json(await s.registrarPagoAdicionales(req.body ?? {}, req.empresasPermitidas, req.usuario.id))
+})
+router.delete("/pagos-adicionales/:id", async (req, res) => {
+    await s.eliminarPagoAdicionales(req.params.id, req.empresasPermitidas, req.usuario.id)
+    res.status(204).end()
+})
 router.get("/saldo/:trabajadorId", async (req, res) => {
     res.status(200).json(await s.saldoTrabajador(req.params.trabajadorId, req.empresasPermitidas))
 })

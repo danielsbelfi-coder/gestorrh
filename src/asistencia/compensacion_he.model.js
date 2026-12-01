@@ -8,6 +8,8 @@ const CompensacionHorasExtra = sequelize.define("CompensacionHorasExtra", {
     periodo_id: { type: DataTypes.INTEGER, allowNull: false },
     mes: { type: DataTypes.DATEONLY, allowNull: false },
     horas: { type: DataTypes.DECIMAL(6, 2), allowNull: false },
+    // Paquete AN: horas extra al 100 % compensadas (1 h = 2 h de feriado). minutos_feriado suma ambas.
+    horas_100: { type: DataTypes.DECIMAL(6, 2), allowNull: false, defaultValue: 0 },
     minutos_feriado: { type: DataTypes.INTEGER, allowNull: false },
     usuario_registro_id: { type: DataTypes.INTEGER, allowNull: true }
 }, {

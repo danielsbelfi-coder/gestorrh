@@ -41,3 +41,11 @@ test("tope de 5 días hábiles por anualidad del contrato", () => {
     assert.deepStrictEqual([nueva.desde, nueva.usados, nueva.disponible], ["2027-03-15", 600, 1920])
     assert.strictEqual(c.topeAnualidad({ ganados, mes: "2027-05", inicioRelacion: "2026-03-15", horasDia: 8.4, excluirMes: "2027-05" }).usados, 0)
 })
+
+test("paquete AN: horas al 100 % = 2 h de feriado; al vencer se pagan con su recargo", () => {
+    assert.strictEqual(c.minutosFeriado(3, 100), 360)
+    assert.strictEqual(c.horasExtraDe(360, 100), 3)
+    const { ganados } = c.repartir([{ mes: "2027-01", recargo: 100, horas: 3, minutos: 360 }, { mes: "2027-01", recargo: 50, horas: 2, minutos: 180 }], [{ id: 1, fecha: "2027-02-10", minutos: 240 }])
+    // Primero se usa la del 50 % del mismo mes.
+    assert.deepStrictEqual(ganados.map((g) => [g.recargo, g.restante]), [[50, 0], [100, 300]])
+})

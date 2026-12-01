@@ -12,7 +12,7 @@ const tabla = crearTabla({
         { titulo: "RUT", valor: (v) => (v.Trabajador?.Persona ? formatearRut(v.Trabajador.Persona.rut, v.Trabajador.Persona.dv) : "") },
         { titulo: "Desde", valor: (v) => v.desde, html: (v) => escaparHtml(fechaCorta(v.desde)) },
         { titulo: "Hasta", valor: (v) => v.hasta, html: (v) => escaparHtml(fechaCorta(v.hasta)) },
-        { titulo: "Días hábiles", valor: (v) => v.dias_habiles, numero: true },
+        { titulo: "Días hábiles", valor: (v) => v.dias_habiles, numero: true, html: (v) => v.medio_dia ? "½" : escaparHtml(String(v.dias_habiles)) },
         { titulo: "Tipo", valor: (v) => ({ adicional: "Adicionales D.S. 48", compensacion_he: "Horas extra compensadas (art. 32)" }[v.tipo] ?? "Feriado legal") },
         {
             titulo: "Estado", valor: (v) => textoEstado("vacacion", v.estado),
@@ -75,12 +75,20 @@ async function mostrarSaldo() {
     if (selector.selectedOptions[0]?.hidden) {
         selector.value = "legal"
     }
+    document.getElementById("campoMedioDia").hidden = selector.value !== "compensacion_he"
     vista.textContent = `Saldo disponible: ${dias(s.disponible)} día(s) hábil(es)${s.enCurso ? ` · proporcional del período en curso: ${dias(s.enCurso.proporcional)}` : ""}.`
         + (a ? ` Días adicionales (D.S. 48): ${dias(a.disponible)} disponible(s) · proporcional: ${dias(a.proporcional)}.${a.avisos.length ? ` ${a.avisos.join(". ")}.` : ""}` : "")
         + (che ? ` Feriado por horas extra compensadas: ${Math.floor(che.disponible / 60)}:${String(che.disponible % 60).padStart(2, "0")} h disponibles (un día = ${String(che.horasDia ?? 0).replace(".", ",")} h; pedir con 48 horas de anticipación).${che.avisos.length ? ` ${che.avisos.join(". ")}.` : ""}` : "")
 }
 
 document.getElementById("trabajador").addEventListener("change", mostrarSaldo)
+// Paquete AN: medio día solo para el feriado por horas extra compensadas.
+document.getElementById("tipoVacacion").addEventListener("change", function () {
+    document.getElementById("campoMedioDia").hidden = this.value !== "compensacion_he"
+    if (this.value !== "compensacion_he") {
+        document.getElementById("medioDia").checked = false
+    }
+})
 
 document.getElementById("formVacacion").addEventListener("submit", async function (evento) {
     evento.preventDefault()
@@ -95,11 +103,12 @@ document.getElementById("formVacacion").addEventListener("submit", async functio
         desde: document.getElementById("desde").value,
         hasta: document.getElementById("hasta").value,
         tipo: document.getElementById("tipoVacacion").value,
+        medio_dia: document.getElementById("tipoVacacion").value === "compensacion_he" && document.getElementById("medioDia").checked,
         observaciones: document.getElementById("observaciones").value.trim()
     }, "Solicitud registrada.")
     if (creada) {
         mensaje("info", [creada.vacacion.tipo === "compensacion_he"
-            ? `Solicitud registrada: ${creada.vacacion.dias_habiles} día(s) hábil(es) = ${Math.round(creada.vacacion.minutos / 60 * 100) / 100} h de feriado por horas extra compensadas.`
+            ? `Solicitud registrada: ${creada.vacacion.medio_dia ? "medio día" : `${creada.vacacion.dias_habiles} día(s) hábil(es)`} = ${Math.round(creada.vacacion.minutos / 60 * 100) / 100} h de feriado por horas extra compensadas.`
             : `Solicitud registrada: ${creada.vacacion.dias_habiles} día(s) hábil(es); el saldo quedaría en ${dias(creada.saldoDespues)}.`, ...creada.avisos].join(" "))
         cerrarPanelCrear(this)
         document.getElementById("vistaPrevia").textContent = ""

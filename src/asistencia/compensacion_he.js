@@ -33,19 +33,22 @@ function mesDePago(mes) {
     return sumarMeses(mes, MESES_PLAZO + 1)
 }
 
-function minutosFeriado(horas) {
-    return Math.round(Number(horas) * FACTOR * 60)
+// Paquete AN: también las horas al 100 % (1 h = 2 h de feriado): el factor es 1 + recargo / 100.
+const factorDe = (recargo = 50) => 1 + Number(recargo) / 100
+
+function minutosFeriado(horas, recargo = 50) {
+    return Math.round(Number(horas) * factorDe(recargo) * 60)
 }
 
-// Horas extra (al 50 %) que corresponden a minutos de feriado sin usar.
-function horasExtraDe(minutos) {
-    return Math.round(minutos / FACTOR / 60 * 100) / 100
+// Horas extra (de su recargo) que corresponden a minutos de feriado sin usar.
+function horasExtraDe(minutos, recargo = 50) {
+    return Math.round(minutos / factorDe(recargo) / 60 * 100) / 100
 }
 
 // Reparte los usos (por fecha) entre los ganados, del más antiguo al más nuevo: un uso solo toma de meses ya
 // terminados antes de su fecha y no vencidos en ella. Devuelve los ganados con usado/restante y los usos sin cubrir.
 function repartir(ganados, usos) {
-    const filas = [...ganados].sort((a, b) => a.mes.localeCompare(b.mes))
+    const filas = [...ganados].sort((a, b) => a.mes.localeCompare(b.mes) || Number(a.recargo ?? 50) - Number(b.recargo ?? 50))
         .map((g) => ({ ...g, vence: venceDe(g.mes), mesPago: mesDePago(g.mes), usado: 0, restante: Number(g.minutos) }))
     const sinCubrir = []
     for (const uso of [...usos].sort((a, b) => a.fecha.localeCompare(b.fecha) || (a.id ?? 0) - (b.id ?? 0))) {
@@ -115,4 +118,4 @@ function mesTexto(mes) {
     return mes.split("-").reverse().join("-")
 }
 
-module.exports = { FACTOR, DIAS_TOPE, MESES_PLAZO, sumarMeses, venceDe, mesDePago, minutosFeriado, horasExtraDe, repartir, saldoCompensacion, topeAnualidad, horasTexto }
+module.exports = { factorDe, FACTOR, DIAS_TOPE, MESES_PLAZO, sumarMeses, venceDe, mesDePago, minutosFeriado, horasExtraDe, repartir, saldoCompensacion, topeAnualidad, horasTexto }

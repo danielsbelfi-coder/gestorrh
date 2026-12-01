@@ -197,7 +197,7 @@ function dibujarFilas() {
             <td class="libro-fecha"><strong>${Number(dia.fecha.slice(8))}</strong> <span>${DIAS_CORTOS[dia.diaSemana]}</span></td>
             <td>${escaparHtml(textoEsperado(dia.esperado))}</td>
             <td>${escaparHtml(textoMarca(dia.marca))}${dia.marca?.observaciones ? `<div class="texto-suave">${escaparHtml(dia.marca.observaciones)}</div>` : ""}</td>
-            <td class="numero">${escaparHtml(minutosATexto(dia.minutosDescuento))}${dia.compensado ? `<div class="texto-suave">compensó ${dia.compensado} min</div>` : ""}</td>
+            <td class="numero">${escaparHtml(minutosATexto(dia.minutosDescuento))}${dia.compensado ? `<div class="texto-suave">compensó ${dia.compensado} min</div>` : ""}${dia.medioDiaCompensado ? `<div class="texto-suave">medio día por horas extra compensadas: ${dia.medioDiaCompensado} min sin descuento</div>` : ""}</td>
             <td class="numero">${escaparHtml(minutosATexto(dia.minutosExtra))}${dia.minutosExtra > 0 ? `<div class="texto-suave">al ${dia.recargo} %</div>` : ""}</td>
             <td>${dia.marca ? insignia("aprobacion", dia.marca.estado_aprobacion) : ""}</td>
             <td class="libro-avisos">${dia.advertencias.map((a) => escaparHtml(a)).join("<br>")}</td>

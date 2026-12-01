@@ -13,6 +13,8 @@ const Vacacion = sequelize.define("Vacacion", {
     // Paquete AM: compensacion_he = días de feriado por horas extra compensadas (art. 32 inc. 4°), en minutos.
     tipo: { type: DataTypes.ENUM("legal", "adicional", "compensacion_he"), allowNull: false, defaultValue: "legal" },
     minutos: { type: DataTypes.INTEGER, allowNull: true },
+    // Paquete AN: medio día de feriado por horas extra compensadas (un solo día).
+    medio_dia: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
     observaciones: { type: DataTypes.TEXT, allowNull: true },
     motivo: { type: DataTypes.TEXT, allowNull: true },
     usuario_registro_id: { type: DataTypes.INTEGER, allowNull: false },

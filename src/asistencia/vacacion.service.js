@@ -1,7 +1,7 @@
 // Vacaciones: solicitudes con aprobación, marcas del libro y saldo por período. Ver «Módulo de vacaciones, parte 1».
 const { Op } = require("sequelize")
 const { Vacacion, VacacionSaldoInicial, Trabajador, Persona, Asistencia, LicenciaMedica, PeriodoRemuneracion,
-    ResumenAsistencia, ContratoTrabajo } = require("../shared/associations.js")
+    ResumenAsistencia, ContratoTrabajo, PagoDiasAdicionales } = require("../shared/associations.js")
 const { Feriado } = require("../calendario/feriado.model.js")
 const { feriadosAplicables } = require("../calendario/feriado_calculo.js")
 const { sequelize } = require("../shared/database.js")
@@ -117,6 +117,12 @@ async function saldoAdicionalesDe(trabajador, { excluir = null, agregar = null, 
     const referencia = aFecha ?? hoyChile()
     const aprobadas = await Vacacion.findAll({ where: { trabajador_id: trabajador.id, estado: "aprobada", tipo: "adicional" } })
     const tomadas = aprobadas.filter((v) => v.id !== excluir).map((v) => ({ id: v.id, desde: v.desde, dias: v.dias_habiles }))
+    // Paquete AN: los pagados en dinero (por acuerdo) también rebajan el saldo, desde el primer día de su periodo.
+    const pagos = await PagoDiasAdicionales.findAll({ where: { trabajador_id: trabajador.id }, include: [PeriodoRemuneracion] })
+    for (const pago of pagos) {
+        const p = pago.PeriodoRemuneracion
+        tomadas.push({ id: `pago-${pago.id}`, desde: `${p.anio}-${String(p.mes).padStart(2, "0")}-01`, dias: Number(pago.dias) })
+    }
     if (agregar) {
         tomadas.push(agregar)
     }
@@ -127,6 +133,50 @@ async function saldoAdicionalesDe(trabajador, { excluir = null, agregar = null, 
         segmentos: await segmentosAdicionales(trabajador, referencia),
         tomadas
     })
+}
+
+// Paquete AN: días adicionales del D.S. 48 pagados en dinero durante la relación (por acuerdo, Dict. DT 601/26). Se
+// pagan en la liquidación del periodo indicado (abierto), a un día de sueldo cada uno; solo de lo ya disponible.
+async function registrarPagoAdicionales(datos, empresasPermitidas, usuarioId) {
+    const trabajador = await obtenerTrabajador(datos?.trabajador_id, empresasPermitidas)
+    await exigirRol(usuarioId, trabajador.empresa_id, PERMISOS.REGISTRAR_VARIABLES)
+    const mes = String(datos?.mes ?? "")
+    if (!/^\d{4}-\d{2}$/.test(mes)) {
+        throw new ValidationError("Indica el mes de pago (AAAA-MM)")
+    }
+    const periodo = await PeriodoRemuneracion.findOne({ where: { empresa_id: trabajador.empresa_id, anio: Number(mes.slice(0, 4)), mes: Number(mes.slice(5, 7)) } })
+    if (periodo === null || periodo.estado !== "abierto") {
+        throw new ConflictError("El periodo de ese mes no existe o no está abierto")
+    }
+    const dias = Math.round(Number(String(datos?.dias ?? "").replace(",", ".")) * 100) / 100
+    if (!Number.isFinite(dias) || dias <= 0) {
+        throw new ValidationError("Los días a pagar deben ser un número mayor a 0")
+    }
+    const saldo = await saldoAdicionalesDe(trabajador, { aFecha: `${mes}-01` })
+    if (saldo === null || dias > saldo.disponible) {
+        throw new ConflictError(`Solo se pueden pagar días adicionales ya ganados: hay ${String(saldo?.disponible ?? 0).replace(".", ",")} disponible(s)`)
+    }
+    if (await PagoDiasAdicionales.findOne({ where: { trabajador_id: trabajador.id, periodo_id: periodo.id } })) {
+        throw new ConflictError("Ya hay un pago de días adicionales en ese periodo: elimínalo para registrar otro")
+    }
+    return PagoDiasAdicionales.create({
+        trabajador_id: trabajador.id, periodo_id: periodo.id, dias,
+        observaciones: typeof datos.observaciones === "string" && datos.observaciones.trim() ? datos.observaciones.trim().slice(0, 300) : null,
+        usuario_registro_id: usuarioId
+    })
+}
+
+async function eliminarPagoAdicionales(id, empresasPermitidas, usuarioId) {
+    const pago = await PagoDiasAdicionales.findByPk(id, { include: [PeriodoRemuneracion] })
+    if (pago === null) {
+        throw new NotFoundError("Pago no encontrado")
+    }
+    const trabajador = await obtenerTrabajador(pago.trabajador_id, empresasPermitidas)
+    await exigirRol(usuarioId, trabajador.empresa_id, PERMISOS.REGISTRAR_VARIABLES)
+    if (pago.PeriodoRemuneracion.estado !== "abierto") {
+        throw new ConflictError("El periodo del pago está cerrado")
+    }
+    await pago.destroy()
 }
 
 // Valida fechas y cruces; devuelve los días hábiles.
@@ -173,10 +223,15 @@ async function crearVacacion(datos, empresasPermitidas, usuarioId) {
     // Paquete AM: feriado por horas extra compensadas (art. 32 inc. 4°): se descuenta por horas de su saldo.
     if (tipo === "compensacion_he") {
         const che = require("./compensacion_he.service.js")
-        const minutos = await che.minutosDeSolicitud(trabajador, dias)
+        // Paquete AN: medio día (un solo día hábil): la mitad de las horas del día; el resto del día se trabaja.
+        const medioDia = datos.medio_dia === true || datos.medio_dia === "true"
+        if (medioDia && (datos.desde !== datos.hasta || dias !== 1)) {
+            throw new ValidationError("El medio día es de un solo día hábil: desde y hasta deben ser la misma fecha")
+        }
+        const minutos = Math.round((await che.minutosDeSolicitud(trabajador, dias)) / (medioDia ? 2 : 1))
         const avisos = await che.validarUso(trabajador, { fecha: datos.desde, minutos, hoy: hoyChile() })
         const vacacion = await Vacacion.create({
-            trabajador_id: trabajador.id, desde: datos.desde, hasta: datos.hasta, dias_habiles: dias, tipo, minutos, anticipadas: false,
+            trabajador_id: trabajador.id, desde: datos.desde, hasta: datos.hasta, dias_habiles: dias, tipo, minutos, medio_dia: medioDia, anticipadas: false,
             observaciones: typeof datos.observaciones === "string" && datos.observaciones.trim() ? datos.observaciones.trim() : null,
             usuario_registro_id: usuarioId
         })
@@ -265,6 +320,16 @@ async function aprobarVacacion(id, empresasPermitidas, usuarioId) {
         await che.validarUso(trabajador, { id: vacacion.id, fecha: String(vacacion.desde).slice(0, 10), minutos: Number(vacacion.minutos), hoy: "0000-01-01" })
     }
 
+    // Paquete AN: el medio día no marca el día en el libro (se trabaja la otra mitad): el libro lo lee de la solicitud
+    // aprobada y no descuenta esos minutos.
+    if (vacacion.medio_dia) {
+        return await sequelize.transaction(async (transaction) => {
+            await vacacion.update({ estado: "aprobada", aprobado_por_id: usuarioId, fecha_aprobacion: new Date() }, { transaction })
+            await sincronizarResumenes(trabajador, vacacion.desde, vacacion.hasta, transaction)
+            return vacacion
+        })
+    }
+
     return await sequelize.transaction(async (transaction) => {
         const { dias: marcar, ocupados } = await diasParaMarcar(trabajador, vacacion.desde, vacacion.hasta, transaction)
         if (ocupados.length > 0) {
@@ -350,7 +415,12 @@ async function saldoTrabajador(trabajadorId, empresasPermitidas) {
     }
     const inicial = await VacacionSaldoInicial.findOne({ where: { trabajador_id: trabajador.id } })
     const { saldoCompensacionDe } = require("./compensacion_he.service.js")
-    return { ...(await saldoDe(trabajador)), saldoInicial: inicial, adicionales: await saldoAdicionalesDe(trabajador), compensacionHe: await saldoCompensacionDe(trabajador, hoyChile()) }
+    const adicionales = await saldoAdicionalesDe(trabajador)
+    if (adicionales) {
+        adicionales.pagos = (await PagoDiasAdicionales.findAll({ where: { trabajador_id: trabajador.id }, include: [PeriodoRemuneracion], order: [["id", "ASC"]] }))
+            .map((p) => ({ id: p.id, mes: `${p.PeriodoRemuneracion.anio}-${String(p.PeriodoRemuneracion.mes).padStart(2, "0")}`, dias: Number(p.dias), abierto: p.PeriodoRemuneracion.estado === "abierto", observaciones: p.observaciones }))
+    }
+    return { ...(await saldoDe(trabajador)), saldoInicial: inicial, adicionales, compensacionHe: await saldoCompensacionDe(trabajador, hoyChile()) }
 }
 
 // Saldo inicial (días pendientes de períodos cumplidos a una fecha de corte). dias = null lo borra.
@@ -445,5 +515,6 @@ module.exports = {
     aplicaArt44,
     guardarProgresivo,
     crearVacacion, aprobarVacacion, rechazarVacacion, anularVacacion, eliminarVacacion,
-    listarVacaciones, saldoTrabajador, guardarSaldoInicial, mesesEntre
+    listarVacaciones, saldoTrabajador, guardarSaldoInicial, mesesEntre,
+    registrarPagoAdicionales, eliminarPagoAdicionales
 }

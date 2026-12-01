@@ -912,6 +912,19 @@ async function prepararCalculo(periodo, trabajador) {
     if (domingos38bisTermino.variable !== null) {
         datos.variables = [...datos.variables, domingos38bisTermino.variable]
     }
+    // Paquete AN: días adicionales del D.S. 48 pagados en dinero en este periodo (no imponible, LRE 2313).
+    const { PagoDiasAdicionales } = require("../shared/associations.js")
+    const pagoAdicionales = await PagoDiasAdicionales.findOne({ where: { trabajador_id: trabajador.id, periodo_id: periodo.id } })
+    let detallePagoAdicionales = null
+    if (pagoAdicionales !== null) {
+        const concepto = await ConceptoRemuneracion.findOne({ where: { empresa_id: null, codigo: "PAGO_ADICIONALES_DS48" } })
+        if (concepto === null) {
+            throw new ConflictError("Falta el concepto común PAGO_ADICIONALES_DS48")
+        }
+        const monto = Math.round(Number(pagoAdicionales.dias) * valorDia)
+        datos.variables = [...datos.variables, { concepto, cantidad: null, monto, fuente: "asistencia", mes_origen: null }]
+        detallePagoAdicionales = { dias: Number(pagoAdicionales.dias), valorDia: Math.round(valorDia * 100) / 100, monto }
+    }
 
     let resultado
     try {
@@ -1056,6 +1069,7 @@ async function prepararCalculo(periodo, trabajador) {
         ...(saldoCompensatorio.detalle ? { saldoCompensatorio: saldoCompensatorio.detalle } : {}),
         ...(festivosTermino.detalle ? { festivosCompensatorios: festivosTermino.detalle } : {}),
         ...(domingos38bisTermino.detalle ? { domingos38bis: domingos38bisTermino.detalle } : {}),
+        ...(detallePagoAdicionales ? { pagoAdicionalesDs48: detallePagoAdicionales } : {}),
         ...(recargoDomingo ? { recargoDomingo } : {}),
         // Fecha de pago según la regla de la empresa al calcular (null si no tiene). El PDF y la nómina la muestran.
         fechaPago: await fechaPagoDelPeriodo(empresa, periodo.anio, periodo.mes),

@@ -151,7 +151,7 @@ async function dibujarVacaciones() {
 // Paquete AM: feriado por horas extra compensadas (art. 32 inc. 4°), por mes de origen.
 function textoCompensacionHe(c) {
     const h = (m) => `${Math.floor(m / 60)}:${String(Math.round(m % 60)).padStart(2, "0")} h`
-    const filas = c.ganados.map((g) => `<tr><td>${escaparHtml(g.mes.split("-").reverse().join("-"))}</td><td class="numero">${escaparHtml(String(g.horas).replace(".", ","))} h extra</td>
+    const filas = c.ganados.map((g) => `<tr><td>${escaparHtml(g.mes.split("-").reverse().join("-"))}</td><td class="numero">${escaparHtml(String(g.horas).replace(".", ","))} h al ${g.recargo ?? 50} %</td>
         <td class="numero">${h(g.minutos)}</td><td class="numero">${h(g.usado)}</td><td class="numero"><strong>${h(g.restante)}</strong></td><td>${escaparHtml(fechaCorta(g.vence))}</td></tr>`).join("")
     return `<h3>Feriado por horas extra compensadas (art. 32 inc. 4°)</h3>
         <p class="saldo-vacaciones">${c.pacto ? `Pacto del ${escaparHtml(fechaCorta(c.pacto))}` : "Sin pacto vigente"} · disponible: <strong>${h(c.disponible)}</strong>${c.horasDia ? ` (un día = ${String(c.horasDia).replace(".", ",")} h)` : ""}</p>
@@ -166,8 +166,48 @@ function textoAdicionalesDs48(a) {
     return `<h3>Días adicionales de descanso (sistema excepcional, D.S. 48)</h3>
         <p class="saldo-vacaciones">Disponible: <strong>${dias(a.disponible)}</strong> día(s) · proporcional del período en curso: ${dias(a.proporcional)}</p>
         ${a.avisos.map((t) => `<p class="alerta advertencia">${escaparHtml(t)}</p>`).join("")}
-        ${filas ? `<table><thead><tr><th>Período</th><th class="numero">Ganados</th><th class="numero">Tomados</th><th class="numero">Pendientes</th></tr></thead><tbody>${filas}</tbody></table>` : ""}`
+        ${filas ? `<table><thead><tr><th>Período</th><th class="numero">Ganados</th><th class="numero">Tomados</th><th class="numero">Pendientes</th></tr></thead><tbody>${filas}</tbody></table>` : ""}
+        ${(a.pagos ?? []).length ? `<p class="texto-suave">Pagados en dinero: ${a.pagos.map((p) => `${dias(p.dias)} día(s) en ${escaparHtml(p.mes.split("-").reverse().join("-"))}${p.abierto ? ` <button type="button" class="enlace" data-borrar-pago-ds48="${p.id}">Eliminar</button>` : ""}`).join(" · ")}</p>` : ""}
+        <form id="formPagoDs48" class="rejilla">
+            <label>Pagar en dinero (por acuerdo): días<input type="text" inputmode="decimal" id="diasPagoDs48" placeholder="Ej.: 4,5" required></label>
+            <label>En la liquidación de<input type="month" id="mesPagoDs48" required></label>
+            <div class="acciones-grupo"><button type="submit" class="secundario">Registrar pago</button></div>
+        </form>
+        <p class="texto-suave">Se pagan a un día de sueldo cada uno, no imponibles ni tributables (LRE 2313), en la liquidación del mes indicado (periodo abierto). Solo de los días ya disponibles.</p>`
 }
+
+// Paquete AN: pago en dinero de días adicionales del D.S. 48.
+document.addEventListener("submit", async function (evento) {
+    if (evento.target.id !== "formPagoDs48") {
+        return
+    }
+    evento.preventDefault()
+    limpiarMensajes()
+    const resultado = await llamarApi("/api/vacaciones/pagos-adicionales", {
+        method: "POST",
+        body: JSON.stringify({ trabajador_id: trabajador.id, dias: document.getElementById("diasPagoDs48").value, mes: document.getElementById("mesPagoDs48").value })
+    })
+    if (resultado.status !== 201) {
+        mensaje("error", resultado.datos?.error ?? "No se pudo registrar el pago")
+        return
+    }
+    mensaje("info", "Pago registrado: se calcula en la liquidación de ese mes.")
+    dibujarVacaciones()
+})
+
+document.addEventListener("click", async function (evento) {
+    const id = evento.target.closest("[data-borrar-pago-ds48]")?.dataset.borrarPagoDs48
+    if (!id || !confirm("¿Eliminar este pago de días adicionales?")) {
+        return
+    }
+    limpiarMensajes()
+    const resultado = await llamarApi(`/api/vacaciones/pagos-adicionales/${id}`, { method: "DELETE" })
+    if (resultado.status !== 204) {
+        mensaje("error", resultado.datos?.error ?? "No se pudo eliminar el pago")
+        return
+    }
+    dibujarVacaciones()
+})
 
 document.getElementById("formSaldoInicial").addEventListener("submit", async function (evento) {
     evento.preventDefault()

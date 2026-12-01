@@ -261,22 +261,26 @@ async function generarParaTrabajador(trabajador, periodo, conceptosHoras, usuari
     // del libro); las vencidas sin usar y las pendientes al término se pagan con su mes de origen.
     const { ajustesDelMes } = require("./compensacion_he.service.js")
     const compensacion = await ajustesDelMes(trabajador, periodo, transaction)
-    if (compensacion.compensadas > 0) {
-        const delLibro = propuestas.find((x) => x.recargo === 50 && x.glosa === glosaHoras)
-        const descontadas = Math.min(compensacion.compensadas, delLibro ? Number(delLibro.cantidad) : 0)
+    const compensadasPor = { 50: compensacion.compensadas, 100: compensacion.compensadas100 ?? 0 }
+    for (const recargo of [50, 100]) {
+        if (compensadasPor[recargo] <= 0) {
+            continue
+        }
+        const delLibro = propuestas.find((x) => x.recargo === recargo && x.glosa === glosaHoras)
+        const descontadas = Math.min(compensadasPor[recargo], delLibro ? Number(delLibro.cantidad) : 0)
         if (delLibro) {
             delLibro.cantidad = Math.round((delLibro.cantidad - descontadas) * 100) / 100
             if (delLibro.cantidad <= 0) {
                 propuestas.splice(propuestas.indexOf(delLibro), 1)
             }
         }
-        resultado.horas_compensadas = descontadas
-        if (descontadas < compensacion.compensadas) {
-            resultado.advertencias = [...(resultado.advertencias ?? []), `Se compensaron ${compensacion.compensadas} h con feriado, pero el libro tiene ${descontadas} h extra al 50 %: revisa la compensación del mes`]
+        resultado[recargo === 50 ? "horas_compensadas" : "horas_compensadas_100"] = descontadas
+        if (descontadas < compensadasPor[recargo]) {
+            resultado.advertencias = [...(resultado.advertencias ?? []), `Se compensaron ${compensadasPor[recargo]} h al ${recargo} % con feriado, pero el libro tiene ${descontadas} h: revisa la compensación del mes`]
         }
     }
     for (const pago of compensacion.pagos) {
-        propuestas.push({ recargo: 50, cantidad: pago.horas, mes_origen: `${pago.mes}-01`, glosa: pago.glosa })
+        propuestas.push({ recargo: pago.recargo ?? 50, cantidad: pago.horas, mes_origen: `${pago.mes}-01`, glosa: pago.glosa })
     }
     if (compensacion.pagos.length > 0) {
         resultado.horas_compensables_pagadas = Math.round(compensacion.pagos.reduce((suma, p) => suma + p.horas, 0) * 100) / 100

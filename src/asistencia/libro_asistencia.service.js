@@ -82,7 +82,12 @@ async function libroDelTrabajador(trabajador, anio, mes, transaction, { conSeman
     }
 
     const tramos = await tramosDeJornada(contrato, transaction)
+    // Paquete AN: medio día de feriado por horas extra compensadas (solicitud aprobada, sin marca en el libro).
+    const { Vacacion } = require("../shared/associations.js")
+    const mediosDias = (await Vacacion.findAll({ where: { trabajador_id: trabajador.id, estado: "aprobada", medio_dia: true, desde: { [Op.between]: [primerDia, ultimoDia] } }, transaction }))
+        .map((v) => ({ fecha: String(v.desde).slice(0, 10), minutos: Number(v.minutos ?? 0) }))
     const libro = calcularLibro({
+        mediosDias,
         anio,
         mes,
         desde: contrato.fecha_inicio,

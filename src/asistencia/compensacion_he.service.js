@@ -19,8 +19,18 @@ async function horasDiaDe(contrato) {
 // Movimientos: lo ganado (compensaciones registradas) y los usos (solicitudes de tipo compensacion_he; aprobadas
 // solas o también las pendientes, para no comprometer dos veces el mismo saldo).
 async function movimientos(trabajadorId, { conPendientes = false, excluir = null, transaction } = {}) {
-    const ganados = (await CompensacionHorasExtra.findAll({ where: { trabajador_id: trabajadorId }, transaction }))
-        .map((g) => ({ id: g.id, mes: String(g.mes).slice(0, 7), horas: Number(g.horas), minutos: g.minutos_feriado, periodo_id: g.periodo_id }))
+    // Una fila por recargo (paquete AN: 50 % y 100 %), para pagar cada parte con su recargo si vence.
+    const ganados = (await CompensacionHorasExtra.findAll({ where: { trabajador_id: trabajadorId }, transaction })).flatMap((g) => {
+        const base = { id: g.id, mes: String(g.mes).slice(0, 7), periodo_id: g.periodo_id }
+        const filas = []
+        if (Number(g.horas) > 0) {
+            filas.push({ ...base, recargo: 50, horas: Number(g.horas), minutos: c.minutosFeriado(g.horas, 50) })
+        }
+        if (Number(g.horas_100 ?? 0) > 0) {
+            filas.push({ ...base, recargo: 100, horas: Number(g.horas_100), minutos: c.minutosFeriado(g.horas_100, 100) })
+        }
+        return filas
+    })
     const estados = conPendientes ? ["aprobada", "pendiente"] : ["aprobada"]
     const usos = (await Vacacion.findAll({ where: { trabajador_id: trabajadorId, tipo: "compensacion_he", estado: estados }, transaction }))
         .filter((v) => v.id !== excluir)
@@ -79,47 +89,57 @@ async function registrarCompensacion(datos, empresasPermitidas, usuarioId) {
     if (trabajador === null || trabajador.empresa_id !== periodo.empresa_id) {
         throw new NotFoundError("Trabajador no encontrado")
     }
-    const horas = Math.round(Number(String(datos?.horas ?? "").replace(",", ".")) * 100) / 100
-    if (!Number.isFinite(horas) || horas < 0) {
+    const leer = (valor) => Math.round(Number(String(valor ?? "0").trim() === "" ? 0 : String(valor ?? "0").replace(",", ".")) * 100) / 100
+    const horas = leer(datos?.horas)
+    const horas100 = leer(datos?.horas_100)
+    if (!Number.isFinite(horas) || horas < 0 || !Number.isFinite(horas100) || horas100 < 0) {
         throw new ValidationError("Las horas a compensar deben ser un número igual o mayor a 0")
     }
+    const minutos = c.minutosFeriado(horas, 50) + c.minutosFeriado(horas100, 100)
     const contrato = await contratoDeLaRelacion(ContratoTrabajo, trabajador.id)
-    if (horas > 0 && !contrato?.pacto_compensacion_he) {
+    if (minutos > 0 && !contrato?.pacto_compensacion_he) {
         throw new ConflictError("El contrato no tiene pacto de compensación de horas extra con feriado (art. 32 inc. 4°)")
     }
     const mes = mesDe(periodo)
 
-    if (horas > 0) {
+    if (minutos > 0) {
         const { libroDelTrabajador } = require("./libro_asistencia.service.js")
         const { horasPorRecargo } = require("../remuneraciones/horas_extra.js")
         const libro = await libroDelTrabajador(trabajador, periodo.anio, periodo.mes)
-        const delLibro = horasPorRecargo(libro.totales)[50]
-        if (horas > delLibro) {
-            throw new ValidationError(`Solo se pueden compensar horas extra al 50 % del mes: el libro tiene ${String(delLibro).replace(".", ",")} h`)
+        const delLibro = horasPorRecargo(libro.totales)
+        if (horas > delLibro[50]) {
+            throw new ValidationError(`Solo se pueden compensar horas extra al 50 % del mes: el libro tiene ${String(delLibro[50]).replace(".", ",")} h`)
+        }
+        if (horas100 > delLibro[100]) {
+            throw new ValidationError(`Solo se pueden compensar horas extra al 100 % del mes: el libro tiene ${String(delLibro[100]).replace(".", ",")} h`)
         }
         const { ganados } = await movimientos(trabajador.id)
         const tope = c.topeAnualidad({ ganados, mes, inicioRelacion: trabajador.fecha_ingreso, horasDia: await horasDiaDe(contrato), excluirMes: mes })
-        if (c.minutosFeriado(horas) > tope.disponible) {
+        if (minutos > tope.disponible) {
             throw new ConflictError(`Supera el tope de ${c.DIAS_TOPE} días hábiles de feriado por anualidad (${tope.desde.split("-").reverse().join("-")} al ${tope.hasta.split("-").reverse().join("-")}): quedan ${c.horasTexto(tope.disponible)} de feriado, o sea ${c.horasExtraDe(tope.disponible).toLocaleString("es-CL")} horas extra`)
         }
     }
 
     return await sequelize.transaction(async (transaction) => {
         const existente = await CompensacionHorasExtra.findOne({ where: { trabajador_id: trabajador.id, periodo_id: periodo.id }, transaction })
-        if (existente !== null && horas === 0) {
+        if (existente !== null && minutos === 0) {
             const { ganados, usos } = await movimientos(trabajador.id, { conPendientes: true, transaction })
             if (c.repartir(ganados.filter((g) => g.id !== existente.id), usos).sinCubrir.length > 0) {
                 throw new ConflictError("Hay solicitudes que usan este feriado: anúlalas antes de quitar la compensación")
             }
             await existente.destroy({ transaction })
         } else if (existente !== null) {
-            await existente.update({ horas, minutos_feriado: c.minutosFeriado(horas), usuario_registro_id: usuarioId }, { transaction })
-        } else if (horas > 0) {
-            await CompensacionHorasExtra.create({ trabajador_id: trabajador.id, periodo_id: periodo.id, mes: `${mes}-01`, horas, minutos_feriado: c.minutosFeriado(horas), usuario_registro_id: usuarioId }, { transaction })
+            await existente.update({ horas, horas_100: horas100, minutos_feriado: minutos, usuario_registro_id: usuarioId }, { transaction })
+            const { ganados, usos } = await movimientos(trabajador.id, { conPendientes: true, transaction })
+            if (c.repartir(ganados, usos).sinCubrir.length > 0) {
+                throw new ConflictError("Hay solicitudes que usan este feriado: con menos horas no alcanzan; anúlalas antes de bajar la compensación")
+            }
+        } else if (minutos > 0) {
+            await CompensacionHorasExtra.create({ trabajador_id: trabajador.id, periodo_id: periodo.id, mes: `${mes}-01`, horas, horas_100: horas100, minutos_feriado: minutos, usuario_registro_id: usuarioId }, { transaction })
         }
         const { regenerarHorasDelTrabajador } = require("./resumen_asistencia.service.js")
         const resultado = await regenerarHorasDelTrabajador(trabajador, periodo, usuarioId, transaction)
-        return { horas, minutos_feriado: c.minutosFeriado(horas), resultado }
+        return { horas, horas_100: horas100, minutos_feriado: minutos, resultado }
     })
 }
 
@@ -129,9 +149,9 @@ async function ajustesDelMes(trabajador, periodo, transaction) {
     const mes = mesDe(periodo)
     const { ganados, usos } = await movimientos(trabajador.id, { transaction })
     if (ganados.length === 0) {
-        return { compensadas: 0, pagos: [] }
+        return { compensadas: 0, compensadas100: 0, pagos: [] }
     }
-    const compensadas = ganados.filter((g) => g.mes === mes).reduce((suma, g) => suma + g.horas, 0)
+    const delMes = (recargo) => Math.round(ganados.filter((g) => g.mes === mes && g.recargo === recargo).reduce((suma, g) => suma + g.horas, 0) * 100) / 100
     const termino = trabajador.fecha_termino ? String(trabajador.fecha_termino).slice(0, 10) : null
     const terminaEsteMes = termino !== null && termino.slice(0, 7) === mes
     const { ganados: filas } = c.repartir(ganados, usos)
@@ -141,12 +161,12 @@ async function ajustesDelMes(trabajador, periodo, transaction) {
             continue
         }
         if (g.mesPago === mes) {
-            pagos.push({ mes: g.mes, horas: c.horasExtraDe(g.restante), glosa: `Horas extra de ${g.mes.split("-").reverse().join("-")} compensables con feriado y no usadas en 6 meses (art. 32 inc. 4°): se pagan al valor del mes de origen` })
+            pagos.push({ mes: g.mes, recargo: g.recargo, horas: c.horasExtraDe(g.restante, g.recargo), glosa: `Horas extra de ${g.mes.split("-").reverse().join("-")} compensables con feriado y no usadas en 6 meses (art. 32 inc. 4°): se pagan al valor del mes de origen` })
         } else if (terminaEsteMes && g.mesPago > mes) {
-            pagos.push({ mes: g.mes, horas: c.horasExtraDe(g.restante), glosa: `Horas extra de ${g.mes.split("-").reverse().join("-")} compensables con feriado, pendientes al término (art. 32 inc. 4°): se pagan al valor del mes de origen` })
+            pagos.push({ mes: g.mes, recargo: g.recargo, horas: c.horasExtraDe(g.restante, g.recargo), glosa: `Horas extra de ${g.mes.split("-").reverse().join("-")} compensables con feriado, pendientes al término (art. 32 inc. 4°): se pagan al valor del mes de origen` })
         }
     }
-    return { compensadas: Math.round(compensadas * 100) / 100, pagos }
+    return { compensadas: delMes(50), compensadas100: delMes(100), pagos }
 }
 
 // Trabajadores del periodo con pacto: horas extra al 50 % del libro, compensadas este mes, tope y saldo.
@@ -165,14 +185,17 @@ async function listarCompensaciones(periodoId, empresasPermitidas) {
         }
         const libro = await libroDelTrabajador(trabajador, periodo.anio, periodo.mes)
         const horasDia = contrato ? await horasDiaDe(contrato) : 0
-        const delMes = ganados.find((g) => g.mes === mes)
+        const delMes = (recargo) => ganados.filter((g) => g.mes === mes && g.recargo === recargo).reduce((suma, g) => suma + g.horas, 0)
+        const horasLibro = horasPorRecargo(libro.totales)
         const tope = c.topeAnualidad({ ganados, mes, inicioRelacion: trabajador.fecha_ingreso, horasDia, excluirMes: mes })
         const saldo = c.saldoCompensacion({ ganados, usos, referencia: `${mes}-01` })
         filas.push({
             trabajador_id: trabajador.id,
             pacto: contrato?.pacto_compensacion_he ?? null,
-            horas_extra_50: horasPorRecargo(libro.totales)[50],
-            horas_compensadas: delMes?.horas ?? 0,
+            horas_extra_50: horasLibro[50],
+            horas_extra_100: horasLibro[100],
+            horas_compensadas: delMes(50),
+            horas_compensadas_100: delMes(100),
             tope: { desde: tope.desde, hasta: tope.hasta, horas_extra_disponibles: c.horasExtraDe(tope.disponible), dias: c.DIAS_TOPE, horas_dia: horasDia },
             saldo_minutos: saldo.disponible,
             avisos: saldo.avisos

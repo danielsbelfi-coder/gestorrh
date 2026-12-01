@@ -250,6 +250,19 @@ async function calcularFiniquito(datos, empresasPermitidas, usuarioId) {
         }
     }
 
+    // Paquete AN: días adicionales del D.S. 48 tomados por anticipado y no ganados: se descuentan igual.
+    const anticipadosDs48 = feriado.adicionales?.anticipados ?? 0
+    let anticipadosDs48NoRecuperados = 0
+    if (anticipadosDs48 > 0) {
+        const montoDs48 = Math.round(bases.baseFeriado / 30 * anticipadosDs48)
+        const disponible = calcularMontosSeguro(calcularMontos, descuentos).totalAPagar
+        const descontado = Math.min(montoDs48, Math.max(0, disponible))
+        anticipadosDs48NoRecuperados = montoDs48 - descontado
+        if (descontado > 0) {
+            descuentos.push({ glosa: `Días adicionales de descanso (D.S. 48) anticipados no ganados (${String(anticipadosDs48).replace(".", ",")} días)`, monto: descontado, codigo_lre: CODIGO_LRE_ANTICIPADAS, automatico: true })
+        }
+    }
+
     let montos
     try {
         montos = calcularMontos(descuentos)
@@ -299,7 +312,7 @@ async function calcularFiniquito(datos, empresasPermitidas, usuarioId) {
                 anticipados: feriado.anticipados, anticipadasNoRecuperadas, periodos: feriado.periodos
             },
             // Paquete AL: días adicionales del D.S. 48 (pendientes + proporcional, con sus inhábiles).
-            ...(feriado.adicionales ? { adicionalesDs48: { ...feriado.adicionales, monto: montos.montoAdicionalesDs48 } } : {}),
+            ...(feriado.adicionales ? { adicionalesDs48: { ...feriado.adicionales, monto: montos.montoAdicionalesDs48, anticipadosNoRecuperados: anticipadosDs48NoRecuperados } } : {}),
             saldoPagoExceso: { saldo: saldoPendiente, descontado: saldoDescontado, noRecuperado: saldoPendiente - saldoDescontado },
         }
     }

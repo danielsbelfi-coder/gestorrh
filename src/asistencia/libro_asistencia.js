@@ -169,8 +169,9 @@ function calcularDiaLaboral(esperado, marca) {
     }
 }
 
-function calcularLibro({ anio, mes, desde, hasta = null, tramosJornada = [], feriados = [], licencias = [], marcas = [] }) {
+function calcularLibro({ anio, mes, desde, hasta = null, tramosJornada = [], feriados = [], licencias = [], marcas = [], mediosDias = [] }) {
     const marcaPorFecha = new Map(marcas.map((m) => [String(m.fecha).slice(0, 10), m]))
+    const medioDiaPorFecha = new Map(mediosDias.map((m) => [m.fecha, Number(m.minutos)]))
     const totales = { minutos_atraso: 0, minutos_extra: 0, minutos_extra_50: 0, minutos_extra_100: 0, dias_inasistencia: 0, dias_permiso_sin_goce: 0, dias_vacaciones: 0, marcas_pendientes: 0,
         festivos_trabajados: 0, festivos_por_compensar: 0, minutos_festivo_pago: 0, dias_descanso_compensatorio: 0,
         domingos_libres: 0, domingos_trabajados: 0, domingos_no_disponibles: 0, minutos_domingo_ordinarios: 0, minutos_extra_domingo_50: 0, sabados_38bis: 0 }
@@ -323,6 +324,14 @@ function calcularLibro({ anio, mes, desde, hasta = null, tramosJornada = [], fer
                 return fila
             }
             Object.assign(fila, calculo)
+            // Paquete AN: medio día de feriado por horas extra compensadas: no se descuentan esos minutos (la salida
+            // anticipada o la llegada tardía de esa media jornada).
+            const medioDia = medioDiaPorFecha.get(fecha)
+            if (medioDia && fila.minutosDescuento > 0) {
+                const cubierto = Math.min(medioDia, fila.minutosDescuento)
+                fila.minutosDescuento -= cubierto
+                fila.medioDiaCompensado = cubierto
+            }
             if (!esperado.cruza && marca.hora_salida && minutosDe(marca.hora_salida) <= (marca.hora_entrada ? minutosDe(marca.hora_entrada) : minutosDe(esperado.entrada))) {
                 fila.advertencias.push("La salida quedó al día siguiente (pasada la medianoche): revisa las horas antes de aprobar")
             }
