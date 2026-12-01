@@ -10,6 +10,7 @@ const { centrosDelPeriodo } = require("../empresas/centro_costo.service.js")
 const { centroEnFecha } = require("../empresas/centros_costo.js")
 const { mesesDelRango } = require("../remuneraciones/informe_costo.js")
 const { diasConRelacion, armarAusentismo, filaSaldoVacaciones } = require("./informes.js")
+const { compararPeriodos } = require("./comparacion.js")
 
 const claveMes = (anio, mes) => `${anio}-${String(mes).padStart(2, "0")}`
 const nombreDe = (p) => (p ? `${p.nombres} ${p.apellido_paterno} ${p.apellido_materno ?? ""}`.trim() : "")
@@ -150,4 +151,83 @@ async function excelVacaciones(consulta, empresasPermitidas, usuarioId) {
     return { archivo: await crearXlsx([{ nombre: "Saldos de vacaciones", filas, anchos: [13, 30, 28, 11, 12, 10, 10, 12, 10, 10, 12, 12, 70] }]), nombre: `saldos-vacaciones-${informe.fecha}.xlsx` }
 }
 
-module.exports = { informeAusentismo, excelAusentismo, informeVacaciones, excelVacaciones }
+// ---------- Paquete AZ: comparación entre periodos ----------
+
+async function liquidacionesParaComparar(periodo) {
+    const { Liquidacion, LiquidacionLinea } = require("../shared/associations.js")
+    const liquidaciones = await Liquidacion.findAll({
+        where: { periodo_id: periodo.id, vigente: true },
+        include: [{ model: Trabajador, attributes: ["id"], include: [{ model: Persona, attributes: ["nombres", "apellido_paterno", "apellido_materno", "rut", "dv"] }] }]
+    })
+    const lineas = liquidaciones.length === 0 ? [] : await LiquidacionLinea.findAll({
+        where: { liquidacion_id: { [Op.in]: liquidaciones.map((l) => l.id) } },
+        attributes: ["liquidacion_id", "codigo", "nombre", "tipo", "monto"]
+    })
+    const centros = await centrosDelPeriodo(periodo, liquidaciones.map((l) => l.trabajador_id))
+    return liquidaciones.map((l) => {
+        const propias = lineas.filter((x) => x.liquidacion_id === l.id).map((x) => ({ codigo: x.codigo, nombre: x.nombre, tipo: x.tipo, monto: Number(x.monto ?? 0) }))
+        return {
+            trabajador_id: l.trabajador_id,
+            rut: rutDe(l.Trabajador?.Persona),
+            nombre: nombreDe(l.Trabajador?.Persona),
+            centro: centros.get(l.trabajador_id) ?? null,
+            haberes: Number(l.total_haberes ?? 0),
+            descuentos: Number(l.total_descuentos ?? 0),
+            liquido: Number(l.liquido_a_pagar ?? 0),
+            aportes: propias.filter((x) => x.tipo === "aporte_empleador").reduce((s, x) => s + x.monto, 0),
+            estado: l.estado,
+            lineas: propias
+        }
+    })
+}
+
+// actual_id: periodo a revisar; anterior_id: con qué se compara (por defecto, el mes anterior de la misma empresa).
+async function informeComparacion({ actual_id, anterior_id }, empresasPermitidas, usuarioId) {
+    const actual = /^[1-9]\d*$/.test(String(actual_id)) ? await PeriodoRemuneracion.findByPk(actual_id) : null
+    if (actual === null || !empresasPermitidas.includes(actual.empresa_id)) {
+        throw new NotFoundError("Periodo no encontrado")
+    }
+    await exigirEmpresaInforme(actual.empresa_id, empresasPermitidas, usuarioId)
+    let anterior
+    if (anterior_id) {
+        anterior = /^[1-9]\d*$/.test(String(anterior_id)) ? await PeriodoRemuneracion.findByPk(anterior_id) : null
+        if (anterior === null || anterior.empresa_id !== actual.empresa_id) {
+            throw new NotFoundError("Periodo anterior no encontrado")
+        }
+    } else {
+        const mes = actual.mes === 1 ? 12 : actual.mes - 1
+        const anio = actual.mes === 1 ? actual.anio - 1 : actual.anio
+        anterior = await PeriodoRemuneracion.findOne({ where: { empresa_id: actual.empresa_id, anio, mes } })
+        if (anterior === null) {
+            throw new NotFoundError(`No existe el periodo ${String(mes).padStart(2, "0")}-${anio} para comparar`)
+        }
+    }
+    const [deAnterior, deActual] = await Promise.all([liquidacionesParaComparar(anterior), liquidacionesParaComparar(actual)])
+    const avisos = []
+    const sinEmitir = [...deAnterior, ...deActual].filter((l) => l.estado !== "emitida").length
+    if (sinEmitir > 0) avisos.push(`Incluye ${sinEmitir} liquidación(es) calculada(s) sin emitir: pueden cambiar`)
+    const periodo = (p) => ({ id: p.id, anio: p.anio, mes: p.mes, estado: p.estado })
+    return { anterior: periodo(anterior), actual: periodo(actual), ...compararPeriodos({ anterior: deAnterior, actual: deActual }), avisos }
+}
+
+async function excelComparacion(consulta, empresasPermitidas, usuarioId) {
+    const r = await informeComparacion(consulta, empresasPermitidas, usuarioId)
+    const mes = (p) => `${String(p.mes).padStart(2, "0")}-${p.anio}`
+    const A = mes(r.anterior)
+    const B = mes(r.actual)
+    const trabajadores = [["RUT", "Nombre", "Centro de costo", `Haberes ${A}`, `Haberes ${B}`, "Dif. haberes", `Líquido ${A}`, `Líquido ${B}`, "Dif. líquido", `Costo ${A}`, `Costo ${B}`, "Dif. costo", "Motivos"]]
+    for (const t of r.trabajadores) {
+        trabajadores.push([t.rut, t.nombre, nombreCentro(t.centro), t.anterior.haberes, t.actual.haberes, t.diferencia.haberes, t.anterior.liquido, t.actual.liquido, t.diferencia.liquido, t.anterior.costo, t.actual.costo, t.diferencia.costo, t.motivos.join(" | ")])
+    }
+    const TIPOS = { haber: "Haber", descuento: "Descuento", aporte_empleador: "Aporte del empleador" }
+    const conceptos = [["Tipo", "Código", "Concepto", A, B, "Diferencia"]]
+    for (const c of r.conceptos) conceptos.push([TIPOS[c.tipo] ?? c.tipo, c.codigo, c.nombre, c.anterior, c.actual, c.diferencia])
+    const hojas = [
+        { nombre: "Por trabajador", filas: trabajadores, anchos: [13, 30, 26, 12, 12, 12, 12, 12, 12, 12, 12, 12, 70] },
+        { nombre: "Por concepto", filas: conceptos, anchos: [20, 18, 36, 14, 14, 14] }
+    ]
+    if (r.avisos.length) hojas.push({ nombre: "Avisos", filas: [["Aviso"], ...r.avisos.map((a) => [a])], anchos: [90] })
+    return { archivo: await crearXlsx(hojas), nombre: `comparacion-${r.anterior.anio}-${String(r.anterior.mes).padStart(2, "0")}-vs-${r.actual.anio}-${String(r.actual.mes).padStart(2, "0")}.xlsx` }
+}
+
+module.exports = { informeAusentismo, excelAusentismo, informeVacaciones, excelVacaciones, informeComparacion, excelComparacion }

@@ -22,4 +22,10 @@ router.get("/vacaciones", async (req, res) => {
 })
 router.get("/vacaciones/excel", async (req, res) => enviarExcel(res, servicio.excelVacaciones(req.query ?? {}, req.empresasPermitidas, req.usuario.id)))
 
+// Paquete AZ: comparación entre periodos.
+router.get("/comparacion", async (req, res) => {
+    res.status(200).json(await servicio.informeComparacion(req.query ?? {}, req.empresasPermitidas, req.usuario.id))
+})
+router.get("/comparacion/excel", async (req, res) => enviarExcel(res, servicio.excelComparacion(req.query ?? {}, req.empresasPermitidas, req.usuario.id)))
+
 module.exports = router

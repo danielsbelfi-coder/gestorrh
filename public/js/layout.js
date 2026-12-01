@@ -124,7 +124,8 @@ function gruposDeEmpresa(usuario, conInicio, empresa = [["empresas.html", "Empre
                 ["informe-horas.html", "Horas extra y atrasos", "reloj"],
                 ["informe-costo.html", "Costo por centro", "consumo"],
                 ["informe-ausentismo.html", "Ausentismo", "licencias"],
-                ["informe-vacaciones.html", "Saldos de vacaciones", "vacaciones"]
+                ["informe-vacaciones.html", "Saldos de vacaciones", "vacaciones"],
+                ["informe-comparacion.html", "Comparación entre periodos", "periodos"]
             ]
         },
         ...(conInicio ? [{ titulo: "Parámetros", enlaces: [["parametros.html", "Parámetros legales", "parametros"], ["feriados.html", "Feriados", "feriados"]] }] : [])

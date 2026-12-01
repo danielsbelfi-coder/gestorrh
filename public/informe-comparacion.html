@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GestorRH - Comparación entre periodos</title>
+    <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="css/app.css">
+</head>
+
+<body>
+    <body>
+    <main class="contenido" data-empresa data-titulo="Comparación entre periodos">
+        <div class="encabezado-pagina">
+            <div>
+                <h1>Comparación entre periodos</h1>
+                <p>Compara las liquidaciones de un periodo con las de otro (por defecto, el mes anterior): haberes, descuentos, líquido y costo empresa de cada trabajador, con la diferencia y sus motivos (ingreso, salida o los conceptos que más cambiaron), y los totales por concepto.</p>
+            </div>
+        </div>
+        <p id="mensajeError" role="alert"></p>
+        <p id="mensajeInfo" role="status"></p>
+
+        <section class="tarjeta barra-acciones">
+            <div class="acciones-grupo">
+                <label>Periodo<select id="periodo"></select></label>
+                <label>Comparar con<select id="anterior"></select></label>
+                <label class="casilla"><input type="checkbox" id="soloCambios" checked> Solo trabajadores con diferencias</label>
+                <button type="button" class="secundario" id="btnExcel">Descargar Excel</button>
+            </div>
+        </section>
+
+        <section class="tarjeta" id="seccionTotales" hidden>
+            <div class="tabla-marco" id="tablaTotales"></div>
+        </section>
+
+        <div id="tablaTrabajadores"></div>
+
+        <section class="tarjeta" id="seccionConceptos" hidden>
+            <h3>Por concepto</h3>
+            <div class="tabla-marco" id="tablaConceptos"></div>
+        </section>
+    </main>
+
+    <script src="js/api.js"></script>
+    <script src="js/layout.js"></script>
+    <script src="js/avisos.js"></script>
+    <script src="js/componentes.js"></script>
+    <script src="js/informe-comparacion.js"></script>
+</body>
+
+</html>
