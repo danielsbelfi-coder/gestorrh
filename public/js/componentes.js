@@ -653,8 +653,10 @@ async function leerArchivo(archivo) {
 }
 
 // Carga trabajadores y personas de la empresa de trabajo y arma los textos para mostrar y buscar.
-async function trabajadoresDeLaEmpresa() {
-    const listas = await cargarListas(["/api/trabajadores", "/api/personas"])
+// Paquete AQ: las pantallas de asistencia piden { vista: "asistencia" } para incluir a los de rol privado (sin montos).
+async function trabajadoresDeLaEmpresa({ vista } = {}) {
+    const sufijo = vista ? `?vista=${encodeURIComponent(vista)}` : ""
+    const listas = await cargarListas([`/api/trabajadores${sufijo}`, `/api/personas${sufijo}`])
     if (!listas) {
         return null
     }

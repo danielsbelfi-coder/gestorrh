@@ -17,7 +17,8 @@ const EXCLUIDOS = [
 ]
 
 async function main() {
-    const [filas] = await sequelize.query("SELECT COUNT(*)::int AS total FROM roles")
+    // El rol ASISTENCIA lo crea una migración (paquete AO): no cuenta como dato base ya cargado.
+    const [filas] = await sequelize.query("SELECT COUNT(*)::int AS total FROM roles WHERE codigo <> 'ASISTENCIA'")
     if (filas[0].total > 0) {
         console.error("La base ya tiene datos (tabla roles con filas). Este script solo sirve para una base nueva y vacía.")
         process.exit(1)

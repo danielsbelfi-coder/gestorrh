@@ -11,6 +11,12 @@ test("rutas del digitador de asistencia", () => {
     assert.ok(!rutaPermitida("GET", "/api/liquidaciones"))
     assert.ok(!rutaPermitida("GET", "/api/contratos"))
     assert.ok(!rutaPermitida("GET", "/api/asistenciasx"))
+    // Paquete AQ: la lista de periodos sí; sus liquidaciones y archivos no.
+    assert.ok(rutaPermitida("GET", "/api/periodos-remuneracion"))
+    assert.ok(rutaPermitida("GET", "/api/periodos-remuneracion/2"))
+    assert.ok(!rutaPermitida("GET", "/api/periodos-remuneracion/2/liquidaciones"))
+    assert.ok(!rutaPermitida("GET", "/api/periodos-remuneracion/2/liquidaciones/documento"))
+    assert.ok(!rutaPermitida("GET", "/api/periodos-remuneracion/2/nomina-bancaria"))
 })
 
 test("en otras rutas no ve las empresas donde es digitador; en las suyas, sin datos de dinero ni personales", () => {

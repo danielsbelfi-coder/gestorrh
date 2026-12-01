@@ -29,7 +29,9 @@ const PERMISOS = {
     GESTIONAR_FINIQUITOS: ["ADMIN", "JEFE_RRHH"],
     APROBAR_ASISTENCIA: ["ADMIN", "JEFE_RRHH"],
     SOLICITAR_VACACIONES: ["ADMIN", "JEFE_RRHH", "RRHH"],
-    APROBAR_VACACIONES: ["ADMIN", "JEFE_RRHH"]
+    APROBAR_VACACIONES: ["ADMIN", "JEFE_RRHH"],
+    // Paquete AQ: marcar o quitar el rol privado de un contrato.
+    MARCAR_ROL_PRIVADO: ["ADMIN", "JEFE_RRHH"]
 }
 
 async function exigirRol(usuarioId, empresaId, rolesPermitidos) {

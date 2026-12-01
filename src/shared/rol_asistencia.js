@@ -14,7 +14,8 @@ const RUTAS = [
     ["GET", "/api/tipos-espera"],
     ["GET", "/api/feriados"],
     ["GET", "/api/empresas"],
-    ["GET", "/api/periodos-remuneracion"],
+    // Solo la lista de periodos y un periodo (no sus liquidaciones, PDF, Previred, LRE ni nómina): paquete AQ.
+    ["GET", /^\/api\/periodos-remuneracion(\/\d+)?$/],
     ["GET", "/api/jornadas"],
     ["GET", "/api/personas"],
     ["GET", "/api/trabajadores"]
@@ -22,7 +23,9 @@ const RUTAS = [
 
 function rutaPermitida(metodo, url) {
     const ruta = String(url).split("?")[0]
-    return RUTAS.some(([m, prefijo]) => (m === "*" || m === metodo) && (ruta === prefijo || ruta.startsWith(`${prefijo}/`)))
+    return RUTAS.some(([m, prefijo]) => (m === "*" || m === metodo) && (prefijo instanceof RegExp
+        ? prefijo.test(ruta)
+        : ruta === prefijo || ruta.startsWith(`${prefijo}/`)))
 }
 
 // Claves que no se muestran a un digitador (en cualquier nivel de la respuesta).

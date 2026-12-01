@@ -125,6 +125,14 @@ async function crearContrato(datos, empresasPermitidas, usuarioId) {
 
     await validarDatosContrato(datos, trabajador.empresa_id)
 
+    // Paquete AQ: el rol privado solo lo marcan ADMIN y JEFE_RRHH.
+    if (datos.rol_privado !== undefined && typeof datos.rol_privado !== "boolean") {
+        throw new ValidationError("Rol privado debe ser sí o no")
+    }
+    if (datos.rol_privado === true) {
+        await exigirRol(usuarioId, trabajador.empresa_id, PERMISOS.MARCAR_ROL_PRIVADO)
+    }
+
     const campos = [
         "trabajador_id",
         "tipo_contrato",
@@ -143,7 +151,8 @@ async function crearContrato(datos, empresasPermitidas, usuarioId) {
         "sueldo_base",
         "periodicidad_pago",
         "comuna_prestacion",
-        "sucursal_id"
+        "sucursal_id",
+        "rol_privado"
     ]
 
     if (trabajador.estado !== "postulante") {
@@ -255,6 +264,20 @@ async function actualizarCompensacionHe(id, datos, empresasPermitidas, usuarioId
         throw new ValidationError("La fecha del pacto debe ser válida y no anterior al inicio del contrato")
     }
     return await contrato.update({ pacto_compensacion_he: fecha })
+}
+
+// Paquete AQ: marca o quita el rol privado. Es una clasificación interna (no va en el contrato ni necesita anexo).
+// Se puede cambiar en un contrato vigente o terminado; uno anulado ya no cuenta.
+async function actualizarRolPrivado(id, datos, empresasPermitidas, usuarioId) {
+    const contrato = await obtenerContratoPorId(id, empresasPermitidas)
+    await exigirRol(usuarioId, contrato.Trabajador.empresa_id, PERMISOS.MARCAR_ROL_PRIVADO)
+    if (typeof datos?.rol_privado !== "boolean") {
+        throw new ValidationError("Indique si el contrato es de rol privado (true o false)")
+    }
+    if (contrato.estado === "anulado") {
+        throw new ConflictError("El contrato está anulado: no se cambia su rol privado")
+    }
+    return await contrato.update({ rol_privado: datos.rol_privado })
 }
 
 async function firmarContrato(id, fechaFirma, empresasPermitidas, usuarioId) {
@@ -463,5 +486,6 @@ module.exports = {
     corregirContrato,
     anularContrato,
     actualizarDomingos,
-    actualizarCompensacionHe
+    actualizarCompensacionHe,
+    actualizarRolPrivado
 }

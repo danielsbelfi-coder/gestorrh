@@ -35,7 +35,7 @@ async function cambiarAprobacion(id, estado) {
 }
 
 async function cargarAsistencias() {
-    const listas = await cargarListas(["/api/asistencias", "/api/trabajadores", "/api/personas"])
+    const listas = await cargarListas(["/api/asistencias", "/api/trabajadores?vista=asistencia", "/api/personas?vista=asistencia"])
     if (!listas) {
         return
     }

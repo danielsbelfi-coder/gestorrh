@@ -6,6 +6,16 @@ const TEXTO_ART38 = { ninguna: "", n2: "N° 2", n7: "N° 7", otra: "Otra" }
 let contratoDomingos = null
 let contratoEnCorreccion = null
 
+// Paquete AQ: rol privado. Solo ADMIN y JEFE_RRHH lo marcan (y solo ellos ven a esos trabajadores).
+let esJefatura = false
+
+async function cargarRolUsuario() {
+    const resultado = await llamarApi("/api/auth/usuario")
+    const rol = resultado.status === 200 ? (resultado.datos.roles_empresas ?? {})[empresaActual()] : null
+    esJefatura = rol === "ADMIN" || rol === "JEFE_RRHH"
+    document.getElementById("campoRolPrivado").hidden = !esJefatura || contratoEnCorreccion !== null
+}
+
 function sinFirmar(c) {
     return c.estado === "vigente" && c.estado_firma === "pendiente"
 }
@@ -18,7 +28,7 @@ const tabla = crearTabla({
         { titulo: "ID", valor: (c) => c.id, numero: true },
         {
             titulo: "Trabajador", valor: (c) => nombreCompleto(c.persona),
-            html: (c) => `<a href="trabajador.html?id=${c.trabajador_id}">${escaparHtml(nombreCompleto(c.persona) || "Trabajador " + c.trabajador_id)}</a>`
+            html: (c) => `<a href="trabajador.html?id=${c.trabajador_id}">${escaparHtml(nombreCompleto(c.persona) || "Trabajador " + c.trabajador_id)}</a>${c.rol_privado ? ' <span class="insignia advertencia">Rol privado</span>' : ""}`
         },
         { titulo: "RUT", valor: (c) => formatearRut(c.persona?.rut, c.persona?.dv) },
         { titulo: "Tipo", valor: (c) => TEXTOS.tipoContrato[c.tipo_contrato] ?? c.tipo_contrato },
@@ -37,11 +47,13 @@ const tabla = crearTabla({
                     <button type="button" class="chico secundario" data-corregir="${c.id}">Corregir</button>
                     <button type="button" class="chico peligro" data-anular="${c.id}">Anular</button>` : ""}
                 ${c.estado === "vigente" ? `<button type="button" class="chico secundario" data-domingos="${c.id}">Domingos y pactos</button>` : ""}
-                ${c.estado === "vigente" && c.estado_firma === "firmado" ? `<button type="button" class="chico peligro" data-anular="${c.id}" data-firmado="si">Anular (error)</button>` : ""}`
+                ${c.estado === "vigente" && c.estado_firma === "firmado" ? `<button type="button" class="chico peligro" data-anular="${c.id}" data-firmado="si">Anular (error)</button>` : ""}
+                ${esJefatura && c.estado !== "anulado" ? `<button type="button" class="chico secundario" data-rol-privado="${c.id}" data-marcar="${c.rol_privado ? "no" : "si"}">${c.rol_privado ? "Quitar rol privado" : "Rol privado"}</button>` : ""}`
         }
     ],
     filtros: [
         { titulo: "Estado", valor: (c) => c.estado, opciones: opcionesDe("contrato") },
+        { titulo: "Rol", valor: (c) => (c.rol_privado ? "privado" : "general"), opciones: [["general", "General"], ["privado", "Rol privado"]] },
         { titulo: "Firma", valor: (c) => c.estado_firma, opciones: opcionesDe("firma") }
     ]
 })
@@ -260,6 +272,10 @@ formulario.addEventListener("submit", async function (evento) {
         periodicidad_pago: document.getElementById("periodicidadPago").value,
         ...datosDelLugar()
     }
+    // Paquete AQ: el rol privado se elige al crear; en la corrección se cambia con el botón de la tabla.
+    if (esJefatura && !contratoEnCorreccion) {
+        datos.rol_privado = document.getElementById("rolPrivado").checked
+    }
 
     if (contratoEnCorreccion) {
         const resultado = await llamarApi(`/api/contratos/${contratoEnCorreccion.id}`, { method: "PATCH", body: JSON.stringify(datos) })
@@ -332,6 +348,7 @@ function abrirCorreccion(id) {
     }
     aplicarLugar()
 
+    document.getElementById("campoRolPrivado").hidden = true
     document.getElementById("tituloPanel").textContent = `Corregir contrato #${c.id} (firma pendiente)`
     document.getElementById("botonGuardar").textContent = "Guardar corrección"
     document.getElementById("cancelarCorreccion").hidden = false
@@ -348,6 +365,7 @@ function salirDeCorreccion() {
     document.getElementById("tituloPanel").textContent = "＋ Nuevo contrato"
     document.getElementById("botonGuardar").textContent = "Crear contrato"
     document.getElementById("cancelarCorreccion").hidden = true
+    document.getElementById("campoRolPrivado").hidden = !esJefatura
     cargarJornadas()
     llenarLugares()
 }
@@ -421,6 +439,25 @@ document.getElementById("formDomingos").addEventListener("submit", async functio
 })
 
 document.getElementById("tablaContratos").addEventListener("click", async function (evento) {
+    const rolPrivado = evento.target.closest("[data-rol-privado]")
+    if (rolPrivado) {
+        const marcar = rolPrivado.dataset.marcar === "si"
+        const texto = marcar
+            ? "¿Pasar a rol privado? Desde ahora solo ADMIN y JEFE_RRHH verán a este trabajador y toda su información (también lo anterior). RRHH y el digitador seguirán registrando su asistencia, sin ver montos."
+            : "¿Quitar el rol privado? RRHH volverá a ver a este trabajador y toda su información."
+        if (!confirm(texto)) {
+            return
+        }
+        limpiarMensajes()
+        const resultado = await llamarApi(`/api/contratos/${rolPrivado.dataset.rolPrivado}/rol-privado`, { method: "PATCH", body: JSON.stringify({ rol_privado: marcar }) })
+        if (resultado.status !== 200) {
+            mensaje("error", resultado.datos?.error ?? "No se pudo cambiar el rol privado")
+            return
+        }
+        mensaje("info", marcar ? "El contrato quedó en rol privado." : "Se quitó el rol privado.")
+        cargarContratos()
+        return
+    }
     const domingos = evento.target.closest("[data-domingos]")?.dataset.domingos
     if (domingos) {
         abrirDomingos(domingos)
@@ -472,4 +509,4 @@ document.getElementById("tablaContratos").addEventListener("click", async functi
     cargarContratos()
 })
 
-document.addEventListener("empresa-lista", () => { if (contratoEnCorreccion) { salirDeCorreccion() } cargarContratos() })
+document.addEventListener("empresa-lista", async () => { if (contratoEnCorreccion) { salirDeCorreccion() } await cargarRolUsuario(); cargarContratos() })

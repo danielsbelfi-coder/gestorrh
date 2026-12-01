@@ -1,5 +1,5 @@
 // Revisa la sesión de cada petición (cookie + sesión guardada en el servidor). Ver "Seguridad de acceso" en el SPEC.
-const { UsuarioEmpresaRol, Cuenta, Rol } = require("../associations");
+const { UsuarioEmpresaRol, Cuenta, Rol, ContratoTrabajo, Trabajador } = require("../associations");
 const { ROLES_ASIGNABLES } = require("../permisos");
 const { rutaDePlataforma, enmascararCuentas, resolverEmpresaSoporte } = require("../../soporte/acceso_soporte.js");
 const { resolverEmpresaCliente } = require("../empresa_elegida.js");
@@ -170,8 +170,29 @@ const verificarSesion = async (req, res, next) => {
             }
         }
 
+        // Paquete AQ: rol privado. Para RRHH y el digitador, los trabajadores de rol privado desaparecen de todas las
+        // consultas (contexto + hook de Sequelize), salvo en la asistencia, donde aparecen sin montos.
+        let ocultos = null
+        if (!usuario.rol_plataforma) {
+            const rolPrivado = require("../rol_privado.js")
+            const rolesPorEmpresa = new Map(vinculos.map((v) => [v.empresa_id, v.Rol.codigo]))
+            const empresas = rolPrivado.empresasSinRolPrivado(empresasPermitidas, rolesPorEmpresa)
+            ocultos = await rolPrivado.calcularOcultos(empresas, { ContratoTrabajo, Trabajador })
+            if (ocultos && (rolPrivado.esRutaDeAsistencia(req.originalUrl) || rolPrivado.esListaParaAsistencia(req.method, req.originalUrl))) {
+                const { limpiar } = require("../rol_asistencia.js")
+                const regla = rolPrivado.reglaDeLimpieza(req.originalUrl)
+                const conjunto = ocultos[regla.conjunto]
+                const jsonOriginal = res.json.bind(res)
+                res.json = (cuerpo) => jsonOriginal(rolPrivado.limpiarOcultos(cuerpo, { conjunto, clave: regla.clave, trabajadorPedido: req.query?.trabajador_id, limpiar }))
+                ocultos = null
+            }
+        }
+
         req.empresasPermitidas = empresasPermitidas
 
+        if (ocultos) {
+            return require("../rol_privado.js").contexto.run(ocultos, () => next())
+        }
         next()
 
     } catch (error) {

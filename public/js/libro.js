@@ -79,7 +79,7 @@ function recordarSeleccion(trabajadorId) {
 }
 
 async function cargarTrabajadores() {
-    const datos = await trabajadoresDeLaEmpresa()
+    const datos = await trabajadoresDeLaEmpresa({ vista: "asistencia" })
     if (!datos) {
         return
     }

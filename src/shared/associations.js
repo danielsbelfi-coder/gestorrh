@@ -397,6 +397,9 @@ Vacacion.belongsTo(Trabajador, { foreignKey: "trabajador_id" })
 Trabajador.hasMany(Vacacion, { foreignKey: "trabajador_id" })
 VacacionSaldoInicial.belongsTo(Trabajador, { foreignKey: "trabajador_id" })
 
+// Paquete AQ: rol privado (oculta a los trabajadores de rol privado a RRHH y al digitador en todas las consultas).
+require("./rol_privado.js").instalarFiltroRolPrivado(require("./database.js").sequelize)
+
 module.exports = {
     Sesion,
     CodigoRecuperacion,
