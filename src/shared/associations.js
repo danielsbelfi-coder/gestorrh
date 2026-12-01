@@ -4,6 +4,7 @@ const { ContratoTrabajo } = require("../contratos/contrato.model");
 const { ContratoAnexo } = require("../contratos/contrato_anexo.model");
 const { Cargo } = require("../empresas/cargo.model");
 const { Sucursal } = require("../empresas/sucursal.model.js");
+const { CentroCosto, CentroCostoTrabajador } = require("../empresas/centro_costo.model.js");
 const { Empresa } = require("../empresas/empresa.model");
 const { Persona } = require("../trabajadores/persona.model");
 const { Trabajador } = require("../trabajadores/trabajador.model");
@@ -102,6 +103,12 @@ Sucursal.belongsTo(Empresa, { foreignKey: "empresa_id" })
 Empresa.hasMany(Sucursal, { foreignKey: "empresa_id" })
 ContratoTrabajo.belongsTo(Sucursal, { foreignKey: "sucursal_id" })
 Sucursal.hasMany(ContratoTrabajo, { foreignKey: "sucursal_id" })
+// Paquete AR: centros de costo.
+CentroCosto.belongsTo(Empresa, { foreignKey: "empresa_id" })
+Empresa.hasMany(CentroCosto, { foreignKey: "empresa_id" })
+CentroCostoTrabajador.belongsTo(Trabajador, { foreignKey: "trabajador_id" })
+Trabajador.hasMany(CentroCostoTrabajador, { foreignKey: "trabajador_id" })
+CentroCostoTrabajador.belongsTo(CentroCosto, { foreignKey: "centro_costo_id" })
 
 ContratoTrabajo.belongsTo(Cargo, {
     foreignKey: "cargo_id"
@@ -411,6 +418,8 @@ module.exports = {
     Trabajador,
     Cargo,
     Sucursal,
+    CentroCosto,
+    CentroCostoTrabajador,
     ContratoTrabajo,
     ContratoAnexo,
     Usuario,

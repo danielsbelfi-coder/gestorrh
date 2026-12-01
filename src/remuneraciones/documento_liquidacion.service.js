@@ -47,13 +47,19 @@ async function documentoLiquidacion(periodo_id, liquidacion_id, empresasPermitid
     return { periodo, documentos: [await prepararDocumento(liquidacion.id)] }
 }
 
-async function documentosPeriodo(periodo_id, empresasPermitidas) {
+// Paquete AR: filtroCentro undefined = todas; null = sin centro de costo; un id = las de ese centro.
+async function documentosPeriodo(periodo_id, empresasPermitidas, { filtroCentro } = {}) {
     const periodo = await obtenerPeriodoPorId(periodo_id, empresasPermitidas)
 
-    const vigentes = await Liquidacion.findAll({
+    let vigentes = await Liquidacion.findAll({
         where: { periodo_id: periodo.id, vigente: true },
         order: [["trabajador_id", "ASC"]]
     })
+    if (filtroCentro !== undefined) {
+        const { centrosDelPeriodo, pasaFiltro } = require("../empresas/centro_costo.service.js")
+        const centros = await centrosDelPeriodo(periodo, vigentes.map((l) => l.trabajador_id))
+        vigentes = vigentes.filter((l) => pasaFiltro(centros.get(l.trabajador_id), filtroCentro))
+    }
 
     if (vigentes.length === 0) {
         throw new NotFoundError("No hay liquidaciones en este periodo")

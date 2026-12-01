@@ -38,6 +38,7 @@
                     <input type="text" id="obraFaena" maxlength="255" placeholder="Ej.: el término de las excavaciones y fundaciones del Edificio Los Robles">
                 </label>
                 <label>Cargo<select id="cargoId" required></select></label>
+                <label id="campoCentroCosto">Centro de costo<select id="centroCostoId"></select></label>
                 <label class="campo-ancho">Funciones <span class="texto-suave">(opcional: si las dejas vacías, el contrato indica solo el cargo; se sugieren las del cargo y puedes editarlas)</span><input type="text" id="funciones"></label>
                 <label class="campo-ancho">Lugar de trabajo
                     <select id="lugarTrabajo"></select>
@@ -105,6 +106,20 @@
                 <div class="acciones-grupo">
                     <button type="submit">Guardar</button>
                     <button type="button" class="secundario" id="cerrarDomingos">Cerrar</button>
+                </div>
+            </form>
+        </section>
+
+        <section class="tarjeta" id="panelCentro" hidden>
+            <h3 id="tituloCentro">Centro de costo</h3>
+            <p class="texto-suave">Un trabajador tiene un centro de costo a la vez. El cambio rige desde la fecha que indiques y un mes cuenta para el centro vigente al cierre del mes (o al término, si terminó antes). No se puede cambiar desde un mes ya cerrado.</p>
+            <ul id="historialCentro"></ul>
+            <form id="formCentro" class="rejilla">
+                <label>Nuevo centro de costo<select id="nuevoCentroId"></select></label>
+                <label>Rige desde<input type="date" id="centroDesde" required></label>
+                <div class="acciones-grupo">
+                    <button type="submit">Guardar</button>
+                    <button type="button" class="secundario" id="cerrarCentro">Cerrar</button>
                 </div>
             </form>
         </section>

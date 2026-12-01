@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GestorRH - Centros de costo</title>
+    <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="css/app.css">
+</head>
+
+<body>
+    <main class="contenido" data-empresa data-titulo="Centros de costo">
+        <div class="encabezado-pagina">
+            <div>
+                <h1>Centros de costo</h1>
+                <p>Centros de costo de la empresa. Cada trabajador tiene uno a la vez: se elige en el contrato y se cambia desde Contratos con una fecha de vigencia. Un mes cuenta para el centro vigente al cierre del mes.</p>
+            </div>
+        </div>
+        <p id="mensajeError" role="alert"></p>
+        <p id="mensajeInfo" role="status"></p>
+        <ul id="listaProblemas"></ul>
+
+        <details class="tarjeta plegable" id="panelCrear">
+            <summary>＋ Nuevo centro de costo</summary>
+            <form id="formCrearCentro">
+                <label>Código<input type="text" id="codigo" maxlength="20" placeholder="OBRA-01" required></label>
+                <label class="campo-ancho">Nombre<input type="text" id="nombre" maxlength="100" placeholder="Obra Los Robles" required></label>
+                <button type="submit">Crear centro de costo</button>
+            </form>
+        </details>
+
+        <div id="tablaCentros"></div>
+    </main>
+
+    <script src="js/api.js"></script>
+    <script src="js/layout.js"></script>
+    <script src="js/avisos.js"></script>
+    <script src="js/componentes.js"></script>
+    <script src="js/centros-costo.js"></script>
+</body>
+
+</html>

@@ -1,6 +1,9 @@
 requiereLogin()
 
 let contratosEmpresa = []
+// Paquete AR: centros de costo de la empresa y el contrato cuyo centro se está cambiando.
+let centrosDeLaEmpresa = []
+let contratoCentro = null
 // Paquete AE: descanso dominical (art. 38).
 const TEXTO_ART38 = { ninguna: "", n2: "N° 2", n7: "N° 7", otra: "Otra" }
 let contratoDomingos = null
@@ -33,6 +36,7 @@ const tabla = crearTabla({
         { titulo: "RUT", valor: (c) => formatearRut(c.persona?.rut, c.persona?.dv) },
         { titulo: "Tipo", valor: (c) => TEXTOS.tipoContrato[c.tipo_contrato] ?? c.tipo_contrato },
         { titulo: "Cargo", valor: (c) => c.cargo ?? "" },
+        { titulo: "Centro de costo", valor: (c) => c.centro ?? "" },
         { titulo: "Inicio", valor: (c) => c.fecha_inicio ?? "", html: (c) => escaparHtml(fechaCorta(c.fecha_inicio)) },
         { titulo: "Término", valor: (c) => terminoDelContrato(c), html: (c) => escaparHtml(terminoDelContrato(c)) },
         { titulo: "Sueldo base", valor: (c) => Number(c.sueldo_base), html: (c) => escaparHtml(pesos(c.sueldo_base)), numero: true },
@@ -47,6 +51,7 @@ const tabla = crearTabla({
                     <button type="button" class="chico secundario" data-corregir="${c.id}">Corregir</button>
                     <button type="button" class="chico peligro" data-anular="${c.id}">Anular</button>` : ""}
                 ${c.estado === "vigente" ? `<button type="button" class="chico secundario" data-domingos="${c.id}">Domingos y pactos</button>` : ""}
+                ${c.estado !== "anulado" ? `<button type="button" class="chico secundario" data-centro="${c.id}">Centro de costo</button>` : ""}
                 ${c.estado === "vigente" && c.estado_firma === "firmado" ? `<button type="button" class="chico peligro" data-anular="${c.id}" data-firmado="si">Anular (error)</button>` : ""}
                 ${esJefatura && c.estado !== "anulado" ? `<button type="button" class="chico secundario" data-rol-privado="${c.id}" data-marcar="${c.rol_privado ? "no" : "si"}">${c.rol_privado ? "Quitar rol privado" : "Rol privado"}</button>` : ""}`
         }
@@ -68,11 +73,26 @@ async function cargarContratos() {
     const cargoPorId = porId(cargos)
     const trabajadoresEmpresa = deEmpresaActual(trabajadores)
 
-    contratosEmpresa = deEmpresaActual(contratos, (c) => c.Trabajador?.empresa_id).map((contrato) => ({
-        ...contrato,
-        persona: personaPorId.get(contrato.Trabajador?.persona_id),
-        cargo: cargoPorId.get(contrato.cargo_id)?.nombre
-    }))
+    // Paquete AR: centros de costo (activos para elegir) y el vigente hoy de cada trabajador.
+    const [centros, actuales] = await Promise.all([
+        llamarApi(`/api/centros-costo?empresa_id=${empresaActual()}`),
+        llamarApi(`/api/centros-costo/actuales?empresa_id=${empresaActual()}`)
+    ])
+    centrosDeLaEmpresa = centros.status === 200 ? centros.datos : []
+    const centroActual = new Map((actuales.status === 200 ? actuales.datos : []).map((a) => [a.trabajador_id, a]))
+    const opcionesCentro = centrosDeLaEmpresa.filter((c) => c.activo).map((c) => ({ id: c.id, texto: `${c.codigo} · ${c.nombre}` }))
+    llenarSelect(document.getElementById("centroCostoId"), opcionesCentro, "Sin centro de costo")
+    llenarSelect(document.getElementById("nuevoCentroId"), opcionesCentro, "Sin centro de costo")
+
+    contratosEmpresa = deEmpresaActual(contratos, (c) => c.Trabajador?.empresa_id).map((contrato) => {
+        const centro = centroActual.get(contrato.trabajador_id)
+        return {
+            ...contrato,
+            persona: personaPorId.get(contrato.Trabajador?.persona_id),
+            cargo: cargoPorId.get(contrato.cargo_id)?.nombre,
+            centro: centro?.codigo ? `${centro.codigo} · ${centro.nombre}` : ""
+        }
+    })
     tabla.mostrar(contratosEmpresa)
 
     // Una relación terminada quedó cerrada y no recibe contratos (la recontratación es una relación nueva).
@@ -272,6 +292,10 @@ formulario.addEventListener("submit", async function (evento) {
         periodicidad_pago: document.getElementById("periodicidadPago").value,
         ...datosDelLugar()
     }
+    // Paquete AR: centro de costo inicial (en la corrección se cambia con el botón «Centro de costo»).
+    if (!contratoEnCorreccion && document.getElementById("centroCostoId").value) {
+        datos.centro_costo_id = Number(document.getElementById("centroCostoId").value)
+    }
     // Paquete AQ: el rol privado se elige al crear; en la corrección se cambia con el botón de la tabla.
     if (esJefatura && !contratoEnCorreccion) {
         datos.rol_privado = document.getElementById("rolPrivado").checked
@@ -349,6 +373,7 @@ function abrirCorreccion(id) {
     aplicarLugar()
 
     document.getElementById("campoRolPrivado").hidden = true
+    document.getElementById("campoCentroCosto").hidden = true
     document.getElementById("tituloPanel").textContent = `Corregir contrato #${c.id} (firma pendiente)`
     document.getElementById("botonGuardar").textContent = "Guardar corrección"
     document.getElementById("cancelarCorreccion").hidden = false
@@ -366,6 +391,7 @@ function salirDeCorreccion() {
     document.getElementById("botonGuardar").textContent = "Crear contrato"
     document.getElementById("cancelarCorreccion").hidden = true
     document.getElementById("campoRolPrivado").hidden = !esJefatura
+    document.getElementById("campoCentroCosto").hidden = false
     cargarJornadas()
     llenarLugares()
 }
@@ -439,6 +465,11 @@ document.getElementById("formDomingos").addEventListener("submit", async functio
 })
 
 document.getElementById("tablaContratos").addEventListener("click", async function (evento) {
+    const centro = evento.target.closest("[data-centro]")?.dataset.centro
+    if (centro) {
+        abrirCentro(centro)
+        return
+    }
     const rolPrivado = evento.target.closest("[data-rol-privado]")
     if (rolPrivado) {
         const marcar = rolPrivado.dataset.marcar === "si"
@@ -510,3 +541,62 @@ document.getElementById("tablaContratos").addEventListener("click", async functi
 })
 
 document.addEventListener("empresa-lista", async () => { if (contratoEnCorreccion) { salirDeCorreccion() } await cargarRolUsuario(); cargarContratos() })
+
+
+// ---------- Paquete AR: centro de costo del trabajador (historial y cambio con fecha de vigencia) ----------
+
+async function abrirCentro(id) {
+    contratoCentro = contratosEmpresa.find((c) => String(c.id) === String(id))
+    if (!contratoCentro) {
+        return
+    }
+    limpiarMensajes()
+    const resultado = await llamarApi(`/api/centros-costo/trabajador/${contratoCentro.trabajador_id}`)
+    if (resultado.status !== 200) {
+        mensaje("error", resultado.datos?.error ?? "No se pudo cargar el centro de costo")
+        return
+    }
+    document.getElementById("tituloCentro").textContent = `Centro de costo: ${nombreCompleto(contratoCentro.persona)}`
+    document.getElementById("historialCentro").innerHTML = resultado.datos.length
+        ? resultado.datos.map((h) => `<li>Desde ${escaparHtml(fechaCorta(h.vigente_desde))}: <strong>${escaparHtml(h.CentroCosto ? `${h.CentroCosto.codigo} · ${h.CentroCosto.nombre}` : "Sin centro de costo")}</strong>
+            <button type="button" class="chico secundario" data-quitar-centro="${h.id}">Eliminar</button></li>`).join("")
+        : "<li>Todavía no tiene centro de costo.</li>"
+    document.getElementById("centroDesde").value = hoyIso()
+    const panel = document.getElementById("panelCentro")
+    panel.hidden = false
+    panel.scrollIntoView({ behavior: "smooth", block: "start" })
+}
+
+document.getElementById("cerrarCentro").addEventListener("click", () => { document.getElementById("panelCentro").hidden = true })
+
+document.getElementById("historialCentro").addEventListener("click", async (evento) => {
+    const quitar = evento.target.closest("[data-quitar-centro]")?.dataset.quitarCentro
+    if (!quitar || !confirm("¿Eliminar este cambio de centro de costo? Regirá el centro anterior.")) {
+        return
+    }
+    limpiarMensajes()
+    const resultado = await llamarApi(`/api/centros-costo/asignaciones/${quitar}`, { method: "DELETE" })
+    if (resultado.status !== 200) {
+        mensaje("error", resultado.datos?.error ?? "No se pudo eliminar el cambio")
+        return
+    }
+    await abrirCentro(contratoCentro.id)
+    cargarContratos()
+})
+
+document.getElementById("formCentro").addEventListener("submit", async (evento) => {
+    evento.preventDefault()
+    limpiarMensajes()
+    const elegido = document.getElementById("nuevoCentroId").value
+    const resultado = await llamarApi(`/api/centros-costo/trabajador/${contratoCentro.trabajador_id}`, {
+        method: "POST",
+        body: JSON.stringify({ centro_costo_id: elegido ? Number(elegido) : null, vigente_desde: document.getElementById("centroDesde").value })
+    })
+    if (resultado.status !== 201) {
+        mensaje("error", resultado.datos?.error ?? "No se pudo guardar el centro de costo")
+        return
+    }
+    mensaje("info", "Centro de costo guardado.")
+    await abrirCentro(contratoCentro.id)
+    cargarContratos()
+})

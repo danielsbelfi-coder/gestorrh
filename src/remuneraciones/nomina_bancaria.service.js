@@ -12,11 +12,17 @@ const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "
 const CON_PERSONA = { model: Trabajador, attributes: ["id", "persona_id", "empresa_id", "fecha_ingreso", "fecha_termino"], include: [Persona] }
 
 // Liquidaciones del periodo: solo las emitidas van al archivo; las en borrador se informan aparte.
-async function nominaLiquidaciones(periodoId, empresasPermitidas, usuarioId) {
+// Paquete AR: filtroCentro undefined = todas; null = sin centro de costo; un id = las de ese centro.
+async function nominaLiquidaciones(periodoId, empresasPermitidas, usuarioId, { filtroCentro } = {}) {
     const periodo = await obtenerPeriodoPorId(periodoId, empresasPermitidas)
     await exigirRol(usuarioId, periodo.empresa_id, PERMISOS.EMITIR_LIQUIDACION)
 
-    const liquidaciones = await Liquidacion.findAll({ where: { periodo_id: periodo.id, vigente: true }, include: [CON_PERSONA] })
+    let liquidaciones = await Liquidacion.findAll({ where: { periodo_id: periodo.id, vigente: true }, include: [CON_PERSONA] })
+    if (filtroCentro !== undefined) {
+        const { centrosDelPeriodo, pasaFiltro } = require("../empresas/centro_costo.service.js")
+        const centros = await centrosDelPeriodo(periodo, liquidaciones.map((l) => l.trabajador_id))
+        liquidaciones = liquidaciones.filter((l) => pasaFiltro(centros.get(l.trabajador_id), filtroCentro))
+    }
     const glosa = `Remuneración ${MESES[periodo.mes - 1]} ${periodo.anio}`
     // Fecha de pago: la guardada en cada liquidación al calcular; si no la tiene, la de la regla actual de la empresa.
     const fechaPeriodo = await fechaPagoDelPeriodo(await Empresa.findByPk(periodo.empresa_id), periodo.anio, periodo.mes)

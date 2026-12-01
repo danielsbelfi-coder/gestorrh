@@ -27,6 +27,7 @@
                 <label class="campo-ancho">Calcular la liquidación de<input type="search" id="trabajador" placeholder="Escribe nombre o RUT…" required></label>
                 <button type="submit">Calcular</button>
             </form>
+            <label id="campoFiltroCentro" hidden>Centro de costo (lista, PDF y nómina)<select id="filtroCentro"></select></label>
             <div class="acciones-grupo">
                 <button type="button" id="btnCalcularTodas" class="secundario">Calcular todas</button>
                 <button type="button" id="btnEmitirTodas">Cerrar todas</button>
@@ -35,6 +36,8 @@
                 <button type="button" id="btnNomina" class="secundario">Nómina bancaria</button>
             </div>
         </section>
+
+        <section class="tarjeta" id="totalesCentro" hidden></section>
 
         <div id="tablaLiquidaciones"></div>
 

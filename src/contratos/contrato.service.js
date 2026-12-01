@@ -133,6 +133,18 @@ async function crearContrato(datos, empresasPermitidas, usuarioId) {
         await exigirRol(usuarioId, trabajador.empresa_id, PERMISOS.MARCAR_ROL_PRIVADO)
     }
 
+    // Paquete AR: centro de costo (opcional) desde el inicio del contrato; después cambia con su historial.
+    const centroCostoId = datos.centro_costo_id === undefined || datos.centro_costo_id === "" ? null : datos.centro_costo_id
+    const centros = require("../empresas/centro_costo.service.js")
+    if (centroCostoId !== null) {
+        await centros.validarAsignacionInicial(trabajador.empresa_id, centroCostoId, datos.fecha_inicio)
+    }
+    const asignarCentro = async (transaction) => {
+        if (centroCostoId !== null) {
+            await centros.asignarCentro(trabajador.id, { centro_costo_id: centroCostoId, vigente_desde: datos.fecha_inicio }, empresasPermitidas, usuarioId, { transaction, sinPermiso: true })
+        }
+    }
+
     const campos = [
         "trabajador_id",
         "tipo_contrato",
@@ -159,7 +171,11 @@ async function crearContrato(datos, empresasPermitidas, usuarioId) {
         if (typeof datos.fecha_inicio === "string" && datos.fecha_inicio < trabajador.fecha_ingreso) {
             throw new ValidationError("El contrato no puede empezar antes de la fecha de ingreso del trabajador")
         }
-        return await ContratoTrabajo.create(datos, { fields: campos })
+        return await sequelize.transaction(async (transaction) => {
+            const contrato = await ContratoTrabajo.create(datos, { fields: campos, transaction })
+            await asignarCentro(transaction)
+            return contrato
+        })
     }
 
     // Primer contrato de un postulante: la fecha de ingreso de la relación pasa a ser el inicio del contrato
@@ -180,6 +196,7 @@ async function crearContrato(datos, empresasPermitidas, usuarioId) {
     return await conLimiteTrabajadores(empresa.cuenta_id, meses, async (transaction) => {
         const contrato = await ContratoTrabajo.create(datos, { fields: campos, transaction })
         await trabajador.update({ estado: "activo", fecha_ingreso: datos.fecha_inicio }, { transaction })
+        await asignarCentro(transaction)
         return contrato
     })
 }

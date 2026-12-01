@@ -85,8 +85,19 @@ async function detalle(req, res) {
     res.status(200).json(documentos[0])
 }
 
+// Paquete AR: ?centro_costo_id=<id> o =sin.
+function filtroCentroDe(query) {
+    const { leerFiltroCentro } = require("../empresas/centros_costo.js")
+    const filtro = leerFiltroCentro(query?.centro_costo_id)
+    if (filtro === "invalido") {
+        const { ValidationError } = require("../shared/errors.js")
+        throw new ValidationError("Centro de costo inválido")
+    }
+    return filtro
+}
+
 async function documentoPeriodo(req, res) {
-    const { periodo, documentos } = await documentosPeriodo(req.params.periodoId, req.empresasPermitidas)
+    const { periodo, documentos } = await documentosPeriodo(req.params.periodoId, req.empresasPermitidas, { filtroCentro: filtroCentroDe(req.query) })
     enviarPdf(res, `liquidaciones-${sufijoPeriodo(periodo)}.pdf`, documentos, req.query.con_aportes === "1")
 }
 

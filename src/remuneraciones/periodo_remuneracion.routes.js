@@ -17,7 +17,12 @@ router.get("/:id/lre", lre)
 router.get("/:id/parametros-faltantes", parametrosFaltantes)
 router.get("/:id/nomina-bancaria", async (req, res) => {
     const { nominaLiquidaciones } = require("./nomina_bancaria.service.js")
-    res.status(200).json(await nominaLiquidaciones(req.params.id, req.empresasPermitidas, req.usuario.id))
+    const { leerFiltroCentro } = require("../empresas/centros_costo.js")
+    const filtroCentro = leerFiltroCentro(req.query.centro_costo_id)
+    if (filtroCentro === "invalido") {
+        return res.status(400).json({ error: "Centro de costo inválido" })
+    }
+    res.status(200).json(await nominaLiquidaciones(req.params.id, req.empresasPermitidas, req.usuario.id, { filtroCentro }))
 })
 // Informe de horas extra y descuentos por atraso (?trabajador_id= para uno solo) y su Excel.
 router.get("/:id/informe-horas", async (req, res) => {

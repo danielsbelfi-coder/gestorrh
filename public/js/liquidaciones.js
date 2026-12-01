@@ -77,6 +77,7 @@ const tabla = crearTabla({
                 : "")
         },
         { titulo: "RUT", valor: (l) => rutDe(l.trabajador_id) },
+        { titulo: "Centro de costo", valor: (l) => (l.centro_costo ? l.centro_costo.codigo : "") },
         { titulo: "Versión", valor: (l) => l.version, numero: true },
         {
             titulo: "Estado", valor: (l) => textoEstado("liquidacion", l.estado),
@@ -135,6 +136,7 @@ async function cargarLiquidaciones() {
     if (!periodo) {
         liquidaciones = []
         tabla.mostrar([])
+        document.getElementById("totalesCentro").hidden = true
         mensaje("info", "Esta empresa no tiene periodos. Ábrelo en Periodos.")
         return
     }
@@ -148,8 +150,72 @@ async function cargarLiquidaciones() {
     }
 
     liquidaciones = resultado.datos
-    tabla.mostrar(liquidaciones)
+    await prepararCentros()
+    mostrarLiquidaciones()
 }
+
+// ---------- Paquete AR: centro de costo (filtro de la lista, el PDF y la nómina, y totales por centro) ----------
+
+let centrosEmpresa = []
+
+async function prepararCentros() {
+    const resultado = await llamarApi(`/api/centros-costo?empresa_id=${empresaActual()}`)
+    centrosEmpresa = resultado.status === 200 ? resultado.datos : []
+    const selector = document.getElementById("filtroCentro")
+    const elegido = selector.value
+    llenarSelect(selector, [{ id: "sin", texto: "Sin centro de costo" }, ...centrosEmpresa.map((c) => ({ id: c.id, texto: `${c.codigo} · ${c.nombre}` }))], "Todos")
+    selector.value = [...selector.options].some((o) => o.value === elegido) ? elegido : ""
+    document.getElementById("campoFiltroCentro").hidden = centrosEmpresa.length === 0
+}
+
+function filtroCentro() {
+    return document.getElementById("filtroCentro").value
+}
+
+function pasaCentro(l) {
+    const filtro = filtroCentro()
+    if (filtro === "") return true
+    if (filtro === "sin") return l.centro_costo === null
+    return String(l.centro_costo?.id) === filtro
+}
+
+function sufijoCentro(separador) {
+    return filtroCentro() === "" ? "" : `${separador}centro_costo_id=${encodeURIComponent(filtroCentro())}`
+}
+
+function mostrarLiquidaciones() {
+    tabla.mostrar(liquidaciones.filter(pasaCentro))
+    mostrarTotalesCentro()
+}
+
+// Totales del periodo por centro (todas las liquidaciones vigentes, sin el filtro).
+function mostrarTotalesCentro() {
+    const seccion = document.getElementById("totalesCentro")
+    if (centrosEmpresa.length === 0 || liquidaciones.length === 0) {
+        seccion.hidden = true
+        return
+    }
+    const porCentro = new Map()
+    for (const l of liquidaciones) {
+        const clave = l.centro_costo ? `${l.centro_costo.codigo} · ${l.centro_costo.nombre}` : "Sin centro de costo"
+        const fila = porCentro.get(clave) ?? { trabajadores: new Set(), haberes: 0, descuentos: 0, liquido: 0 }
+        fila.trabajadores.add(l.trabajador_id)
+        fila.haberes += Number(l.total_haberes)
+        fila.descuentos += Number(l.total_descuentos)
+        fila.liquido += Number(l.liquido_a_pagar)
+        porCentro.set(clave, fila)
+    }
+    const filas = [...porCentro.entries()].sort(([a], [b]) => (a === "Sin centro de costo") - (b === "Sin centro de costo") || a.localeCompare(b))
+    const total = filas.reduce((t, [, f]) => ({ n: t.n + f.trabajadores.size, h: t.h + f.haberes, d: t.d + f.descuentos, l: t.l + f.liquido }), { n: 0, h: 0, d: 0, l: 0 })
+    seccion.innerHTML = `<h3>Totales por centro de costo</h3>
+        <table><thead><tr><th>Centro de costo</th><th class="numero">Trabajadores</th><th class="numero">Haberes</th><th class="numero">Descuentos</th><th class="numero">Líquido</th></tr></thead><tbody>
+        ${filas.map(([nombre, f]) => `<tr><td>${escaparHtml(nombre)}</td><td class="numero">${f.trabajadores.size}</td><td class="numero">${escaparHtml(pesos(f.haberes))}</td><td class="numero">${escaparHtml(pesos(f.descuentos))}</td><td class="numero">${escaparHtml(pesos(f.liquido))}</td></tr>`).join("")}
+        <tr class="total"><td><strong>Total</strong></td><td class="numero"><strong>${total.n}</strong></td><td class="numero"><strong>${escaparHtml(pesos(total.h))}</strong></td><td class="numero"><strong>${escaparHtml(pesos(total.d))}</strong></td><td class="numero"><strong>${escaparHtml(pesos(total.l))}</strong></td></tr>
+        </tbody></table>`
+    seccion.hidden = false
+}
+
+document.getElementById("filtroCentro").addEventListener("change", mostrarLiquidaciones)
 
 function filaDetalle(texto, valor, clase = "") {
     return `<tr class="${clase}"><td>${escaparHtml(texto)}</td><td class="numero">${escaparHtml(pesos(valor))}</td></tr>`
@@ -421,7 +487,8 @@ document.getElementById("btnEmitirTodas").addEventListener("click", async functi
 
 async function descargarTodas(conAportes) {
     limpiarMensajes()
-    const resultado = await descargarArchivo(`/api/periodos-remuneracion/${selectorPeriodo.value}/liquidaciones/documento${conAportes ? "?con_aportes=1" : ""}`)
+    const consulta = [conAportes ? "con_aportes=1" : "", sufijoCentro("")].filter(Boolean).join("&")
+    const resultado = await descargarArchivo(`/api/periodos-remuneracion/${selectorPeriodo.value}/liquidaciones/documento${consulta ? `?${consulta}` : ""}`)
     if (resultado.status !== 200) {
         mensaje("error", resultado.datos?.error ?? "No se pudo descargar")
     }
@@ -436,12 +503,14 @@ document.getElementById("btnNomina").addEventListener("click", async function ()
     if (!periodo) {
         return
     }
-    const resultado = await llamarApi(`/api/periodos-remuneracion/${periodo.id}/nomina-bancaria`)
+    const resultado = await llamarApi(`/api/periodos-remuneracion/${periodo.id}/nomina-bancaria${sufijoCentro("?")}`)
     if (resultado.status !== 200) {
         mensaje("error", resultado.datos?.error ?? "No se pudo generar la nómina")
         return
     }
-    descargarNomina(`nomina-remuneraciones-${periodo.anio}-${String(periodo.mes).padStart(2, "0")}.csv`, resultado.datos)
+    const centro = centrosEmpresa.find((c) => String(c.id) === filtroCentro())
+    const parteCentro = filtroCentro() === "" ? "" : `-${centro ? centro.codigo : "sin-centro"}`
+    descargarNomina(`nomina-remuneraciones-${periodo.anio}-${String(periodo.mes).padStart(2, "0")}${parteCentro}.csv`, resultado.datos)
 })
 document.getElementById("btnPdfTodasAportes").addEventListener("click", () => descargarTodas(true))
 selectorPeriodo.addEventListener("change", () => { limpiarMensajes(); llenarTrabajadoresDelPeriodo(); cargarLiquidaciones() })

@@ -1430,12 +1430,19 @@ async function listarLiquidaciones(periodo_id, empresasPermitidas) {
         }]
     })
 
+    // Paquete AR: centro de costo del mes de cada trabajador.
+    const { centrosDelPeriodo } = require("../empresas/centro_costo.service.js")
+    const centros = liquidaciones.length > 0
+        ? await centrosDelPeriodo(liquidaciones[0].PeriodoRemuneracion, liquidaciones.map((l) => l.trabajador_id))
+        : new Map()
+
     const resultado = []
     for (const liquidacion of liquidaciones) {
         const saldo = await saldoDesactualizado(liquidacion, liquidacion.PeriodoRemuneracion)
         const relacion = await relacionDesactualizada(liquidacion, liquidacion.PeriodoRemuneracion)
         resultado.push({
             ...liquidacion.toJSON(),
+            centro_costo: centros.get(liquidacion.trabajador_id) ?? null,
             relacion_desactualizada: relacion.desactualizada,
             saldo_anterior: saldo.guardado,
             saldo_desactualizado: saldo.desactualizado,
