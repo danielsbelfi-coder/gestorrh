@@ -264,7 +264,8 @@ async function dibujarContratos() {
                         <a class="boton chico secundario" href="contratos.html?corregir=${c.id}">Corregir</a>
                         <button type="button" class="chico peligro" data-anular-contrato="${c.id}">Anular</button>` : ""}
                     ${c.estado === "vigente" && c.estado_firma === "firmado" ? `<button type="button" class="chico secundario" data-nuevo-anexo="${c.id}">＋ Anexo</button>
-                        <button type="button" class="chico peligro" data-anular-contrato="${c.id}" data-firmado="si">Anular (error)</button>` : ""}
+                        <button type="button" class="chico peligro" data-anular-contrato="${c.id}" data-firmado="si">Anular (error)</button>
+                        <a class="boton chico secundario" href="contratos.html?reemplazar=${c.id}" title="Anula este contrato y crea el correcto en su lugar; la asistencia se mantiene">Reemplazar (error)</a>` : ""}
                     <button type="button" class="chico secundario" data-pdf-contrato="${c.id}">PDF</button>
                 </div>
             </header>

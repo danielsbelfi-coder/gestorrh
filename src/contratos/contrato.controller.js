@@ -31,6 +31,10 @@ async function anular(req, res) {
     res.status(200).json(contrato)
 }
 
+async function reemplazar(req, res) {
+    res.status(201).json(await require("./contrato.service").reemplazarContrato(req.params.id, req.body ?? {}, req.empresasPermitidas, req.usuario.id))
+}
+
 async function rolPrivado(req, res) {
     res.status(200).json(await require("./contrato.service").actualizarRolPrivado(req.params.id, req.body ?? {}, req.empresasPermitidas, req.usuario.id))
 }
@@ -63,5 +67,6 @@ module.exports = {
     anular,
     domingos,
     compensacionHe,
-    rolPrivado
+    rolPrivado,
+    reemplazar
 }

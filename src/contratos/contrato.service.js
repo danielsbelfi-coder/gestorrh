@@ -94,7 +94,9 @@ async function validarDatosContrato(datos, empresaId, jornadaYaAsignada = null, 
     }
 }
 
-async function crearContrato(datos, empresasPermitidas, usuarioId) {
+// reemplazo (paquete AT): { contrato, motivo } = contrato vigente que se anula y se reemplaza por este, en la misma
+// transacción (ver reemplazarContrato).
+async function crearContrato(datos, empresasPermitidas, usuarioId, { reemplazo = null } = {}) {
     if (datos.sistema_remuneracion === "hora") {
         throw new ValidationError(MENSAJE_POR_HORA)
     }
@@ -119,7 +121,7 @@ async function crearContrato(datos, empresasPermitidas, usuarioId) {
         }
     })
 
-    if (contratoVigente !== null) {
+    if (contratoVigente !== null && contratoVigente.id !== reemplazo?.contrato.id) {
         throw new ConflictError("El trabajador ya tiene un contrato vigente")
     }
 
@@ -167,6 +169,10 @@ async function crearContrato(datos, empresasPermitidas, usuarioId) {
         "rol_privado"
     ]
 
+    if (reemplazo) {
+        return await crearReemplazo({ datos, campos, trabajador, reemplazo, asignarCentro })
+    }
+
     if (trabajador.estado !== "postulante") {
         if (typeof datos.fecha_inicio === "string" && datos.fecha_inicio < trabajador.fecha_ingreso) {
             throw new ValidationError("El contrato no puede empezar antes de la fecha de ingreso del trabajador")
@@ -201,6 +207,88 @@ async function crearContrato(datos, empresasPermitidas, usuarioId) {
     })
 }
 
+
+// ---------- Paquete AT: anular y reemplazar un contrato con error ----------
+// Un contrato firmado con un error (por ejemplo, indefinido cuando era a plazo fijo) que ya tiene asistencia no se
+// puede anular solo (produjo efectos), pero la asistencia, las licencias, las variables y los resúmenes son del
+// trabajador, no del contrato: se anula el contrato malo (queda guardado con su motivo) y en la misma transacción se
+// crea el correcto, que queda con la firma pendiente. No se permite si ya hay liquidaciones emitidas, finiquito o
+// anexos firmados (se anulan primero), ni con resúmenes aprobados (se desaprueban y se regeneran con el contrato nuevo).
+
+async function crearReemplazo({ datos, campos, trabajador, reemplazo, asignarCentro }) {
+    const anterior = reemplazo.contrato
+    if (typeof datos.fecha_inicio !== "string" || !esFechaValida(datos.fecha_inicio)) {
+        throw new ValidationError("Fecha de inicio del contrato inválida")
+    }
+    // ¿Es el único contrato válido de la relación? Entonces el inicio puede cambiar y la fecha de ingreso lo sigue,
+    // siempre que no quede asistencia ni licencias antes del nuevo inicio.
+    const otros = await ContratoTrabajo.count({ where: { trabajador_id: trabajador.id, id: { [Op.ne]: anterior.id }, estado: { [Op.ne]: "anulado" } } })
+    if (otros === 0) {
+        if (datos.fecha_inicio !== trabajador.fecha_ingreso) {
+            await exigirSinCruce(Trabajador, { personaId: trabajador.persona_id, empresaId: trabajador.empresa_id, desde: datos.fecha_inicio, excluirId: trabajador.id })
+            const antes = await Asistencia.count({ where: { trabajador_id: trabajador.id, fecha: { [Op.lt]: datos.fecha_inicio } } })
+                + await LicenciaMedica.count({ where: { trabajador_id: trabajador.id, fecha_inicio: { [Op.lt]: datos.fecha_inicio } } })
+            if (antes > 0) {
+                throw new ConflictError("Hay asistencia o licencias anteriores al nuevo inicio del contrato: elimínalas o deja el inicio como estaba")
+            }
+        }
+    } else if (datos.fecha_inicio < trabajador.fecha_ingreso) {
+        throw new ValidationError("El contrato no puede empezar antes de la fecha de ingreso del trabajador")
+    }
+
+    return await sequelize.transaction(async (transaction) => {
+        await ContratoAnexo.update({ estado_firma: "rechazado" }, { where: { contrato_id: anterior.id, estado_firma: "pendiente" }, transaction })
+        await anterior.update({
+            estado: "anulado",
+            estado_firma: anterior.estado_firma === "firmado" ? "firmado" : "rechazado",
+            motivo_anulacion: reemplazo.motivo,
+            fecha_anulacion: new Date()
+        }, { transaction })
+        const contrato = await ContratoTrabajo.create({ ...datos, rol_privado: anterior.rol_privado }, { fields: campos, transaction })
+        if (otros === 0 && datos.fecha_inicio !== trabajador.fecha_ingreso) {
+            await trabajador.update({ fecha_ingreso: datos.fecha_inicio }, { transaction })
+        }
+        await asignarCentro(transaction)
+        return contrato
+    })
+}
+
+async function reemplazarContrato(id, entrada, empresasPermitidas, usuarioId) {
+    const anterior = await obtenerContratoPorId(id, empresasPermitidas)
+    await exigirRol(usuarioId, anterior.Trabajador.empresa_id, PERMISOS.FIRMAR_CONTRATO)
+    const motivo = entrada?.motivo
+    if (typeof motivo !== "string" || motivo.trim().length < 5) {
+        throw new ValidationError("Indica el motivo del reemplazo (mínimo 5 caracteres)")
+    }
+    if (anterior.estado !== "vigente") {
+        throw new ConflictError("Solo se reemplaza un contrato vigente")
+    }
+    if (await ContratoAnexo.count({ where: { contrato_id: anterior.id, estado_firma: "firmado" } }) > 0) {
+        throw new ConflictError("El contrato tiene anexos firmados: anúlalos primero (Anular (error) en cada anexo) o corrige con un anexo nuevo")
+    }
+    const trabajadorId = anterior.trabajador_id
+    if (await Finiquito.count({ where: { trabajador_id: trabajadorId } }) > 0) {
+        throw new ConflictError("El trabajador tiene un finiquito registrado: el contrato no se reemplaza")
+    }
+    if (await Liquidacion.count({ where: { trabajador_id: trabajadorId, estado: "emitida" } }) > 0) {
+        throw new ConflictError("El trabajador ya tiene liquidaciones emitidas: el contrato produjo efectos y no se reemplaza; corrige con un anexo")
+    }
+    if (await ResumenAsistencia.count({ where: { trabajador_id: trabajadorId, estado: "aprobado" } }) > 0) {
+        throw new ConflictError("El trabajador tiene resúmenes de asistencia aprobados: desapruébalos primero (después se regeneran con el contrato nuevo)")
+    }
+    const datos = { ...(entrada?.contrato ?? {}), trabajador_id: trabajadorId }
+    delete datos.rol_privado
+    const contrato = await crearContrato(datos, empresasPermitidas, usuarioId, { reemplazo: { contrato: anterior, motivo: motivo.trim() } })
+
+    const avisos = ["El contrato nuevo quedó con la firma pendiente: imprímelo y fírmalo"]
+    if (await ResumenAsistencia.count({ where: { trabajador_id: trabajadorId } }) > 0) {
+        avisos.push("Vuelve a generar los resúmenes de asistencia del trabajador, para que tomen el contrato nuevo")
+    }
+    if (await Liquidacion.count({ where: { trabajador_id: trabajadorId, estado: "calculada" } }) > 0) {
+        avisos.push("Recalcula las liquidaciones ya calculadas del trabajador")
+    }
+    return { anulado: anterior.id, contrato, avisos }
+}
 
 async function listarContratos(empresasPermitidas) {
     return await ContratoTrabajo.findAll({
@@ -466,7 +554,7 @@ async function anularContrato(id, motivo, empresasPermitidas, usuarioId) {
     ]
     for (const [modelo, nombre] of movimientos) {
         if (await modelo.count({ where: { trabajador_id: trabajadorId } }) > 0) {
-            throw new ConflictError(`El trabajador ya tiene ${nombre}; el contrato no se puede anular, corresponde terminarlo con finiquito`)
+            throw new ConflictError(`El trabajador ya tiene ${nombre}; el contrato no se puede anular, corresponde terminarlo con finiquito${firmado ? ". Si el contrato tiene un error de datos (por ejemplo, el tipo de contrato), usa «Reemplazar (error)»: anula este y crea el correcto, y la asistencia se mantiene" : ""}`)
         }
     }
 
@@ -496,6 +584,7 @@ async function anularContrato(id, motivo, empresasPermitidas, usuarioId) {
 
 module.exports = {
     crearContrato,
+    reemplazarContrato,
     listarContratos,
     obtenerContratoPorId,
     firmarContrato,

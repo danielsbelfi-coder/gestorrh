@@ -8,6 +8,8 @@ let contratoCentro = null
 const TEXTO_ART38 = { ninguna: "", n2: "N° 2", n7: "N° 7", otra: "Otra" }
 let contratoDomingos = null
 let contratoEnCorreccion = null
+// Paquete AT: el formulario en modo «reemplazar» (anula el contrato vigente y crea el correcto).
+let modoReemplazo = false
 
 // Paquete AQ: rol privado. Solo ADMIN y JEFE_RRHH lo marcan (y solo ellos ven a esos trabajadores).
 let esJefatura = false
@@ -52,7 +54,8 @@ const tabla = crearTabla({
                     <button type="button" class="chico peligro" data-anular="${c.id}">Anular</button>` : ""}
                 ${c.estado === "vigente" ? `<button type="button" class="chico secundario" data-domingos="${c.id}">Domingos y pactos</button>` : ""}
                 ${c.estado !== "anulado" ? `<button type="button" class="chico secundario" data-centro="${c.id}">Centro de costo</button>` : ""}
-                ${c.estado === "vigente" && c.estado_firma === "firmado" ? `<button type="button" class="chico peligro" data-anular="${c.id}" data-firmado="si">Anular (error)</button>` : ""}
+                ${c.estado === "vigente" && c.estado_firma === "firmado" ? `<button type="button" class="chico peligro" data-anular="${c.id}" data-firmado="si">Anular (error)</button>
+                    <button type="button" class="chico secundario" data-reemplazar="${c.id}">Reemplazar (error)</button>` : ""}
                 ${esJefatura && c.estado !== "anulado" ? `<button type="button" class="chico secundario" data-rol-privado="${c.id}" data-marcar="${c.rol_privado ? "no" : "si"}">${c.rol_privado ? "Quitar rol privado" : "Rol privado"}</button>` : ""}`
         }
     ],
@@ -124,6 +127,11 @@ async function cargarContratos() {
     const corregir = Number(new URLSearchParams(location.search).get("corregir"))
     if (corregir && !contratoEnCorreccion) {
         abrirCorreccion(corregir)
+    }
+    // Paquete AT: ?reemplazar=ID (desde la ficha o desde la tabla).
+    const reemplazar = Number(new URLSearchParams(location.search).get("reemplazar"))
+    if (reemplazar && !contratoEnCorreccion) {
+        abrirCorreccion(reemplazar, { reemplazo: true })
     }
 }
 
@@ -301,6 +309,23 @@ formulario.addEventListener("submit", async function (evento) {
         datos.rol_privado = document.getElementById("rolPrivado").checked
     }
 
+    if (contratoEnCorreccion && modoReemplazo) {
+        const motivo = prompt(`Se ANULARÁ el contrato #${contratoEnCorreccion.id} (queda guardado como anulado, con el motivo) y se creará este contrato en su lugar, con la firma pendiente. La asistencia, licencias y variables del trabajador se mantienen.\n\nMotivo del reemplazo:`)
+        if (motivo === null) {
+            return
+        }
+        const resultado = await llamarApi(`/api/contratos/${contratoEnCorreccion.id}/reemplazar`, { method: "POST", body: JSON.stringify({ motivo: motivo.trim(), contrato: datos }) })
+        if (resultado.status !== 201) {
+            mensaje("error", resultado.datos?.error ?? "No se pudo reemplazar el contrato")
+            return
+        }
+        alert(`Contrato #${contratoEnCorreccion.id} anulado y reemplazado por el #${resultado.datos.contrato.id}.\n\n${(resultado.datos.avisos ?? []).map((a) => "• " + a).join("\n")}`)
+        const trabajador = contratoEnCorreccion.trabajador_id
+        salirDeCorreccion()
+        location.href = `trabajador.html?id=${trabajador}`
+        return
+    }
+
     if (contratoEnCorreccion) {
         const resultado = await llamarApi(`/api/contratos/${contratoEnCorreccion.id}`, { method: "PATCH", body: JSON.stringify(datos) })
         if (resultado.status !== 200) {
@@ -324,16 +349,21 @@ formulario.addEventListener("submit", async function (evento) {
 
 // ---------- Corrección de un contrato con la firma pendiente (reutiliza el formulario de creación) ----------
 
-function abrirCorreccion(id) {
+function abrirCorreccion(id, { reemplazo = false } = {}) {
     const c = contratosEmpresa.find((x) => x.id === id)
     if (!c) {
         return
     }
-    if (!sinFirmar(c)) {
+    if (reemplazo && c.estado !== "vigente") {
+        mensaje("error", "Solo se reemplaza un contrato vigente.")
+        return
+    }
+    if (!reemplazo && !sinFirmar(c)) {
         mensaje("error", "Solo se puede corregir un contrato vigente con la firma pendiente. Un contrato firmado se modifica con un anexo.")
         return
     }
     contratoEnCorreccion = c
+    modoReemplazo = reemplazo
     limpiarMensajes()
 
     const campoTrabajador = document.getElementById("trabajador")
@@ -374,8 +404,10 @@ function abrirCorreccion(id) {
 
     document.getElementById("campoRolPrivado").hidden = true
     document.getElementById("campoCentroCosto").hidden = true
-    document.getElementById("tituloPanel").textContent = `Corregir contrato #${c.id} (firma pendiente)`
-    document.getElementById("botonGuardar").textContent = "Guardar corrección"
+    document.getElementById("tituloPanel").textContent = reemplazo
+        ? `Reemplazar contrato #${c.id} (se anula y se crea este en su lugar)`
+        : `Corregir contrato #${c.id} (firma pendiente)`
+    document.getElementById("botonGuardar").textContent = reemplazo ? "Anular y reemplazar" : "Guardar corrección"
     document.getElementById("cancelarCorreccion").hidden = false
     const panel = document.getElementById("panelCrear")
     panel.open = true
@@ -384,6 +416,7 @@ function abrirCorreccion(id) {
 
 function salirDeCorreccion() {
     contratoEnCorreccion = null
+    modoReemplazo = false
     formulario.reset()
     aplicarTipoContrato()
     document.getElementById("trabajador").disabled = false
@@ -492,6 +525,11 @@ document.getElementById("tablaContratos").addEventListener("click", async functi
     const domingos = evento.target.closest("[data-domingos]")?.dataset.domingos
     if (domingos) {
         abrirDomingos(domingos)
+        return
+    }
+    const reemplazar = evento.target.closest("[data-reemplazar]")?.dataset.reemplazar
+    if (reemplazar) {
+        abrirCorreccion(Number(reemplazar), { reemplazo: true })
         return
     }
     const corregir = evento.target.closest("[data-corregir]")?.dataset.corregir
