@@ -351,6 +351,10 @@ async function estadoSaldoFiniquito(finiquito, trabajador) {
 
 // El finiquito con la marca de saldo desactualizado (para la lista de Finiquitos).
 async function obtenerFiniquito(trabajadorId, empresasPermitidas) {
+    // Sin este control, un trabajador_id ausente llega a Sequelize como undefined y responde 500.
+    if (!/^[1-9]\d*$/.test(String(trabajadorId ?? ""))) {
+        throw new ValidationError("Indique el trabajador (trabajador_id)")
+    }
     const finiquito = await obtenerFiniquitoPermitido({ trabajador_id: trabajadorId }, empresasPermitidas)
     const saldo = await estadoSaldoFiniquito(finiquito, finiquito.Trabajador)
     return { ...finiquito.toJSON(), saldo_desactualizado: saldo.desactualizado, saldo_liquidacion: saldo.actual ?? null }
