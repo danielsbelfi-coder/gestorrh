@@ -4,7 +4,7 @@ const { ContratoTrabajo } = require("../contratos/contrato.model");
 const { ContratoAnexo } = require("../contratos/contrato_anexo.model");
 const { Cargo } = require("../empresas/cargo.model");
 const { Sucursal } = require("../empresas/sucursal.model.js");
-const { CentroCosto, CentroCostoTrabajador } = require("../empresas/centro_costo.model.js");
+const { CentroCosto, CentroCostoTrabajador, UsuarioCentroCosto } = require("../empresas/centro_costo.model.js");
 const { Empresa } = require("../empresas/empresa.model");
 const { Persona } = require("../trabajadores/persona.model");
 const { Trabajador } = require("../trabajadores/trabajador.model");
@@ -109,6 +109,10 @@ Empresa.hasMany(CentroCosto, { foreignKey: "empresa_id" })
 CentroCostoTrabajador.belongsTo(Trabajador, { foreignKey: "trabajador_id" })
 Trabajador.hasMany(CentroCostoTrabajador, { foreignKey: "trabajador_id" })
 CentroCostoTrabajador.belongsTo(CentroCosto, { foreignKey: "centro_costo_id" })
+// Paquete AW: centros de un usuario limitado.
+UsuarioCentroCosto.belongsTo(CentroCosto, { foreignKey: "centro_costo_id" })
+UsuarioCentroCosto.belongsTo(Usuario, { foreignKey: "usuario_id" })
+Usuario.hasMany(UsuarioCentroCosto, { foreignKey: "usuario_id" })
 
 ContratoTrabajo.belongsTo(Cargo, {
     foreignKey: "cargo_id"
@@ -420,6 +424,7 @@ module.exports = {
     Sucursal,
     CentroCosto,
     CentroCostoTrabajador,
+    UsuarioCentroCosto,
     ContratoTrabajo,
     ContratoAnexo,
     Usuario,

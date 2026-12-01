@@ -178,13 +178,21 @@ const verificarSesion = async (req, res, next) => {
             const rolesPorEmpresa = new Map(vinculos.map((v) => [v.empresa_id, v.Rol.codigo]))
             const empresas = rolPrivado.empresasSinRolPrivado(empresasPermitidas, rolesPorEmpresa)
             ocultos = await rolPrivado.calcularOcultos(empresas, { ContratoTrabajo, Trabajador })
-            if (ocultos && (rolPrivado.esRutaDeAsistencia(req.originalUrl) || rolPrivado.esListaParaAsistencia(req.method, req.originalUrl))) {
+            const esAsistencia = rolPrivado.esRutaDeAsistencia(req.originalUrl) || rolPrivado.esListaParaAsistencia(req.method, req.originalUrl)
+            if (ocultos && esAsistencia) {
                 const { limpiar } = require("../rol_asistencia.js")
                 const regla = rolPrivado.reglaDeLimpieza(req.originalUrl)
                 const conjunto = ocultos[regla.conjunto]
                 const jsonOriginal = res.json.bind(res)
                 res.json = (cuerpo) => jsonOriginal(rolPrivado.limpiarOcultos(cuerpo, { conjunto, clave: regla.clave, trabajadorPedido: req.query?.trabajador_id, limpiar }))
                 ocultos = null
+            }
+            // Paquete AW: acceso por centro de costo (también en la asistencia).
+            const accesoCentros = require("../acceso_centros.js")
+            const limites = await accesoCentros.centrosDelUsuario(usuario.id, empresas)
+            if (limites.size > 0) {
+                const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" }).format(new Date())
+                ocultos = accesoCentros.unirOcultos(ocultos, await accesoCentros.calcularOcultosPorCentro(limites, hoy))
             }
         }
 

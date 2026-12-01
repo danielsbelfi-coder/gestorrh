@@ -138,8 +138,9 @@ async function crearContrato(datos, empresasPermitidas, usuarioId, { reemplazo =
     // Paquete AR: centro de costo (opcional) desde el inicio del contrato; después cambia con su historial.
     const centroCostoId = datos.centro_costo_id === undefined || datos.centro_costo_id === "" ? null : datos.centro_costo_id
     const centros = require("../empresas/centro_costo.service.js")
-    if (centroCostoId !== null) {
-        await centros.validarAsignacionInicial(trabajador.empresa_id, centroCostoId, datos.fecha_inicio)
+    // Paquete AW: un usuario limitado a ciertos centros debe elegir uno de los suyos.
+    if (centroCostoId !== null || await require("../shared/acceso_centros.js").centrosPermitidos(usuarioId, trabajador.empresa_id)) {
+        await centros.validarAsignacionInicial(trabajador.empresa_id, centroCostoId, datos.fecha_inicio, usuarioId)
     }
     const asignarCentro = async (transaction) => {
         if (centroCostoId !== null) {

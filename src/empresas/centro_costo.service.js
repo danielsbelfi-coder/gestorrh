@@ -5,6 +5,7 @@ const { NotFoundError, ConflictError, ValidationError } = require("../shared/err
 const { exigirRol, PERMISOS } = require("../shared/permisos.js")
 const { esFechaValida } = require("../shared/fechas.js")
 const { validarCentro, centroDelMes } = require("./centros_costo.js")
+const { centrosPermitidos } = require("../shared/acceso_centros.js")
 
 function exigirEmpresa(empresaId, empresasPermitidas) {
     const id = Number(empresaId)
@@ -26,9 +27,20 @@ async function guardar(accion) {
 }
 
 // Activos primero y por código.
-async function listarCentros(empresaId, empresasPermitidas) {
+async function listarCentros(empresaId, empresasPermitidas, usuarioId) {
     const empresa = exigirEmpresa(empresaId, empresasPermitidas)
-    return await CentroCosto.findAll({ where: { empresa_id: empresa }, order: [["activo", "DESC"], ["codigo", "ASC"]] })
+    const centros = await CentroCosto.findAll({ where: { empresa_id: empresa }, order: [["activo", "DESC"], ["codigo", "ASC"]] })
+    // Paquete AW: un usuario limitado solo ve (y elige) sus centros.
+    const permitidos = usuarioId ? await centrosPermitidos(usuarioId, empresa) : null
+    return permitidos ? centros.filter((c) => permitidos.has(c.id)) : centros
+}
+
+// Paquete AW: un usuario limitado a ciertos centros solo asigna uno de los suyos (nunca «sin centro»).
+async function exigirCentroDelUsuario(usuarioId, empresaId, centroId) {
+    const permitidos = await centrosPermitidos(usuarioId, empresaId)
+    if (permitidos && (centroId === null || !permitidos.has(Number(centroId)))) {
+        throw new ValidationError("Elige uno de tus centros de costo: tu usuario está limitado a ellos")
+    }
 }
 
 async function crearCentro(entrada, empresasPermitidas, usuarioId) {
@@ -122,6 +134,7 @@ async function asignarCentro(trabajadorId, entrada, empresasPermitidas, usuarioI
         throw new ValidationError("Indique desde qué fecha rige el centro de costo (AAAA-MM-DD)")
     }
     const centroId = entrada?.centro_costo_id === undefined || entrada?.centro_costo_id === "" ? null : entrada.centro_costo_id
+    await exigirCentroDelUsuario(usuarioId, trabajador.empresa_id, centroId)
     await validarCentroAsignable(centroId, trabajador.empresa_id, transaction)
     await exigirSinCierreDesde(trabajador.empresa_id, desde, transaction)
 
@@ -190,7 +203,10 @@ async function centrosActuales(empresaId, empresasPermitidas, hoy) {
 }
 
 // Para el contrato nuevo: revisa el centro y la fecha antes de crear el contrato (para no dejarlo a medias).
-async function validarAsignacionInicial(empresaId, centroCostoId, desde) {
+async function validarAsignacionInicial(empresaId, centroCostoId, desde, usuarioId) {
+    if (usuarioId) {
+        await exigirCentroDelUsuario(usuarioId, empresaId, centroCostoId)
+    }
     await validarCentroAsignable(centroCostoId, empresaId)
     if (typeof desde === "string" && esFechaValida(desde)) {
         await exigirSinCierreDesde(empresaId, desde)

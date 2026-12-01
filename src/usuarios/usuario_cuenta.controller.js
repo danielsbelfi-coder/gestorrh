@@ -53,7 +53,20 @@ async function restablecerAcceso(req, res) {
     res.status(200).json(await restablecerAccesoCuenta(req.params.id, req.usuario))
 }
 
+// Paquete AW: centros de costo del usuario en una empresa.
+async function centros(req, res) {
+    const { centrosDeUsuario } = require("./usuario_cuenta.service")
+    res.status(200).json(await centrosDeUsuario(req.params.id, req.params.empresaId, req.usuario))
+}
+
+async function asignarCentros(req, res) {
+    const { asignarCentrosUsuario } = require("./usuario_cuenta.service")
+    res.status(200).json(await asignarCentrosUsuario(req.params.id, req.params.empresaId, req.body?.centros, req.usuario))
+}
+
 module.exports = {
+    centros,
+    asignarCentros,
     listar,
     crear,
     editar,

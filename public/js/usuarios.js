@@ -33,7 +33,12 @@ const tabla = crearTabla({
             valor: (u) => rolesActivos(u).map((v) => `${v.Empresa.razon_social} ${v.Rol.codigo}`).join(" "),
             html: (u) => rolesActivos(u).length === 0
                 ? `<span class="texto-suave">Sin roles</span>`
-                : rolesActivos(u).map((v) => `<div>${escaparHtml(v.Empresa.razon_social)}: <strong>${escaparHtml(v.Rol.codigo)}</strong></div>`).join("")
+                : rolesActivos(u).map((v) => {
+                    // Paquete AW: centros de costo a los que está limitado en esa empresa.
+                    const centros = (u.UsuarioCentroCostos ?? []).filter((c) => c.CentroCosto?.empresa_id === v.empresa_id).map((c) => c.CentroCosto.codigo)
+                    const limite = centros.length && ["RRHH", "ASISTENCIA"].includes(v.Rol.codigo) ? ` <span class="texto-suave">(centros: ${escaparHtml(centros.join(", "))})</span>` : ""
+                    return `<div>${escaparHtml(v.Empresa.razon_social)}: <strong>${escaparHtml(v.Rol.codigo)}</strong>${limite}</div>`
+                }).join("")
         },
         {
             titulo: "", orden: false, valor: () => "",
@@ -157,6 +162,45 @@ document.getElementById("formRol").addEventListener("submit", async function (ev
     }
     mensaje("info", "Rol asignado.")
     cargarUsuarios()
+    cargarCentrosUsuario()
+})
+
+// ---------- Paquete AW: centros de costo del usuario en la empresa elegida ----------
+
+async function cargarCentrosUsuario() {
+    const bloque = document.getElementById("bloqueCentros")
+    const usuarioId = document.getElementById("rolUsuario").value
+    const empresaId = document.getElementById("rolEmpresa").value
+    if (!usuarioId || !empresaId) {
+        bloque.hidden = true
+        return
+    }
+    const resultado = await llamarApi(`/api/cuenta/usuarios/${usuarioId}/empresas/${empresaId}/centros-costo`)
+    if (resultado.status !== 200 || !resultado.datos.limitable || resultado.datos.centros.length === 0) {
+        bloque.hidden = true
+        return
+    }
+    const asignados = new Set(resultado.datos.asignados)
+    document.getElementById("listaCentrosUsuario").innerHTML = resultado.datos.centros.map((c) =>
+        `<label class="casilla"><input type="checkbox" value="${c.id}"${asignados.has(c.id) ? " checked" : ""}> ${escaparHtml(`${c.codigo} · ${c.nombre}`)}${c.activo ? "" : " (inactivo)"}</label>`).join("")
+    bloque.hidden = false
+}
+
+document.getElementById("rolUsuario").addEventListener("change", cargarCentrosUsuario)
+document.getElementById("rolEmpresa").addEventListener("change", cargarCentrosUsuario)
+
+document.getElementById("guardarCentros").addEventListener("click", async () => {
+    limpiarMensajes()
+    const usuarioId = document.getElementById("rolUsuario").value
+    const empresaId = document.getElementById("rolEmpresa").value
+    const centros = [...document.querySelectorAll("#listaCentrosUsuario input:checked")].map((c) => Number(c.value))
+    const resultado = await llamarApi(`/api/cuenta/usuarios/${usuarioId}/empresas/${empresaId}/centros-costo`, { method: "PUT", body: JSON.stringify({ centros }) })
+    if (resultado.status !== 200) {
+        mensaje("error", resultado.datos?.error ?? "No se pudieron guardar los centros de costo")
+        return
+    }
+    mensaje("info", centros.length ? `Centros de costo guardados: el usuario verá solo esos ${centros.length} centro(s).` : "Sin centros de costo: el usuario ve a todos los trabajadores.")
+    cargarUsuarios()
 })
 
 document.getElementById("botonQuitarRol").addEventListener("click", async function () {
@@ -171,6 +215,7 @@ document.getElementById("botonQuitarRol").addEventListener("click", async functi
     }
     mensaje("info", "Rol quitado.")
     cargarUsuarios()
+    cargarCentrosUsuario()
 })
 
 cargarUsuarios()

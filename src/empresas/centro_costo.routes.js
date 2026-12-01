@@ -9,7 +9,7 @@ router.get("/", async (req, res) => {
     if (req.query.empresa_id === undefined) {
         throw new ValidationError("Indique la empresa (empresa_id)")
     }
-    res.status(200).json(await servicio.listarCentros(req.query.empresa_id, req.empresasPermitidas))
+    res.status(200).json(await servicio.listarCentros(req.query.empresa_id, req.empresasPermitidas, req.usuario.id))
 })
 
 // Centro vigente hoy de cada trabajador (para las listas).

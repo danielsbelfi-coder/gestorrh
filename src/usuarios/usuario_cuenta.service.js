@@ -38,6 +38,11 @@ async function listarUsuariosCuenta(usuario) {
                 { model: Empresa, attributes: ["razon_social"] },
                 { model: Rol, attributes: ["codigo"] }
             ]
+        }, {
+            // Paquete AW: centros de costo a los que está limitado.
+            model: require("../shared/associations.js").UsuarioCentroCosto,
+            attributes: ["centro_costo_id"],
+            include: [{ model: require("../shared/associations.js").CentroCosto, attributes: ["codigo", "empresa_id"] }]
         }],
         order: [["id", "ASC"]]
     })
@@ -246,6 +251,51 @@ async function quitarRolEmpresa(id, empresaId, usuario) {
     return vinculo
 }
 
+// ---------- Paquete AW: centros de costo de un usuario RRHH o digitador ----------
+// Con al menos un centro asignado en una empresa, el usuario solo ve allí a los trabajadores de esos centros
+// (ver shared/acceso_centros.js). Sin centros, ve todo. ADMIN y JEFE_RRHH no se limitan.
+
+async function vinculoLimitable(id, empresaId, usuario) {
+    const objetivo = await obtenerUsuarioCuenta(id, usuario)
+    const empresa = await obtenerEmpresaDeCuenta(empresaId, usuario)
+    const vinculo = await UsuarioEmpresaRol.findOne({ where: { usuario_id: objetivo.id, empresa_id: empresa.id, estado: "activo" }, include: [Rol] })
+    return { objetivo, empresa, rol: vinculo?.Rol?.codigo ?? null }
+}
+
+async function centrosDeUsuario(id, empresaId, usuario) {
+    const { CentroCosto, UsuarioCentroCosto } = require("../shared/associations.js")
+    const { objetivo, empresa, rol } = await vinculoLimitable(id, empresaId, usuario)
+    const centros = await CentroCosto.findAll({ where: { empresa_id: empresa.id }, order: [["codigo", "ASC"]] })
+    const asignados = await UsuarioCentroCosto.findAll({ where: { usuario_id: objetivo.id, centro_costo_id: centros.map((c) => c.id) } })
+    return { rol, limitable: ["RRHH", "ASISTENCIA"].includes(rol), centros, asignados: asignados.map((a) => a.centro_costo_id) }
+}
+
+// Reemplaza los centros del usuario en esa empresa (lista vacía = sin límite).
+async function asignarCentrosUsuario(id, empresaId, centrosIds, usuario) {
+    await exigirCuentaActiva(usuario.cuenta_id)
+    const { CentroCosto, UsuarioCentroCosto } = require("../shared/associations.js")
+    const { sequelize } = require("../shared/database.js")
+    const { objetivo, empresa, rol } = await vinculoLimitable(id, empresaId, usuario)
+    if (!Array.isArray(centrosIds) || centrosIds.some((c) => !Number.isInteger(c))) {
+        throw new ValidationError("Indique la lista de centros de costo (ids)")
+    }
+    if (centrosIds.length > 0 && !["RRHH", "ASISTENCIA"].includes(rol)) {
+        throw new ConflictError("Solo se limita por centro de costo a un usuario RRHH o digitador (ASISTENCIA) en esa empresa; ADMIN y JEFE_RRHH ven todos los centros")
+    }
+    const deLaEmpresa = await CentroCosto.findAll({ where: { empresa_id: empresa.id } })
+    const validos = new Set(deLaEmpresa.map((c) => c.id))
+    if (centrosIds.some((c) => !validos.has(c))) {
+        throw new ValidationError("Hay centros de costo que no son de esa empresa")
+    }
+    await sequelize.transaction(async (transaction) => {
+        await UsuarioCentroCosto.destroy({ where: { usuario_id: objetivo.id, centro_costo_id: [...validos] }, transaction })
+        for (const centro of new Set(centrosIds)) {
+            await UsuarioCentroCosto.create({ usuario_id: objetivo.id, centro_costo_id: centro }, { transaction })
+        }
+    })
+    return await centrosDeUsuario(id, empresaId, usuario)
+}
+
 // Para quien olvidó la contraseña o perdió el celular (y sus códigos de recuperación):
 // contraseña inicial nueva, 2FA desactivado y sesiones cerradas (ver src/auth/restablecer_acceso.js).
 async function restablecerAccesoCuenta(id, usuario) {
@@ -268,6 +318,8 @@ async function restablecerAccesoCuenta(id, usuario) {
 }
 
 module.exports = {
+    centrosDeUsuario,
+    asignarCentrosUsuario,
     listarUsuariosCuenta,
     crearUsuarioCuenta,
     desactivarUsuarioCuenta,

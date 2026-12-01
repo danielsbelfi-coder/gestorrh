@@ -48,6 +48,12 @@
                     <button type="submit">Asignar rol</button>
                     <button type="button" class="secundario" id="botonQuitarRol">Quitar rol</button>
                 </form>
+                <section id="bloqueCentros" class="campo-ancho" hidden>
+                    <h3>Centros de costo que puede ver</h3>
+                    <p class="texto-suave">Solo para RRHH y digitador. Marca sus centros y verá únicamente a los trabajadores cuyo centro vigente es uno de ellos (además de los postulantes); al contratar o cambiar de centro solo podrá elegir los suyos. Sin ninguno marcado, ve a todos. ADMIN y JEFE_RRHH siempre ven todos.</p>
+                    <div id="listaCentrosUsuario"></div>
+                    <button type="button" id="guardarCentros">Guardar centros de costo</button>
+                </section>
             </details>
         </div>
 

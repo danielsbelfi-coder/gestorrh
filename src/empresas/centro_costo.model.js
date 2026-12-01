@@ -21,4 +21,12 @@ const CentroCostoTrabajador = sequelize.define("CentroCostoTrabajador", {
     tableName: "centros_costo_trabajador"
 })
 
-module.exports = { CentroCosto, CentroCostoTrabajador }
+// Paquete AW: centros de costo a los que está limitado un usuario RRHH o digitador.
+const UsuarioCentroCosto = sequelize.define("UsuarioCentroCosto", {
+    usuario_id: { type: DataTypes.INTEGER, allowNull: false },
+    centro_costo_id: { type: DataTypes.INTEGER, allowNull: false }
+}, {
+    tableName: "usuarios_centros_costo"
+})
+
+module.exports = { CentroCosto, CentroCostoTrabajador, UsuarioCentroCosto }
