@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GestorRH - Costo por centro de costo</title>
+    <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="css/app.css">
+</head>
+
+<body>
+    <main class="contenido" data-empresa data-titulo="Costo por centro de costo">
+        <div class="encabezado-pagina">
+            <div>
+                <h1>Costo por centro de costo</h1>
+                <p>Costo empresa de cada centro de costo por mes: total de haberes (imponibles y no imponibles) más los aportes del empleador (SIS, seguro de cesantía, mutual, Ley SANNA y demás) de las liquidaciones. Cada mes cuenta para el centro vigente al cierre del mes. Los finiquitos se muestran aparte.</p>
+            </div>
+        </div>
+        <p id="mensajeError" role="alert"></p>
+        <p id="mensajeInfo" role="status"></p>
+        <ul id="listaProblemas"></ul>
+
+        <section class="tarjeta barra-acciones">
+            <div class="acciones-grupo">
+                <label>Desde<input type="month" id="desde"></label>
+                <label>Hasta<input type="month" id="hasta"></label>
+                <button type="button" id="btnVer">Ver</button>
+                <button type="button" class="secundario" id="btnExcel">Descargar Excel</button>
+            </div>
+        </section>
+
+        <section class="tarjeta" id="seccionResumen" hidden>
+            <h3>Costo empresa por centro y mes</h3>
+            <p class="texto-suave">Pulsa un centro para ver el detalle de haberes, aportes y trabajadores.</p>
+            <div class="tabla-marco" id="tablaResumen"></div>
+        </section>
+
+        <section class="tarjeta" id="seccionDetalle" hidden>
+            <h3 id="tituloDetalle"></h3>
+            <div class="tabla-marco" id="tablaDetalle"></div>
+        </section>
+
+        <section class="tarjeta" id="seccionFiniquitos" hidden>
+            <h3>Finiquitos del rango (aparte)</h3>
+            <div class="tabla-marco" id="tablaFiniquitos"></div>
+        </section>
+    </main>
+
+    <script src="js/api.js"></script>
+    <script src="js/layout.js"></script>
+    <script src="js/avisos.js"></script>
+    <script src="js/componentes.js"></script>
+    <script src="js/informe-costo.js"></script>
+</body>
+
+</html>
