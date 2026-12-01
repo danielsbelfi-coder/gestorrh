@@ -97,6 +97,8 @@ const ContratoTrabajo = sequelize.define("ContratoTrabajo", {
         allowNull: false,
         defaultValue: "contrato"
     },
+    // Paquete AM: fecha del pacto escrito para compensar horas extra con días adicionales de feriado (art. 32 inc. 4°).
+    pacto_compensacion_he: { type: DataTypes.DATEONLY, allowNull: true },
     pacto_sabados_38bis: {
         type: DataTypes.BOOLEAN,
         allowNull: false,

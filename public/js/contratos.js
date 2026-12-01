@@ -36,7 +36,7 @@ const tabla = crearTabla({
                 ${sinFirmar(c) ? `<button type="button" class="chico" data-firmar="${c.id}">Firmar</button>
                     <button type="button" class="chico secundario" data-corregir="${c.id}">Corregir</button>
                     <button type="button" class="chico peligro" data-anular="${c.id}">Anular</button>` : ""}
-                ${c.estado === "vigente" ? `<button type="button" class="chico secundario" data-domingos="${c.id}">Domingos</button>` : ""}
+                ${c.estado === "vigente" ? `<button type="button" class="chico secundario" data-domingos="${c.id}">Domingos y pactos</button>` : ""}
                 ${c.estado === "vigente" && c.estado_firma === "firmado" ? `<button type="button" class="chico peligro" data-anular="${c.id}" data-firmado="si">Anular (error)</button>` : ""}`
         }
     ],
@@ -378,6 +378,7 @@ function abrirDomingos(id) {
     document.getElementById("soloFinSemana").checked = contratoDomingos.solo_fin_semana === true
     document.getElementById("anio38bis").value = contratoDomingos.domingos_38bis_anio ?? "contrato"
     document.getElementById("pactoSabados").checked = contratoDomingos.pacto_sabados_38bis === true
+    document.getElementById("pactoCompensacionHe").value = contratoDomingos.pacto_compensacion_he ?? ""
     aplicarCausal()
     const panel = document.getElementById("panelDomingos")
     panel.hidden = false
@@ -405,7 +406,16 @@ document.getElementById("formDomingos").addEventListener("submit", async functio
         mensaje("error", resultado.datos?.error ?? "No se pudo guardar el descanso dominical")
         return
     }
-    mensaje("info", "Descanso dominical actualizado. Rige para los libros y liquidaciones que se calculen desde ahora.")
+    // Paquete AM: pacto de compensación de horas extra con feriado.
+    const pacto = await llamarApi(`/api/contratos/${contratoDomingos.id}/compensacion-he`, {
+        method: "PATCH",
+        body: JSON.stringify({ pacto_compensacion_he: document.getElementById("pactoCompensacionHe").value || null })
+    })
+    if (pacto.status !== 200) {
+        mensaje("error", pacto.datos?.error ?? "No se pudo guardar el pacto de compensación de horas extra")
+        return
+    }
+    mensaje("info", "Descanso dominical y pactos actualizados. Rigen para los libros y liquidaciones que se calculen desde ahora.")
     document.getElementById("panelDomingos").hidden = true
     cargarContratos()
 })

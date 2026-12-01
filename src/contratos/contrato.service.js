@@ -239,6 +239,24 @@ async function actualizarDomingos(id, datos, empresasPermitidas, usuarioId) {
     })
 }
 
+// Paquete AM: pacto escrito para compensar horas extra con días adicionales de feriado (art. 32 inc. 4°). Con fecha =
+// hay pacto; null lo quita (lo ya compensado sigue su curso: se usa o se paga al vencer).
+async function actualizarCompensacionHe(id, datos, empresasPermitidas, usuarioId) {
+    const contrato = await obtenerContratoPorId(id, empresasPermitidas)
+    await exigirRol(usuarioId, contrato.Trabajador.empresa_id, PERMISOS.GESTIONAR_FICHAS)
+    if (contrato.estado !== "vigente") {
+        throw new ConflictError("Solo se actualiza el pacto de un contrato vigente")
+    }
+    const fecha = datos?.pacto_compensacion_he
+    if (fecha === null || fecha === "" || fecha === undefined) {
+        return await contrato.update({ pacto_compensacion_he: null })
+    }
+    if (typeof fecha !== "string" || !esFechaValida(fecha) || fecha < String(contrato.fecha_inicio).slice(0, 10)) {
+        throw new ValidationError("La fecha del pacto debe ser válida y no anterior al inicio del contrato")
+    }
+    return await contrato.update({ pacto_compensacion_he: fecha })
+}
+
 async function firmarContrato(id, fechaFirma, empresasPermitidas, usuarioId) {
     const contrato = await obtenerContratoPorId(id, empresasPermitidas)
 
@@ -444,5 +462,6 @@ module.exports = {
     documentoContrato,
     corregirContrato,
     anularContrato,
-    actualizarDomingos
+    actualizarDomingos,
+    actualizarCompensacionHe
 }

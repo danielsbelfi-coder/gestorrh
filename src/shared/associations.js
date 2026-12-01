@@ -58,6 +58,8 @@ PrevisionPersona.belongsTo(ExCajaRegimen, { foreignKey: "ex_caja_regimen_id" })
 
 // Paquete AC: descansos compensatorios otorgados (rebajan el saldo de tiempo compensatorio).
 const { DescansoCompensatorio } = require("../asistencia/descanso_compensatorio.model.js")
+const { CompensacionHorasExtra } = require("../asistencia/compensacion_he.model.js")
+CompensacionHorasExtra.belongsTo(Trabajador, { foreignKey: "trabajador_id" })
 DescansoCompensatorio.belongsTo(Trabajador, { foreignKey: "trabajador_id" })
 Trabajador.hasMany(DescansoCompensatorio, { foreignKey: "trabajador_id" })
 
@@ -443,6 +445,7 @@ module.exports = {
     TipoEspera,
     TurnoConduccion,
     DescansoCompensatorio,
+    CompensacionHorasExtra,
     ExCajaRegimen,
     TasaExCaja
 }

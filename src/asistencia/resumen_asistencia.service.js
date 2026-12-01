@@ -257,6 +257,31 @@ async function generarParaTrabajador(trabajador, periodo, conceptosHoras, usuari
         propuestas.push({ recargo: 95, cantidad: horasDomingo, mes_origen: null, glosa: "Horas extra en domingo (art. 38 inc. 2°): base con el recargo de domingo, más el 50 %" })
         resultado.horas_extra_domingo = horasDomingo
     }
+    // Paquete AM: horas extra compensadas con feriado (art. 32 inc. 4°): las del mes no se pagan (se descuentan del 50 %
+    // del libro); las vencidas sin usar y las pendientes al término se pagan con su mes de origen.
+    const { ajustesDelMes } = require("./compensacion_he.service.js")
+    const compensacion = await ajustesDelMes(trabajador, periodo, transaction)
+    if (compensacion.compensadas > 0) {
+        const delLibro = propuestas.find((x) => x.recargo === 50 && x.glosa === glosaHoras)
+        const descontadas = Math.min(compensacion.compensadas, delLibro ? Number(delLibro.cantidad) : 0)
+        if (delLibro) {
+            delLibro.cantidad = Math.round((delLibro.cantidad - descontadas) * 100) / 100
+            if (delLibro.cantidad <= 0) {
+                propuestas.splice(propuestas.indexOf(delLibro), 1)
+            }
+        }
+        resultado.horas_compensadas = descontadas
+        if (descontadas < compensacion.compensadas) {
+            resultado.advertencias = [...(resultado.advertencias ?? []), `Se compensaron ${compensacion.compensadas} h con feriado, pero el libro tiene ${descontadas} h extra al 50 %: revisa la compensación del mes`]
+        }
+    }
+    for (const pago of compensacion.pagos) {
+        propuestas.push({ recargo: 50, cantidad: pago.horas, mes_origen: `${pago.mes}-01`, glosa: pago.glosa })
+    }
+    if (compensacion.pagos.length > 0) {
+        resultado.horas_compensables_pagadas = Math.round(compensacion.pagos.reduce((suma, p) => suma + p.horas, 0) * 100) / 100
+    }
+
     const promedio = await horasPromedioDelPeriodo(trabajador, periodo, transaction)
     for (const p of promedio.propuestas) {
         propuestas.push({ recargo: 50, cantidad: p.horas, mes_origen: p.mes_origen, glosa: p.glosa })
@@ -345,6 +370,20 @@ async function sincronizarTiempoEspera(trabajador, periodo, turnos, usuarioId, t
     return turnos.montoEsperas
 }
 
+async function conceptosDeHoras(transaction) {
+    const conceptos = await ConceptoRemuneracion.findAll({ where: { empresa_id: null, codigo: ["HORAS_EXTRA_50", "HORAS_EXTRA_100", "HORAS_EXTRA_DOMINGO"] }, transaction })
+    const conceptosHoras = Object.fromEntries(conceptos.map((c) => [Number(c.recargo_hora_extra), c]))
+    if (!conceptosHoras[50] || !conceptosHoras[100]) {
+        throw new ConflictError("Faltan los conceptos comunes HORAS_EXTRA_50 y HORAS_EXTRA_100")
+    }
+    return conceptosHoras
+}
+
+// Paquete AM: vuelve a generar el resumen y las horas extra de un trabajador (al cambiar su compensación del mes).
+async function regenerarHorasDelTrabajador(trabajador, periodo, usuarioId, transaction) {
+    return generarParaTrabajador(trabajador, periodo, await conceptosDeHoras(transaction), usuarioId, transaction)
+}
+
 async function generarDesdeAsistencia(periodoId, empresasPermitidas, usuarioId) {
     const periodo = await obtenerPeriodoPorId(periodoId, empresasPermitidas)
 
@@ -379,5 +418,6 @@ module.exports = {
     aprobarResumen,
     devolverResumen,
     generarDesdeAsistencia,
+    regenerarHorasDelTrabajador,
     sincronizarLicenciasResumen
 }

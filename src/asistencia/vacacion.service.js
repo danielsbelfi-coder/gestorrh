@@ -167,8 +167,21 @@ async function crearVacacion(datos, empresasPermitidas, usuarioId) {
     await exigirMesesAbiertos(trabajador.empresa_id, datos.desde ?? "", datos.hasta ?? "")
     const dias = await validarSolicitud(trabajador, datos)
     const tipo = datos.tipo ?? "legal"
-    if (!["legal", "adicional"].includes(tipo)) {
-        throw new ValidationError("El tipo de vacaciones debe ser legal o adicional")
+    if (!["legal", "adicional", "compensacion_he"].includes(tipo)) {
+        throw new ValidationError("El tipo de vacaciones debe ser legal, adicional o compensación de horas extra")
+    }
+    // Paquete AM: feriado por horas extra compensadas (art. 32 inc. 4°): se descuenta por horas de su saldo.
+    if (tipo === "compensacion_he") {
+        const che = require("./compensacion_he.service.js")
+        const minutos = await che.minutosDeSolicitud(trabajador, dias)
+        const avisos = await che.validarUso(trabajador, { fecha: datos.desde, minutos, hoy: hoyChile() })
+        const vacacion = await Vacacion.create({
+            trabajador_id: trabajador.id, desde: datos.desde, hasta: datos.hasta, dias_habiles: dias, tipo, minutos, anticipadas: false,
+            observaciones: typeof datos.observaciones === "string" && datos.observaciones.trim() ? datos.observaciones.trim() : null,
+            usuario_registro_id: usuarioId
+        })
+        const saldo = await che.saldoCompensacionDe(trabajador, datos.desde)
+        return { vacacion, saldoDespues: Math.round(saldo.disponible / 60 * 100) / 100, avisos }
     }
     const despues = tipo === "adicional"
         ? await saldoAdicionalesDe(trabajador, { agregar: { id: 0, desde: datos.desde, dias } })
@@ -247,6 +260,10 @@ async function aprobarVacacion(id, empresasPermitidas, usuarioId) {
     }
     await exigirMesesAbiertos(trabajador.empresa_id, vacacion.desde, vacacion.hasta)
     const dias = await validarSolicitud(trabajador, vacacion, vacacion.id)
+    if (vacacion.tipo === "compensacion_he") {
+        const che = require("./compensacion_he.service.js")
+        await che.validarUso(trabajador, { id: vacacion.id, fecha: String(vacacion.desde).slice(0, 10), minutos: Number(vacacion.minutos), hoy: "0000-01-01" })
+    }
 
     return await sequelize.transaction(async (transaction) => {
         const { dias: marcar, ocupados } = await diasParaMarcar(trabajador, vacacion.desde, vacacion.hasta, transaction)
@@ -261,13 +278,15 @@ async function aprobarVacacion(id, empresasPermitidas, usuarioId) {
         for (const { fecha } of marcar) {
             await Asistencia.create({
                 trabajador_id: trabajador.id, fecha, tipo: "vacaciones", fuente: "otro", vacacion_id: vacacion.id,
-                observaciones: `${vacacion.tipo === "adicional" ? "Días adicionales de descanso (D.S. 48)" : "Vacaciones"} del ${fechaChilena(vacacion.desde)} al ${fechaChilena(vacacion.hasta)}`,
+                observaciones: `${{ adicional: "Días adicionales de descanso (D.S. 48)", compensacion_he: "Feriado por horas extra compensadas (art. 32)" }[vacacion.tipo] ?? "Vacaciones"} del ${fechaChilena(vacacion.desde)} al ${fechaChilena(vacacion.hasta)}`,
                 usuario_registro_id: usuarioId, estado_aprobacion: "aprobada", aprobado_por_id: usuarioId, fecha_aprobacion: ahora
             }, { transaction })
         }
-        const despues = vacacion.tipo === "adicional"
-            ? await saldoAdicionalesDe(trabajador, { agregar: { id: vacacion.id, desde: vacacion.desde, dias } })
-            : await saldoDe(trabajador, { agregar: { id: vacacion.id, desde: vacacion.desde, dias } })
+        const despues = vacacion.tipo === "compensacion_he"
+            ? { disponible: 0 }
+            : vacacion.tipo === "adicional"
+                ? await saldoAdicionalesDe(trabajador, { agregar: { id: vacacion.id, desde: vacacion.desde, dias } })
+                : await saldoDe(trabajador, { agregar: { id: vacacion.id, desde: vacacion.desde, dias } })
         await vacacion.update({ estado: "aprobada", dias_habiles: dias, anticipadas: despues.disponible < 0, aprobado_por_id: usuarioId, fecha_aprobacion: ahora }, { transaction })
         await sincronizarResumenes(trabajador, vacacion.desde, vacacion.hasta, transaction)
         return vacacion
@@ -330,7 +349,8 @@ async function saldoTrabajador(trabajadorId, empresasPermitidas) {
         throw new ConflictError("El trabajador no tiene fecha de ingreso")
     }
     const inicial = await VacacionSaldoInicial.findOne({ where: { trabajador_id: trabajador.id } })
-    return { ...(await saldoDe(trabajador)), saldoInicial: inicial, adicionales: await saldoAdicionalesDe(trabajador) }
+    const { saldoCompensacionDe } = require("./compensacion_he.service.js")
+    return { ...(await saldoDe(trabajador)), saldoInicial: inicial, adicionales: await saldoAdicionalesDe(trabajador), compensacionHe: await saldoCompensacionDe(trabajador, hoyChile()) }
 }
 
 // Saldo inicial (días pendientes de períodos cumplidos a una fecha de corte). dias = null lo borra.

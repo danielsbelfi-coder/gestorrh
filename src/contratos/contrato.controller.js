@@ -31,6 +31,10 @@ async function anular(req, res) {
     res.status(200).json(contrato)
 }
 
+async function compensacionHe(req, res) {
+    res.status(200).json(await require("./contrato.service").actualizarCompensacionHe(req.params.id, req.body ?? {}, req.empresasPermitidas, req.usuario.id))
+}
+
 async function domingos(req, res) {
     res.status(200).json(await require("./contrato.service").actualizarDomingos(req.params.id, req.body ?? {}, req.empresasPermitidas, req.usuario.id))
 }
@@ -53,5 +57,6 @@ module.exports = {
     documento,
     corregir,
     anular,
-    domingos
+    domingos,
+    compensacionHe
 }

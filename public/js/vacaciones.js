@@ -13,7 +13,7 @@ const tabla = crearTabla({
         { titulo: "Desde", valor: (v) => v.desde, html: (v) => escaparHtml(fechaCorta(v.desde)) },
         { titulo: "Hasta", valor: (v) => v.hasta, html: (v) => escaparHtml(fechaCorta(v.hasta)) },
         { titulo: "Días hábiles", valor: (v) => v.dias_habiles, numero: true },
-        { titulo: "Tipo", valor: (v) => (v.tipo === "adicional" ? "Adicionales D.S. 48" : "Feriado legal") },
+        { titulo: "Tipo", valor: (v) => ({ adicional: "Adicionales D.S. 48", compensacion_he: "Horas extra compensadas (art. 32)" }[v.tipo] ?? "Feriado legal") },
         {
             titulo: "Estado", valor: (v) => textoEstado("vacacion", v.estado),
             html: (v) => insignia("vacacion", v.estado) + (v.anticipadas && ["pendiente", "aprobada"].includes(v.estado) ? ` <span class="insignia info">Anticipadas</span>` : "")
@@ -66,12 +66,18 @@ async function mostrarSaldo() {
     const s = resultado.datos
     // Paquete AL: días adicionales del sistema excepcional (D.S. 48), con su propio saldo.
     const a = s.adicionales
-    document.getElementById("campoTipoVacacion").hidden = !a
-    if (!a) {
-        document.getElementById("tipoVacacion").value = "legal"
+    // Paquete AM: feriado por horas extra compensadas (art. 32 inc. 4°), en horas.
+    const che = s.compensacionHe
+    const selector = document.getElementById("tipoVacacion")
+    selector.querySelector('[value="adicional"]').hidden = !a
+    selector.querySelector('[value="compensacion_he"]').hidden = !che
+    document.getElementById("campoTipoVacacion").hidden = !a && !che
+    if (selector.selectedOptions[0]?.hidden) {
+        selector.value = "legal"
     }
     vista.textContent = `Saldo disponible: ${dias(s.disponible)} día(s) hábil(es)${s.enCurso ? ` · proporcional del período en curso: ${dias(s.enCurso.proporcional)}` : ""}.`
         + (a ? ` Días adicionales (D.S. 48): ${dias(a.disponible)} disponible(s) · proporcional: ${dias(a.proporcional)}.${a.avisos.length ? ` ${a.avisos.join(". ")}.` : ""}` : "")
+        + (che ? ` Feriado por horas extra compensadas: ${Math.floor(che.disponible / 60)}:${String(che.disponible % 60).padStart(2, "0")} h disponibles (un día = ${String(che.horasDia ?? 0).replace(".", ",")} h; pedir con 48 horas de anticipación).${che.avisos.length ? ` ${che.avisos.join(". ")}.` : ""}` : "")
 }
 
 document.getElementById("trabajador").addEventListener("change", mostrarSaldo)
@@ -92,7 +98,9 @@ document.getElementById("formVacacion").addEventListener("submit", async functio
         observaciones: document.getElementById("observaciones").value.trim()
     }, "Solicitud registrada.")
     if (creada) {
-        mensaje("info", [`Solicitud registrada: ${creada.vacacion.dias_habiles} día(s) hábil(es); el saldo quedaría en ${dias(creada.saldoDespues)}.`, ...creada.avisos].join(" "))
+        mensaje("info", [creada.vacacion.tipo === "compensacion_he"
+            ? `Solicitud registrada: ${creada.vacacion.dias_habiles} día(s) hábil(es) = ${Math.round(creada.vacacion.minutos / 60 * 100) / 100} h de feriado por horas extra compensadas.`
+            : `Solicitud registrada: ${creada.vacacion.dias_habiles} día(s) hábil(es); el saldo quedaría en ${dias(creada.saldoDespues)}.`, ...creada.avisos].join(" "))
         cerrarPanelCrear(this)
         document.getElementById("vistaPrevia").textContent = ""
         cargarVacaciones()

@@ -74,7 +74,51 @@ async function cargarResumenes() {
         return { trabajador, resumen, estado: resumen?.estado ?? "sin_resumen", horasExtra: horasPorTrabajador.get(trabajador.id) ?? null }
     })
     tabla.mostrar(filas)
+    await cargarCompensacionHe(periodo)
 }
+
+// Paquete AM: horas extra compensadas con feriado (art. 32 inc. 4°) de los trabajadores con pacto.
+async function cargarCompensacionHe(periodo) {
+    const panel = document.getElementById("panelCompensacionHe")
+    const resultado = await llamarApi(`/api/resumenes-asistencia/compensacion-he?periodo_id=${periodo.id}`)
+    if (resultado.status !== 200 || resultado.datos.length === 0) {
+        panel.hidden = true
+        return
+    }
+    panel.hidden = false
+    const abierto = periodo.estado === "abierto"
+    const horasTexto = (minutos) => `${Math.floor(minutos / 60)}:${String(minutos % 60).padStart(2, "0")} h`
+    document.getElementById("tablaCompensacionHe").innerHTML = `<table><thead><tr><th>Trabajador</th><th class="numero">Horas extra 50 % del libro</th><th class="numero">Compensadas este mes</th><th class="numero">Aún caben en la anualidad</th><th class="numero">Feriado disponible</th><th></th></tr></thead><tbody>${resultado.datos.map((c) => {
+        const t = datosTrabajadores.porId.get(c.trabajador_id)
+        return `<tr>
+            <td>${escaparHtml(t?.nombre ?? `Trabajador ${c.trabajador_id}`)}${c.pacto ? "" : ' <span class="insignia advertencia">Sin pacto vigente</span>'}${c.avisos.map((a) => `<br><span class="texto-suave">${escaparHtml(a)}</span>`).join("")}</td>
+            <td class="numero">${escaparHtml(String(c.horas_extra_50).replace(".", ","))} h</td>
+            <td class="numero">${abierto && c.pacto ? `<input type="text" inputmode="decimal" class="horas-compensar" data-trabajador="${c.trabajador_id}" value="${String(c.horas_compensadas).replace(".", ",")}" size="5"> h` : `${escaparHtml(String(c.horas_compensadas).replace(".", ","))} h`}</td>
+            <td class="numero" title="Anualidad del ${escaparHtml(fechaCorta(c.tope.desde))} al ${escaparHtml(fechaCorta(c.tope.hasta))}: ${c.tope.dias} días de ${String(c.tope.horas_dia).replace(".", ",")} h">${escaparHtml(c.tope.horas_extra_disponibles.toLocaleString("es-CL"))} h extra</td>
+            <td class="numero">${escaparHtml(horasTexto(c.saldo_minutos))}</td>
+            <td>${abierto && c.pacto ? `<button type="button" class="chico" data-compensar="${c.trabajador_id}">Guardar</button>` : ""}</td>
+        </tr>`
+    }).join("")}</tbody></table>`
+}
+
+document.getElementById("tablaCompensacionHe").addEventListener("click", async function (evento) {
+    const trabajadorId = evento.target.closest("[data-compensar]")?.dataset.compensar
+    if (!trabajadorId) {
+        return
+    }
+    limpiarMensajes()
+    const horas = this.querySelector(`.horas-compensar[data-trabajador="${trabajadorId}"]`).value.trim() || "0"
+    const resultado = await llamarApi("/api/resumenes-asistencia/compensacion-he", {
+        method: "PUT",
+        body: JSON.stringify({ periodo_id: periodoElegido().id, trabajador_id: Number(trabajadorId), horas })
+    })
+    if (resultado.status !== 200) {
+        mensaje("error", resultado.datos?.error ?? "No se pudo guardar la compensación")
+        return
+    }
+    mensaje("info", `Compensación guardada: ${String(resultado.datos.horas).replace(".", ",")} h extra = ${Math.round(resultado.datos.minutos_feriado / 60 * 100) / 100} h de feriado. Las horas extra del mes quedaron pendientes de aprobar en Variables.`)
+    await cargarResumenes()
+})
 
 // Horas extra del periodo por trabajador (variables de conceptos con recargo de hora extra). Solo para mostrar.
 async function horasExtraDelPeriodo(periodo) {

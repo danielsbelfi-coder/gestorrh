@@ -1,5 +1,5 @@
 const express = require("express")
-const { crear, listar, obtenerPorId, firmar, documento, corregir, anular, domingos } = require("./contrato.controller")
+const { crear, listar, obtenerPorId, firmar, documento, corregir, anular, domingos, compensacionHe } = require("./contrato.controller")
 const contratoAnexoRoutes = require("./contrato_anexo.routes")
 const router = express.Router()
 
@@ -10,6 +10,7 @@ router.patch("/:id", corregir)
 router.patch("/:id/firmar", firmar)
 router.patch("/:id/anular", anular)
 router.patch("/:id/domingos", domingos)
+router.patch("/:id/compensacion-he", compensacionHe)
 router.get("/:id/documento", documento)
 
 router.use("/:contratoId/anexos", contratoAnexoRoutes)

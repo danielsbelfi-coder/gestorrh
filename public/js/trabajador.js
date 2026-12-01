@@ -138,13 +138,25 @@ async function dibujarVacaciones() {
         ${s.avisos.map((a) => `<p class="alerta advertencia">${escaparHtml(a)}</p>`).join("")}
         ${filas ? `<table><thead><tr><th>Período</th><th class="numero">Ganados</th><th class="numero">Tomados</th><th class="numero">Pendientes</th></tr></thead><tbody>${filas}</tbody></table>`
             : `<p class="texto-suave">Todavía no cumple su primer año: los 15 días se ganan el ${escaparHtml(fechaCorta(s.enCurso?.hasta ? s.enCurso.hasta : ""))} (al terminar el período).</p>`}
-        ${s.adicionales ? textoAdicionalesDs48(s.adicionales) : ""}`
+        ${s.adicionales ? textoAdicionalesDs48(s.adicionales) : ""}
+        ${s.compensacionHe ? textoCompensacionHe(s.compensacionHe) : ""}`
     if (s.saldoInicial) {
         document.getElementById("corteSaldo").value = s.saldoInicial.fecha_corte
         document.getElementById("diasSaldo").value = String(Number(s.saldoInicial.dias)).replace(".", ",")
         document.getElementById("documentoSaldo").value = s.saldoInicial.documento ?? ""
     }
     document.getElementById("borrarSaldo").hidden = !s.saldoInicial
+}
+
+// Paquete AM: feriado por horas extra compensadas (art. 32 inc. 4°), por mes de origen.
+function textoCompensacionHe(c) {
+    const h = (m) => `${Math.floor(m / 60)}:${String(Math.round(m % 60)).padStart(2, "0")} h`
+    const filas = c.ganados.map((g) => `<tr><td>${escaparHtml(g.mes.split("-").reverse().join("-"))}</td><td class="numero">${escaparHtml(String(g.horas).replace(".", ","))} h extra</td>
+        <td class="numero">${h(g.minutos)}</td><td class="numero">${h(g.usado)}</td><td class="numero"><strong>${h(g.restante)}</strong></td><td>${escaparHtml(fechaCorta(g.vence))}</td></tr>`).join("")
+    return `<h3>Feriado por horas extra compensadas (art. 32 inc. 4°)</h3>
+        <p class="saldo-vacaciones">${c.pacto ? `Pacto del ${escaparHtml(fechaCorta(c.pacto))}` : "Sin pacto vigente"} · disponible: <strong>${h(c.disponible)}</strong>${c.horasDia ? ` (un día = ${String(c.horasDia).replace(".", ",")} h)` : ""}</p>
+        ${c.avisos.map((t) => `<p class="alerta advertencia">${escaparHtml(t)}</p>`).join("")}
+        ${filas ? `<table><thead><tr><th>Mes</th><th class="numero">Compensadas</th><th class="numero">Feriado</th><th class="numero">Usado</th><th class="numero">Queda</th><th>Vence</th></tr></thead><tbody>${filas}</tbody></table>` : ""}`
 }
 
 // Paquete AL: días adicionales de descanso del sistema excepcional (D.S. 48), con su propio saldo por período.
