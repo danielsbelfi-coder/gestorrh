@@ -926,6 +926,27 @@ async function prepararCalculo(periodo, trabajador) {
         detallePagoAdicionales = { dias: Number(pagoAdicionales.dias), valorDia: Math.round(valorDia * 100) / 100, monto }
     }
 
+    // Paquete BB: sueldo pactado (líquido o imponible): el concepto elegido completa lo fijo del mes hasta el pactado
+    // proporcional; lo variable va encima (ver sueldo_pactado.js).
+    const { pactadoDelPeriodo } = require("./sueldo_pactado.service.js")
+    const pactado = await pactadoDelPeriodo(trabajador, periodo)
+    let detallePactado = null
+    const avisosPactado = []
+    if (pactado !== null) {
+        const { completarPactado } = require("./sueldo_pactado.js")
+        let completado
+        try {
+            completado = completarPactado(datos, pactado, calcularLiquidacionPorLineas)
+        } catch (error) {
+            throw new ConflictError(error.message)
+        }
+        if (completado.monto > 0) {
+            datos.variables = [...datos.variables, { concepto: pactado.concepto, cantidad: null, monto: completado.monto, fuente: "pactado", mes_origen: null }]
+        }
+        avisosPactado.push(...completado.avisos)
+        detallePactado = { tipo: pactado.tipo, pactado: pactado.monto, objetivo: completado.objetivo, alcanzado: completado.alcanzado, concepto: pactado.concepto.codigo, completador: completado.monto, diasPagados }
+    }
+
     let resultado
     try {
         resultado = calcularLiquidacionPorLineas(datos)
@@ -1016,7 +1037,7 @@ async function prepararCalculo(periodo, trabajador) {
         }
         return [...avisosLibroDesincronizado({ horasLibro, aprobadas, resumen, totales: libro.totales }), ...promedio.avisos]
     })()
-    const avisos = [...porDias.avisos, ...avisosLibro, ...saldoCompensatorio.avisos, ...festivosTermino.avisos, ...domingos38bisTermino.avisos, ...(resultado.nuevoSaldoPendiente > 0
+    const avisos = [...avisosPactado, ...porDias.avisos, ...avisosLibro, ...saldoCompensatorio.avisos, ...festivosTermino.avisos, ...domingos38bisTermino.avisos, ...(resultado.nuevoSaldoPendiente > 0
         ? [`Los descuentos superan los haberes: queda un saldo de $${resultado.nuevoSaldoPendiente.toLocaleString("es-CL")} que se descontará el mes siguiente. Revise los descuentos voluntarios (CCAF, APV, anticipos)`]
         : [])]
     // Art. 58: descuentos voluntarios sobre el 15 % de los haberes imponibles. Solo se avisa.
@@ -1074,6 +1095,7 @@ async function prepararCalculo(periodo, trabajador) {
         ...(domingos38bisTermino.detalle ? { domingos38bis: domingos38bisTermino.detalle } : {}),
         ...(detallePagoAdicionales ? { pagoAdicionalesDs48: detallePagoAdicionales } : {}),
         ...(recargoDomingo ? { recargoDomingo } : {}),
+        ...(detallePactado ? { sueldoPactado: detallePactado } : {}),
         // Fecha de pago según la regla de la empresa al calcular (null si no tiene). El PDF y la nómina la muestran.
         fechaPago: await fechaPagoDelPeriodo(empresa, periodo.anio, periodo.mes),
         cotizante: { tipo: tipoCotizanteMes, pensionado: situacion.pensionado, cotizaAfp: situacion.cotiza_afp, tipoPension: situacion.tipo_pension, tecnicoExtranjero: situacion.tecnico_extranjero === true },

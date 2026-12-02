@@ -6,6 +6,7 @@ const { Cargo } = require("../empresas/cargo.model");
 const { Sucursal } = require("../empresas/sucursal.model.js");
 const { CentroCosto, CentroCostoTrabajador, UsuarioCentroCosto } = require("../empresas/centro_costo.model.js");
 const { Auditoria } = require("../informes/auditoria.model.js");
+const { SueldoPactado } = require("../remuneraciones/sueldo_pactado.model.js");
 const { Empresa } = require("../empresas/empresa.model");
 const { Persona } = require("../trabajadores/persona.model");
 const { Trabajador } = require("../trabajadores/trabajador.model");
@@ -112,6 +113,9 @@ Trabajador.hasMany(CentroCostoTrabajador, { foreignKey: "trabajador_id" })
 CentroCostoTrabajador.belongsTo(CentroCosto, { foreignKey: "centro_costo_id" })
 // Paquete AW: centros de un usuario limitado.
 UsuarioCentroCosto.belongsTo(CentroCosto, { foreignKey: "centro_costo_id" })
+// Paquete BB: sueldo pactado.
+SueldoPactado.belongsTo(Trabajador, { foreignKey: "trabajador_id" })
+SueldoPactado.belongsTo(ConceptoRemuneracion, { foreignKey: "concepto_id" })
 UsuarioCentroCosto.belongsTo(Usuario, { foreignKey: "usuario_id" })
 Usuario.hasMany(UsuarioCentroCosto, { foreignKey: "usuario_id" })
 
@@ -427,6 +431,7 @@ module.exports = {
     CentroCostoTrabajador,
     UsuarioCentroCosto,
     Auditoria,
+    SueldoPactado,
     ContratoTrabajo,
     ContratoAnexo,
     Usuario,

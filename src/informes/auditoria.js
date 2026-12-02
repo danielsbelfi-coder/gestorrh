@@ -15,7 +15,8 @@ const RECURSOS = {
     "cargas-familiares": "Carga familiar", "ahorros-voluntarios": "Ahorro voluntario", "descansos": "Descanso compensatorio",
     "pagos-adicionales": "Pago de días adicionales", "compensacion-he": "Compensación de horas extra", "saldo-inicial": "Saldo inicial de vacaciones",
     "domingos": "Domingos del contrato", "rol-privado": "Rol privado", "rol": "Rol del usuario", "inscripcion": "Inscripción masiva",
-    "importar-previsiones": "Carga masiva de previsión", "tasas": "Tasas", "mutualidades": "Mutualidad"
+    "importar-previsiones": "Carga masiva de previsión", "tasas": "Tasas", "mutualidades": "Mutualidad",
+    "sueldos-pactados": "Sueldo pactado"
 }
 
 // Segmentos de acción (→ verbo). Los que también son recursos (rol-privado, domingos…) se tratan como recurso.

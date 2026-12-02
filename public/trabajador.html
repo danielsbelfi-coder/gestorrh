@@ -39,6 +39,28 @@
             <div id="contratos"></div>
         </section>
 
+        <section class="tarjeta" id="seccionPactado">
+            <div class="encabezado-seccion">
+                <h2>Sueldo pactado</h2>
+            </div>
+            <p class="texto-suave">Un líquido o imponible mensual pactado con el trabajador (no va en el contrato). Cada mes, el concepto elegido completa lo fijo (sueldo base, gratificación y variables permanentes) hasta el pactado, proporcional a los días pagados. Las horas extra, bonos del mes, comisiones y semana corrida van encima. El líquido pactado es después de AFP, salud 7 %, seguro de cesantía e impuesto; el adicional de isapre, APV, préstamos y anticipos se descuentan después.</p>
+            <div id="pactadoActual"></div>
+            <details class="plegable-simple" id="panelPactado">
+                <summary>Registrar o cambiar el pactado</summary>
+                <form id="formPactado" class="rejilla">
+                    <label>Tipo<select id="tipoPactado">
+                        <option value="liquido">Líquido pactado</option>
+                        <option value="imponible">Imponible pactado</option>
+                        <option value="sin_pactado">Sin pactado (terminar)</option>
+                    </select></label>
+                    <label id="campoMontoPactado">Monto mensual<input type="text" id="montoPactado" inputmode="numeric" placeholder="900000"></label>
+                    <label id="campoConceptoPactado">Lo completa con<select id="conceptoPactado"></select></label>
+                    <label>Rige desde<input type="date" id="desdePactado" required></label>
+                    <button type="submit">Guardar</button>
+                </form>
+            </details>
+        </section>
+
         <section class="tarjeta" id="vacaciones" hidden>
             <div class="encabezado-seccion">
                 <h2>Vacaciones</h2>

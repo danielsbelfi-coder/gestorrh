@@ -5,7 +5,8 @@ const {
     Asistencia, AsistenciaCorreccion, PeriodoRemuneracion, Liquidacion,
     ConceptoRemuneracion, VariablePeriodo,
     ResumenAsistencia, LiquidacionLinea, LicenciaMedica, SituacionPrevisional, PrevisionPersona, CargaFamiliar, TramoAsignacionPersona, AhorroVoluntario,
-    Finiquito, FiniquitoEliminado, LiquidacionEliminada, Jornada, PeriodoReapertura, AccesoSoporte, RegistroSoporte, TipoEspera, TurnoConduccion, DescansoCompensatorio
+    Finiquito, FiniquitoEliminado, LiquidacionEliminada, Jornada, PeriodoReapertura, AccesoSoporte, RegistroSoporte, TipoEspera, TurnoConduccion, DescansoCompensatorio,
+    CentroCosto, CentroCostoTrabajador, SueldoPactado, Auditoria
 } = require("../shared/associations.js")
 const { generarCsv } = require("./csv.js")
 
@@ -41,6 +42,11 @@ const TABLAS = [
     { archivo: "finiquitos.csv", modelo: Finiquito, filtro: `trabajador_id IN (${TRABAJADORES_DE_EMPRESA})` },
     { archivo: "liquidaciones_eliminadas.csv", modelo: LiquidacionEliminada, filtro: `trabajador_id IN (${TRABAJADORES_DE_EMPRESA})` },
     { archivo: "finiquitos_eliminados.csv", modelo: FiniquitoEliminado, filtro: `trabajador_id IN (${TRABAJADORES_DE_EMPRESA})` },
+    // Paquetes AR, BB y BA: centros de costo, sueldo pactado y auditoría.
+    { archivo: "centros_costo.csv", modelo: CentroCosto, filtro: "empresa_id = :empresaId" },
+    { archivo: "centros_costo_trabajador.csv", modelo: CentroCostoTrabajador, filtro: `trabajador_id IN (${TRABAJADORES_DE_EMPRESA})` },
+    { archivo: "sueldos_pactados.csv", modelo: SueldoPactado, filtro: `trabajador_id IN (${TRABAJADORES_DE_EMPRESA})` },
+    { archivo: "auditoria.csv", modelo: Auditoria, filtro: "empresa_id = :empresaId" },
     { archivo: "accesos_soporte.csv", modelo: AccesoSoporte, filtro: "empresa_id = :empresaId" },
     // Incluye los restablecimientos de contraseña o de acceso (van asociados a la cuenta, no a una empresa). Sin la IP del personal de soporte.
     { archivo: "registro_soporte.csv", modelo: RegistroSoporte, excluir: ["ip"], filtro: "(empresa_id = :empresaId OR (tipo IN ('restablecer_password', 'restablecer_acceso') AND cuenta_id = (SELECT cuenta_id FROM empresas WHERE id = :empresaId)))" },

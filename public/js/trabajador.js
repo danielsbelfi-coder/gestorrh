@@ -580,6 +580,8 @@ document.addEventListener("empresa-lista", async function () {
     }
 
     await cargarFicha()
+    // Paquete BB: sueldo pactado.
+    await cargarPactado()
     if (trabajador && trabajador.empresa_id !== empresaActual()) {
         guardarEmpresaActual(trabajador.empresa_id)
         const selector = document.getElementById("empresaTrabajo")
@@ -604,4 +606,92 @@ document.getElementById("avisoIngreso").addEventListener("click", async function
     }
     await cargarFicha()
     mensaje("info", "Fecha de ingreso corregida. Vuelve a generar el resumen de asistencia del mes y recalcula la liquidación.")
+})
+
+
+// ---------- Paquete BB: sueldo pactado (líquido o imponible) y el concepto que lo completa ----------
+
+const NOMBRES_PACTADO = { liquido: "Líquido pactado", imponible: "Imponible pactado", sin_pactado: "Sin pactado" }
+
+async function cargarPactado() {
+    if (!trabajador) {
+        return
+    }
+    const [historial, conceptos] = await Promise.all([
+        llamarApi(`/api/sueldos-pactados/trabajador/${trabajadorId}`),
+        llamarApi(`/api/conceptos?empresa_id=${trabajador.empresa_id}`)
+    ])
+    const contenedor = document.getElementById("pactadoActual")
+    if (historial.status !== 200) {
+        contenedor.innerHTML = ""
+        return
+    }
+    const filas = historial.datos
+    contenedor.innerHTML = filas.length === 0
+        ? `<p class="texto-suave">Sin sueldo pactado: la liquidación se calcula solo con el contrato y las variables.</p>`
+        : `<table><thead><tr><th>Desde</th><th>Pactado</th><th class="numero">Monto</th><th>Lo completa con</th><th></th></tr></thead><tbody>
+            ${filas.map((f) => `<tr><td>${escaparHtml(fechaCorta(f.vigente_desde))}</td><td>${escaparHtml(NOMBRES_PACTADO[f.tipo])}</td>
+                <td class="numero">${f.monto ? escaparHtml(pesos(f.monto)) : "—"}</td>
+                <td>${f.ConceptoRemuneracion ? escaparHtml(`${f.ConceptoRemuneracion.nombre}${f.ConceptoRemuneracion.imponible ? " (imponible)" : " (no imponible)"}`) : "—"}</td>
+                <td><button type="button" class="chico secundario" data-quitar-pactado="${f.id}">Eliminar</button></td></tr>`).join("")}
+            </tbody></table>`
+    // Conceptos que pueden completar: haberes activos que no calcula el sistema.
+    const opciones = (conceptos.status === 200 ? conceptos.datos : [])
+        .filter((c) => c.tipo === "haber" && c.activo !== false && !c.calculado_por_sistema)
+        .map((c) => ({ id: c.id, texto: `${c.nombre}${c.imponible ? " (imponible)" : " (no imponible)"}`, imponible: c.imponible }))
+    conceptosPactado = opciones
+    llenarConceptosPactado()
+    if (!document.getElementById("desdePactado").value) {
+        document.getElementById("desdePactado").value = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" }).format(new Date()).slice(0, 8) + "01"
+    }
+}
+
+let conceptosPactado = []
+
+function llenarConceptosPactado() {
+    const tipo = document.getElementById("tipoPactado").value
+    const selector = document.getElementById("conceptoPactado")
+    const elegido = selector.value
+    // Para un imponible pactado, solo conceptos imponibles.
+    const lista = tipo === "imponible" ? conceptosPactado.filter((c) => c.imponible) : conceptosPactado
+    selector.innerHTML = lista.map((c) => `<option value="${c.id}">${escaparHtml(c.texto)}</option>`).join("")
+    if ([...selector.options].some((o) => o.value === elegido)) selector.value = elegido
+    const sinPactado = tipo === "sin_pactado"
+    document.getElementById("campoMontoPactado").hidden = sinPactado
+    document.getElementById("campoConceptoPactado").hidden = sinPactado
+}
+
+document.getElementById("tipoPactado").addEventListener("change", llenarConceptosPactado)
+
+document.getElementById("formPactado").addEventListener("submit", async (evento) => {
+    evento.preventDefault()
+    limpiarMensajes()
+    const tipo = document.getElementById("tipoPactado").value
+    const cuerpo = { tipo, vigente_desde: document.getElementById("desdePactado").value }
+    if (tipo !== "sin_pactado") {
+        cuerpo.monto = Number(String(document.getElementById("montoPactado").value).replace(/[^0-9]/g, ""))
+        cuerpo.concepto_id = Number(document.getElementById("conceptoPactado").value)
+    }
+    const resultado = await llamarApi(`/api/sueldos-pactados/trabajador/${trabajadorId}`, { method: "POST", body: JSON.stringify(cuerpo) })
+    if (resultado.status !== 201) {
+        mensaje("error", resultado.datos?.error ?? "No se pudo guardar el sueldo pactado")
+        return
+    }
+    mensaje("info", "Sueldo pactado guardado. Rige para las liquidaciones que se calculen desde ahora: recalcula las del mes si ya estaban calculadas.")
+    document.getElementById("panelPactado").open = false
+    await cargarPactado()
+})
+
+document.getElementById("pactadoActual").addEventListener("click", async (evento) => {
+    const id = evento.target.closest("[data-quitar-pactado]")?.dataset.quitarPactado
+    if (!id || !confirm("¿Eliminar este registro del sueldo pactado? Regirá el anterior (o ninguno).")) {
+        return
+    }
+    limpiarMensajes()
+    const resultado = await llamarApi(`/api/sueldos-pactados/${id}`, { method: "DELETE" })
+    if (resultado.status !== 200) {
+        mensaje("error", resultado.datos?.error ?? "No se pudo eliminar")
+        return
+    }
+    await cargarPactado()
 })
