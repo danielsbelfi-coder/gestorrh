@@ -64,16 +64,37 @@ formulario.addEventListener("submit", async function (evento) {
     }
 
     const valorONulo = (id) => document.getElementById(id).value.trim() || null
-
-    const creada = await crearRegistro("/api/asistencias", {
+    const fecha = document.getElementById("fecha").value
+    const hasta = document.getElementById("fechaHasta").value
+    const marca = {
         trabajador_id: trabajadorId,
-        fecha: document.getElementById("fecha").value,
         hora_entrada: valorONulo("horaEntrada"),
         hora_salida: valorONulo("horaSalida"),
         tipo: document.getElementById("tipo").value,
         fuente: document.getElementById("fuente").value,
         observaciones: valorONulo("observaciones")
-    }, "Asistencia registrada.")
+    }
+
+    // Paquete BD: con «Hasta», el mismo registro en cada día de trabajo del rango.
+    if (hasta && hasta !== fecha) {
+        if (hasta < fecha) {
+            mensaje("error", "La fecha hasta no puede ser anterior a la fecha desde")
+            return
+        }
+        const resultado = await llamarApi("/api/asistencias/rango", { method: "POST", body: JSON.stringify({ ...marca, desde: fecha, hasta }) })
+        if (resultado.status !== 201) {
+            mensaje("error", resultado.datos?.error ?? "No se pudo registrar el rango")
+            return
+        }
+        const { registradas, omitidos } = resultado.datos
+        mensaje("info", `Se registraron ${registradas} día(s), del ${fechaCorta(fecha)} al ${fechaCorta(hasta)}.` +
+            (omitidos.length ? ` Se saltaron ${omitidos.length}: ${omitidos.map((o) => `${fechaCorta(o.fecha)} (${o.motivo})`).join(", ")}.` : ""))
+        cerrarPanelCrear(formulario)
+        cargarAsistencias()
+        return
+    }
+
+    const creada = await crearRegistro("/api/asistencias", { ...marca, fecha }, "Asistencia registrada.")
 
     if (creada) {
         cerrarPanelCrear(formulario)

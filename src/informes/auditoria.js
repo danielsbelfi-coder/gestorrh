@@ -48,6 +48,7 @@ const ESPECIALES = [
     ["POST", /^\/api\/periodos-remuneracion\/(\d+)\/liquidaciones\/emitir$/, "Emitir todas: liquidaciones del periodo", "Periodo"],
     ["POST", /^\/api\/periodos-remuneracion$()/, "Abrir: periodo", "Periodo"],
     ["PATCH", /^\/api\/asistencias\/(\d+)\/aprobacion$/, "Aprobar o devolver: asistencia", "Asistencia"],
+    ["POST", /^\/api\/asistencias\/rango$()/, "Registrar por rango: asistencia", "Asistencia"],
     ["POST", /^\/api\/importar-condiciones\/pactados$()/, "Importar: sueldos pactados", "Sueldo pactado"],
     ["POST", /^\/api\/importar-condiciones\/permanentes$()/, "Importar: variables permanentes", "Variable permanente"]
 ]

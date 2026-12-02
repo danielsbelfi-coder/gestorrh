@@ -1,6 +1,10 @@
-const { crearAsistencia, listarAsistencias, obtenerAsistenciaPorId, cambiarAprobacionAsistencia, editarAsistencia, eliminarAsistencia, aprobarMes } = require("./asistencia.service");
+const { crearAsistencia, crearAsistenciasRango, listarAsistencias, obtenerAsistenciaPorId, cambiarAprobacionAsistencia, editarAsistencia, eliminarAsistencia, aprobarMes } = require("./asistencia.service");
 const { obtenerLibro } = require("./libro_asistencia.service");
 
+
+async function crearRango(req, res) {
+    res.status(201).json(await crearAsistenciasRango(req.body ?? {}, req.empresasPermitidas, req.usuario.id))
+}
 
 async function crear(req, res) {
     const nuevaAsistencia = await crearAsistencia({
@@ -50,6 +54,7 @@ async function aprobarDelMes(req, res) {
 }
 
 module.exports = {
+    crearRango,
     crear,
     listar,
     obtenerPorId,

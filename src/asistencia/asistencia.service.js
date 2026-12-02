@@ -220,6 +220,99 @@ async function crearAsistencia(datos, empresasPermitidas, usuarioId) {
     })
 }
 
+// Paquete BD: registra el mismo tipo en un rango de días (desde–hasta). Solo los días de trabajo del rango: los libres,
+// feriados y días con licencia se omiten. Todo o nada: si un día no se puede registrar, no se registra ninguno.
+const MAXIMO_DIAS_RANGO = 92
+const TIPOS_SOLO_UN_DIA = ["festivo_libre", "domingo_libre", "sabado_38bis"]
+
+function diasDelRango(desde, hasta) {
+    const dias = []
+    const dia = new Date(`${desde}T00:00:00Z`)
+    while (dia.toISOString().slice(0, 10) <= hasta) {
+        dias.push(dia.toISOString().slice(0, 10))
+        dia.setUTCDate(dia.getUTCDate() + 1)
+    }
+    return dias
+}
+
+const fechaTexto = (fecha) => fecha.split("-").reverse().join("-")
+
+async function crearAsistenciasRango(datos, empresasPermitidas, usuarioId) {
+    const trabajador = await Trabajador.findByPk(datos.trabajador_id)
+    if (trabajador === null || !empresasPermitidas.includes(trabajador.empresa_id)) {
+        throw new NotFoundError("Trabajador no encontrado")
+    }
+    await exigirRol(usuarioId, trabajador.empresa_id, PERMISOS.REGISTRAR_ASISTENCIA)
+
+    const { desde, hasta } = datos
+    if (!esFechaValida(desde) || !esFechaValida(hasta)) {
+        throw new ValidationError("Indica las fechas desde y hasta (AAAA-MM-DD)")
+    }
+    if (hasta < desde) {
+        throw new ValidationError("La fecha hasta no puede ser anterior a la fecha desde")
+    }
+    if (TIPOS_SOLO_UN_DIA.includes(datos.tipo)) {
+        throw new ValidationError("Ese tipo se registra día por día, sin rango")
+    }
+    const fechas = diasDelRango(desde, hasta)
+    if (fechas.length > MAXIMO_DIAS_RANGO) {
+        throw new ValidationError(`El rango puede tener como máximo ${MAXIMO_DIAS_RANGO} días`)
+    }
+
+    const libros = new Map()
+    const libroDe = async (fecha) => {
+        const clave = fecha.slice(0, 7)
+        if (!libros.has(clave)) {
+            libros.set(clave, await libroDelTrabajador(trabajador, Number(fecha.slice(0, 4)), Number(fecha.slice(5, 7))))
+        }
+        return libros.get(clave)
+    }
+    const existentes = new Set((await Asistencia.findAll({
+        where: { trabajador_id: trabajador.id, fecha: { [Op.between]: [desde, hasta] } }, attributes: ["fecha"]
+    })).map((a) => String(a.fecha).slice(0, 10)))
+
+    const omitidos = []
+    const errores = []
+    const registros = []
+    for (const fecha of fechas) {
+        const dia = (await libroDe(fecha)).dias.find((d) => d.fecha === fecha)
+        const esperado = dia.esperado
+        if (esperado.tipo === "libre" || esperado.tipo === "feriado") {
+            omitidos.push({ fecha, motivo: esperado.tipo === "feriado" ? `feriado (${esperado.nombre})` : "libre según su jornada" })
+            continue
+        }
+        if (esperado.tipo === "licencia") {
+            omitidos.push({ fecha, motivo: "licencia médica" })
+            continue
+        }
+        if (existentes.has(fecha)) {
+            errores.push(`${fechaTexto(fecha)}: ya tiene una marca`)
+            continue
+        }
+        try {
+            const marca = await validarMarca(trabajador, { ...datos, fecha })
+            registros.push({ ...marca, trabajador_id: trabajador.id, fuente: datos.fuente || "manual", usuario_registro_id: usuarioId })
+        } catch (error) {
+            errores.push(`${fechaTexto(fecha)}: ${error.message}`)
+        }
+    }
+    if (errores.length > 0) {
+        const lista = errores.slice(0, 5).join("; ") + (errores.length > 5 ? `; y ${errores.length - 5} día(s) más` : "")
+        throw new ConflictError(`No se registró ningún día. ${lista}`)
+    }
+    if (registros.length === 0) {
+        throw new ConflictError("En ese rango no hay días de trabajo del trabajador: no se registró nada")
+    }
+
+    const { sequelize } = require("../shared/database.js")
+    await sequelize.transaction(async (transaction) => {
+        for (const registro of registros) {
+            await Asistencia.create(registro, { fields: ["trabajador_id", "fecha", "hora_entrada", "hora_salida", "tipo", "recargo_hora_extra", "fuente", "observaciones", "fecha_reemplazo", "usuario_registro_id"], transaction })
+        }
+    })
+    return { trabajador_id: trabajador.id, empresa_id: trabajador.empresa_id, registradas: registros.length, desde, hasta, omitidos }
+}
+
 async function listarAsistencias(empresasPermitidas) {
     return await Asistencia.findAll({
         include: [{
@@ -358,6 +451,8 @@ async function aprobarMes({ trabajador_id, anio, mes }, empresasPermitidas, usua
 
 module.exports = {
     crearAsistencia,
+    crearAsistenciasRango,
+    diasDelRango,
     listarAsistencias,
     obtenerAsistenciaPorId,
     cambiarAprobacionAsistencia,
