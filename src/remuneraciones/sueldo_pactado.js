@@ -10,6 +10,7 @@
 // imponible y tributable, cada peso de más sube las cotizaciones, la gratificación (si es base) y el impuesto.
 
 const { DIAS_MES_COMERCIAL } = require("./dias_pago.js")
+const { CODIGOS_VARIABLES_ART71 } = require("../asistencia/vacaciones.js")
 
 const TIPOS = ["liquido", "imponible"]
 
@@ -25,6 +26,10 @@ function validarPactado({ tipo, monto, concepto }) {
         if (concepto.calculado_por_sistema) errores.push("El concepto que completa el pactado no puede ser uno que calcula el sistema")
         if (concepto.activo === false) errores.push("El concepto que completa el pactado está inactivo")
         if (tipo === "imponible" && !concepto.imponible) errores.push("Para un pactado imponible, el concepto que lo completa debe ser imponible")
+        // Paquete BC: un concepto que el sistema trata como variable inflaría el pactado: el art. 71 lo promediaría en
+        // las vacaciones (comisiones, tratos…) o generaría semana corrida (devengo diario).
+        if (CODIGOS_VARIABLES_ART71.includes(Number(concepto.codigo_lre))) errores.push(`«${concepto.nombre}» es una remuneración variable (se promedia en las vacaciones, art. 71): elige un bono fijo, viático u otro concepto`)
+        if (concepto.devengo_diario) errores.push(`«${concepto.nombre}» es de devengo diario (genera semana corrida): elige otro concepto`)
     }
     return errores
 }

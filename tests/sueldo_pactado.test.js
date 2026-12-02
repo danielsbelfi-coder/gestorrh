@@ -30,6 +30,9 @@ test("validar la configuración del pactado", () => {
     assert.equal(validarPactado({ tipo: "imponible", monto: 900000, concepto: VIATICO }).length, 1, "un imponible necesita un concepto imponible")
     assert.equal(validarPactado({ tipo: "otro", monto: 0, concepto: null }).length, 3)
     assert.equal(validarPactado({ tipo: "liquido", monto: 1, concepto: { ...BONO, calculado_por_sistema: true } }).length, 1)
+    // Paquete BC: no un concepto variable (art. 71) ni de devengo diario.
+    assert.match(validarPactado({ tipo: "liquido", monto: 1, concepto: { ...BONO, nombre: "Comisión", codigo_lre: 2103 } })[0], /art\. 71/)
+    assert.match(validarPactado({ tipo: "liquido", monto: 1, concepto: { ...BONO, nombre: "Trato", devengo_diario: true } })[0], /semana corrida/)
 })
 
 test("líquido pactado con un bono imponible: el líquido después de los descuentos legales es el pactado", () => {

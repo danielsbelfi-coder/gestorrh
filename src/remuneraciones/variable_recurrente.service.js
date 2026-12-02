@@ -124,10 +124,10 @@ async function materializarPeriodo(periodo, { trabajadorId = null, transaction }
 }
 
 // Aplica la recurrente en los periodos abiertos de la empresa (al crearla, cambiarla o borrarla).
-async function materializarAbiertos(empresaId, trabajadorId) {
-    const abiertos = await PeriodoRemuneracion.findAll({ where: { empresa_id: empresaId, estado: "abierto" } })
+async function materializarAbiertos(empresaId, trabajadorId, transaction) {
+    const abiertos = await PeriodoRemuneracion.findAll({ where: { empresa_id: empresaId, estado: "abierto" }, transaction })
     for (const periodo of abiertos) {
-        await materializarPeriodo(periodo, { trabajadorId })
+        await materializarPeriodo(periodo, { trabajadorId, transaction })
     }
 }
 
@@ -269,6 +269,7 @@ async function saldosAlTermino(trabajadorId, empresasPermitidas) {
 }
 
 module.exports = {
+    materializarAbiertos,
     crearRecurrente,
     listarRecurrentes,
     editarRecurrente,

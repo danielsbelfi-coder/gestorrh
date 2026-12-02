@@ -637,7 +637,7 @@ async function cargarPactado() {
             </tbody></table>`
     // Conceptos que pueden completar: haberes activos que no calcula el sistema.
     const opciones = (conceptos.status === 200 ? conceptos.datos : [])
-        .filter((c) => c.tipo === "haber" && c.activo !== false && !c.calculado_por_sistema)
+        .filter((c) => c.tipo === "haber" && c.activo !== false && !c.calculado_por_sistema && !c.devengo_diario && ![2103, 2104, 2112, 2113].includes(Number(c.codigo_lre)))
         .map((c) => ({ id: c.id, texto: `${c.nombre}${c.imponible ? " (imponible)" : " (no imponible)"}`, imponible: c.imponible }))
     conceptosPactado = opciones
     llenarConceptosPactado()

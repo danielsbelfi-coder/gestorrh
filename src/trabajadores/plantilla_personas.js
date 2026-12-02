@@ -75,6 +75,7 @@ async function generarPlantillaPrevisiones(catalogos) {
 
 module.exports = {
     AYUDA_COLUMNAS,
+    generarPlantilla,
     generarPlantillaPersonas,
     generarPlantillaPrevisiones
 }

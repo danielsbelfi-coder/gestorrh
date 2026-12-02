@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GestorRH - Carga masiva de pactados y permanentes</title>
+    <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="css/app.css">
+</head>
+
+<body>
+    <main class="contenido" data-empresa data-menu="variables.html" data-titulo="Carga masiva de pactados y permanentes">
+        <a class="volver-lista" href="variables.html">← Volver a Variables</a>
+        <div class="encabezado-pagina">
+            <div>
+                <h1>Carga masiva de pactados y permanentes</h1>
+                <p>Registra de una vez, para trabajadores con relación vigente, sueldos pactados o variables permanentes y préstamos en cuotas, igual que en la ficha y en «Permanentes y préstamos». Si una sola fila tiene errores, no se carga ninguna.</p>
+            </div>
+        </div>
+
+        <fieldset class="tarjeta">
+            <legend>¿Qué quieres cargar?</legend>
+            <label class="casilla"><input type="radio" name="tipoCarga" value="pactados"> Sueldos pactados (líquido o imponible, y el concepto que lo completa)</label>
+            <label class="casilla"><input type="radio" name="tipoCarga" value="permanentes"> Variables permanentes y préstamos en cuotas</label>
+            <p class="texto-suave" id="ayudaTipo"></p>
+        </fieldset>
+
+        <p id="mensajeError" role="alert"></p>
+        <p id="mensajeInfo" role="status"></p>
+
+        <div class="rejilla rejilla-ancha">
+            <section class="tarjeta paso-carga">
+                <h2>1. Descarga la plantilla</h2>
+                <p class="texto-suave">Una fila por trabajador y cambio. Las columnas con opciones tienen lista desplegable, y las hojas «Valores válidos» y «Cómo llenar» te guían. Al terminar, con la primera hoja a la vista, usa Guardar como → CSV UTF-8.</p>
+                <button type="button" class="secundario" id="btnPlantilla">Descargar plantilla (Excel)</button>
+                <button type="button" class="enlace" id="btnPlantillaCsv">o solo los títulos en CSV</button>
+            </section>
+            <section class="tarjeta paso-carga">
+                <h2>2. Sube la planilla</h2>
+                <p class="texto-suave">El sistema revisa todas las filas, incluido que nada alcance meses ya cerrados, y te muestra cómo quedará cada una antes de cargar.</p>
+                <input type="file" id="archivo" accept=".csv,text/csv" class="oculto-accesible">
+                <div class="subir-archivo">
+                    <label for="archivo" class="boton secundario">Elegir planilla (CSV)</label>
+                    <span id="nombreArchivo" class="texto-suave">Ningún archivo elegido</span>
+                </div>
+                <button type="button" id="btnRevisar" disabled>Subir y revisar</button>
+            </section>
+        </div>
+
+        <details class="tarjeta">
+            <summary>Cómo llenar cada columna</summary>
+            <div id="tablaColumnas"></div>
+        </details>
+
+        <details class="tarjeta">
+            <summary>Valores válidos de cada columna</summary>
+            <p class="texto-suave">Son los mismos de la hoja «Valores válidos» de la plantilla. No importan mayúsculas ni tildes; el concepto también se acepta por su código.</p>
+            <div id="tablaValores"></div>
+        </details>
+
+        <section class="tarjeta" id="panelRevision" hidden>
+            <div class="encabezado-seccion">
+                <h2>3. Revisión</h2>
+                <button type="button" id="btnConfirmar" hidden>Registrar</button>
+            </div>
+            <p id="resumenRevision"></p>
+            <div id="tablaRevision"></div>
+        </section>
+    </main>
+
+    <script src="js/api.js"></script>
+    <script src="js/layout.js"></script>
+    <script src="js/avisos.js"></script>
+    <script src="js/componentes.js"></script>
+    <script src="js/importar-condiciones.js"></script>
+</body>
+
+</html>

@@ -228,7 +228,8 @@ function registrarAlTerminar(req, res, usuario, empresasPermitidas) {
         return jsonAntes(cuerpo)
     }
     res.on("finish", () => {
-        if (res.statusCode >= 400) {
+        // Una carga masiva solo revisada (sin confirmar) no cambia nada: no se registra.
+        if (res.statusCode >= 400 || respuesta?.confirmado === false) {
             return
         }
         const elegida = Number(req.get("x-empresa"))
