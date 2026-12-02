@@ -28,4 +28,10 @@ router.get("/comparacion", async (req, res) => {
 })
 router.get("/comparacion/excel", async (req, res) => enviarExcel(res, servicio.excelComparacion(req.query ?? {}, req.empresasPermitidas, req.usuario.id)))
 
+// Paquete BA: auditoría (ADMIN y JEFE_RRHH).
+router.get("/auditoria", async (req, res) => {
+    res.status(200).json(await servicio.informeAuditoria(req.query ?? {}, req.empresasPermitidas, req.usuario.id))
+})
+router.get("/auditoria/excel", async (req, res) => enviarExcel(res, servicio.excelAuditoria(req.query ?? {}, req.empresasPermitidas, req.usuario.id)))
+
 module.exports = router

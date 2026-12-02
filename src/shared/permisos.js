@@ -33,7 +33,9 @@ const PERMISOS = {
     // Paquete AQ: marcar o quitar el rol privado de un contrato.
     MARCAR_ROL_PRIVADO: ["ADMIN", "JEFE_RRHH"],
     // Paquete AR: crear y editar los centros de costo (asignarlos a un trabajador: GESTIONAR_FICHAS).
-    GESTIONAR_CENTROS_COSTO: ["ADMIN", "JEFE_RRHH"]
+    GESTIONAR_CENTROS_COSTO: ["ADMIN", "JEFE_RRHH"],
+    // Paquete BA: informe de auditoría.
+    VER_AUDITORIA: ["ADMIN", "JEFE_RRHH"]
 }
 
 async function exigirRol(usuarioId, empresaId, rolesPermitidos) {

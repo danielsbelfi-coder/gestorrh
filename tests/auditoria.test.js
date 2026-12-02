@@ -1,0 +1,27 @@
+const test = require("node:test")
+const assert = require("node:assert/strict")
+const { describirAccion, trabajadorDe, motivoDe } = require("../src/informes/auditoria.js")
+
+test("auditoría: describe la acción desde la ruta", () => {
+    assert.deepEqual(describirAccion("PATCH", "/api/contratos/5/firmar"), { accion: "Firmar: contrato", entidad: "Contrato", entidad_id: 5 })
+    assert.deepEqual(describirAccion("PATCH", "/api/contratos/5/anexos/12/anular"), { accion: "Anular: anexo", entidad: "Anexo", entidad_id: 12 })
+    assert.deepEqual(describirAccion("PATCH", "/api/contratos/5/rol-privado"), { accion: "Cambiar: rol privado", entidad: "Rol privado", entidad_id: 5 })
+    assert.deepEqual(describirAccion("POST", "/api/periodos-remuneracion/2/liquidaciones/44/emitir?x=1"), { accion: "Emitir: liquidación", entidad: "Liquidación", entidad_id: 44 })
+    assert.deepEqual(describirAccion("POST", "/api/periodos-remuneracion/2/liquidaciones"), { accion: "Calcular: liquidación", entidad: "Liquidación", entidad_id: null })
+    assert.deepEqual(describirAccion("PATCH", "/api/periodos-remuneracion/2/cerrar"), { accion: "Cerrar: periodo", entidad: "Periodo", entidad_id: 2 })
+    assert.deepEqual(describirAccion("DELETE", "/api/variables/9"), { accion: "Eliminar: variable del mes", entidad: "Variable del mes", entidad_id: 9 })
+    assert.deepEqual(describirAccion("POST", "/api/personas"), { accion: "Crear: persona", entidad: "Persona", entidad_id: null })
+    assert.deepEqual(describirAccion("PUT", "/api/cuenta/usuarios/3/empresas/9/centros-costo"), { accion: "Cambiar: centros de costo que ve el usuario", entidad: "Usuario", entidad_id: 3 })
+    assert.equal(describirAccion("GET", "/api/contratos"), null)
+    assert.equal(describirAccion("POST", "/api/auth/login"), null)
+})
+
+test("auditoría: trabajador y motivo (solo eso del cuerpo)", () => {
+    assert.equal(trabajadorDe({ trabajador_id: "7" }, null), 7)
+    assert.equal(trabajadorDe({}, { Trabajador: { id: 9 } }), 9)
+    assert.equal(trabajadorDe({}, { contrato: { trabajador_id: 3 } }), 3)
+    assert.equal(trabajadorDe({ trabajador_id: "x" }, {}), null)
+    assert.equal(motivoDe({ motivo: "  Error de digitación " }), "Error de digitación")
+    assert.equal(motivoDe({ motivo: "" }), null)
+    assert.equal(motivoDe({ motivo: "x".repeat(600) }).length, 500)
+})

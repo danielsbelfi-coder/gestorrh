@@ -198,6 +198,9 @@ const verificarSesion = async (req, res, next) => {
 
         req.empresasPermitidas = empresasPermitidas
 
+        // Paquete BA: auditoría de toda acción que cambia datos y termina bien.
+        registrarAlTerminar(req, res, usuario, empresasPermitidas)
+
         if (ocultos) {
             return require("../rol_privado.js").contexto.run(ocultos, () => next())
         }
@@ -209,6 +212,45 @@ const verificarSesion = async (req, res, next) => {
             error: "Error interno del servidor"
         })
     }
+}
+
+// Paquete BA: deja un registro de auditoría cuando la respuesta termina bien (< 400). Nunca falla la petición.
+function registrarAlTerminar(req, res, usuario, empresasPermitidas) {
+    const { describirAccion, trabajadorDe, motivoDe } = require("../../informes/auditoria.js")
+    const descripcion = describirAccion(req.method, req.originalUrl)
+    if (!descripcion) {
+        return
+    }
+    let respuesta = null
+    const jsonAntes = res.json.bind(res)
+    res.json = (cuerpo) => {
+        respuesta = cuerpo
+        return jsonAntes(cuerpo)
+    }
+    res.on("finish", () => {
+        if (res.statusCode >= 400) {
+            return
+        }
+        const elegida = Number(req.get("x-empresa"))
+        const deLaRespuesta = Number(respuesta?.empresa_id ?? respuesta?.Trabajador?.empresa_id)
+        const empresa = empresasPermitidas.includes(elegida) ? elegida
+            : empresasPermitidas.includes(deLaRespuesta) ? deLaRespuesta
+                : empresasPermitidas.length === 1 ? empresasPermitidas[0] : null
+        const idRespuesta = /^[1-9]\d*$/.test(String(respuesta?.id ?? "")) ? Number(respuesta.id) : null
+        const { Auditoria } = require("../../informes/auditoria.model.js")
+        Auditoria.create({
+            empresa_id: empresa,
+            usuario_id: usuario.id,
+            metodo: req.method,
+            ruta: String(req.originalUrl).split("?")[0].slice(0, 300),
+            accion: descripcion.accion.slice(0, 150),
+            entidad: descripcion.entidad.slice(0, 60),
+            entidad_id: descripcion.entidad_id ?? idRespuesta,
+            trabajador_id: trabajadorDe(req.body, respuesta),
+            motivo: motivoDe(req.body),
+            estado_http: res.statusCode
+        }).catch((error) => console.error("No se pudo registrar la auditoría:", error.message))
+    })
 }
 
 module.exports = verificarSesion

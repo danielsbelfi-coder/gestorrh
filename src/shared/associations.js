@@ -5,6 +5,7 @@ const { ContratoAnexo } = require("../contratos/contrato_anexo.model");
 const { Cargo } = require("../empresas/cargo.model");
 const { Sucursal } = require("../empresas/sucursal.model.js");
 const { CentroCosto, CentroCostoTrabajador, UsuarioCentroCosto } = require("../empresas/centro_costo.model.js");
+const { Auditoria } = require("../informes/auditoria.model.js");
 const { Empresa } = require("../empresas/empresa.model");
 const { Persona } = require("../trabajadores/persona.model");
 const { Trabajador } = require("../trabajadores/trabajador.model");
@@ -425,6 +426,7 @@ module.exports = {
     CentroCosto,
     CentroCostoTrabajador,
     UsuarioCentroCosto,
+    Auditoria,
     ContratoTrabajo,
     ContratoAnexo,
     Usuario,

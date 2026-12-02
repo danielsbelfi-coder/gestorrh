@@ -79,6 +79,11 @@ function gruposDelMenu(usuario) {
     return gruposDeEmpresa(usuario, true, empresa)
 }
 
+// Paquete BA: ¿es ADMIN o JEFE_RRHH en alguna de sus empresas (o administrador de la cuenta)?
+function usuarioEsJefatura(usuario) {
+    return usuario?.es_admin_cuenta === true || Object.values(usuario?.roles_empresas ?? {}).some((rol) => rol === "ADMIN" || rol === "JEFE_RRHH")
+}
+
 // Menú de trabajo con una empresa. Para soporte (con acceso autorizado) no incluye Inicio ni la administración de la cuenta.
 function gruposDeEmpresa(usuario, conInicio, empresa = [["empresas.html", "Empresas", "empresas"]]) {
     return [
@@ -125,7 +130,9 @@ function gruposDeEmpresa(usuario, conInicio, empresa = [["empresas.html", "Empre
                 ["informe-costo.html", "Costo por centro", "consumo"],
                 ["informe-ausentismo.html", "Ausentismo", "licencias"],
                 ["informe-vacaciones.html", "Saldos de vacaciones", "vacaciones"],
-                ["informe-comparacion.html", "Comparación entre periodos", "periodos"]
+                ["informe-comparacion.html", "Comparación entre periodos", "periodos"],
+                // Paquete BA: la auditoría solo para quien es ADMIN o JEFE_RRHH en alguna empresa.
+                ...(usuarioEsJefatura(usuario) ? [["informe-auditoria.html", "Auditoría", "clave"]] : [])
             ]
         },
         ...(conInicio ? [{ titulo: "Parámetros", enlaces: [["parametros.html", "Parámetros legales", "parametros"], ["feriados.html", "Feriados", "feriados"]] }] : [])

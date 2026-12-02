@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GestorRH - Auditoría</title>
+    <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="css/app.css">
+</head>
+
+<body>
+    <body>
+    <main class="contenido" data-empresa data-titulo="Auditoría">
+        <div class="encabezado-pagina">
+            <div>
+                <h1>Auditoría</h1>
+                <p>Quién hizo qué y cuándo: cada acción que cambia datos (crear, modificar, aprobar, firmar, emitir, pagar, anular, eliminar, cerrar o reabrir) queda registrada con el usuario, la fecha y hora, sobre qué trabajador y el motivo cuando lo hay. Antes de existir este registro, se muestra el historial que ya guardaba el sistema (eliminaciones, reaperturas y anexos). Solo para ADMIN y JEFE_RRHH.</p>
+            </div>
+        </div>
+        <p id="mensajeError" role="alert"></p>
+        <p id="mensajeInfo" role="status"></p>
+
+        <section class="tarjeta barra-acciones">
+            <div class="acciones-grupo">
+                <label>Desde<input type="date" id="desde"></label>
+                <label>Hasta<input type="date" id="hasta"></label>
+                <label>Usuario<select id="usuario"><option value="">Todos</option></select></label>
+                <button type="button" id="btnVer">Ver</button>
+                <button type="button" class="secundario" id="btnExcel">Descargar Excel</button>
+            </div>
+        </section>
+
+        <div id="tablaAuditoria"></div>
+    </main>
+
+    <script src="js/api.js"></script>
+    <script src="js/layout.js"></script>
+    <script src="js/avisos.js"></script>
+    <script src="js/componentes.js"></script>
+    <script src="js/informe-auditoria.js"></script>
+</body>
+
+</html>

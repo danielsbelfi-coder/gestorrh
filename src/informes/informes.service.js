@@ -230,4 +230,110 @@ async function excelComparacion(consulta, empresasPermitidas, usuarioId) {
     return { archivo: await crearXlsx(hojas), nombre: `comparacion-${r.anterior.anio}-${String(r.anterior.mes).padStart(2, "0")}-vs-${r.actual.anio}-${String(r.actual.mes).padStart(2, "0")}.xlsx` }
 }
 
-module.exports = { informeAusentismo, excelAusentismo, informeVacaciones, excelVacaciones, informeComparacion, excelComparacion }
+// ---------- Paquete BA: auditoría ----------
+// Registro de auditoría (desde que existe) + historial anterior que ya guardaba el sistema: liquidaciones y finiquitos
+// eliminados, reaperturas de periodo y firmas y anulaciones de anexos. El historial anterior solo se agrega hasta el
+// primer registro de auditoría de la empresa (después, esas acciones ya están en el registro).
+
+const MAXIMO_AUDITORIA = 3000
+
+async function informeAuditoria({ empresa_id, desde, hasta, usuario_id, trabajador_id, texto }, empresasPermitidas, usuarioId) {
+    const empresaId = Number(empresa_id)
+    if (!Number.isInteger(empresaId) || !empresasPermitidas.includes(empresaId)) {
+        throw new NotFoundError("Empresa no encontrada")
+    }
+    await exigirRol(usuarioId, empresaId, PERMISOS.VER_AUDITORIA)
+    for (const fecha of [desde, hasta]) {
+        if (fecha && !esFechaValida(String(fecha))) throw new ValidationError("Fechas inválidas (AAAA-MM-DD)")
+    }
+    const { Auditoria, Usuario, LiquidacionEliminada, FiniquitoEliminado, PeriodoReapertura, ContratoAnexo, ContratoTrabajo } = require("../shared/associations.js")
+    const inicio = desde ? new Date(`${desde}T00:00:00-03:00`) : new Date("2000-01-01T00:00:00Z")
+    const fin = hasta ? new Date(`${hasta}T23:59:59.999-03:00`) : new Date("2999-01-01T00:00:00Z")
+    const enRango = { [Op.between]: [inicio, fin] }
+
+    const registros = await Auditoria.findAll({ where: { empresa_id: empresaId, createdAt: enRango }, order: [["createdAt", "DESC"]], limit: MAXIMO_AUDITORIA + 1 })
+    const primero = await Auditoria.min("createdAt", { where: { empresa_id: empresaId } })
+    const corte = primero ? new Date(primero) : null
+    const antesDelRegistro = (fecha) => fecha && (!corte || new Date(fecha) < corte) && new Date(fecha) >= inicio && new Date(fecha) <= fin
+
+    const eventos = registros.map((r) => ({ fecha: r.createdAt, usuario_id: r.usuario_id, accion: r.accion, entidad: r.entidad, entidad_id: r.entidad_id, trabajador_id: r.trabajador_id, motivo: r.motivo, ruta: `${r.metodo} ${r.ruta}`, origen: "registro" }))
+
+    // Historial anterior.
+    const trabajadoresEmpresa = await Trabajador.findAll({ where: { empresa_id: empresaId }, attributes: ["id"] })
+    const idsTrabajadores = trabajadoresEmpresa.map((t) => t.id)
+    if (idsTrabajadores.length > 0) {
+        for (const l of await LiquidacionEliminada.findAll({ where: { trabajador_id: { [Op.in]: idsTrabajadores } } })) {
+            if (antesDelRegistro(l.createdAt)) eventos.push({ fecha: l.createdAt, usuario_id: l.usuario_id, accion: "Eliminar: liquidación", entidad: "Liquidación", entidad_id: null, trabajador_id: l.trabajador_id, motivo: l.motivo, ruta: "", origen: "historial" })
+        }
+        for (const f of await FiniquitoEliminado.findAll({ where: { trabajador_id: { [Op.in]: idsTrabajadores } } })) {
+            if (antesDelRegistro(f.createdAt)) eventos.push({ fecha: f.createdAt, usuario_id: f.usuario_id, accion: f.quito_termino ? "Quitar el término: finiquito" : "Eliminar: finiquito", entidad: "Finiquito", entidad_id: f.finiquito_id, trabajador_id: f.trabajador_id, motivo: f.motivo, ruta: "", origen: "historial" })
+        }
+        const contratos = await ContratoTrabajo.findAll({ where: { trabajador_id: { [Op.in]: idsTrabajadores } }, attributes: ["id", "trabajador_id"] })
+        const trabajadorDelContrato = new Map(contratos.map((c) => [c.id, c.trabajador_id]))
+        if (contratos.length > 0) {
+            for (const a of await ContratoAnexo.unscoped().findAll({ where: { contrato_id: { [Op.in]: contratos.map((c) => c.id) } } })) {
+                const trabajador = trabajadorDelContrato.get(a.contrato_id)
+                if (a.estado_firma === "firmado" && a.usuario_firmo_id && antesDelRegistro(a.updatedAt) && !a.fecha_anulacion) {
+                    eventos.push({ fecha: a.updatedAt, usuario_id: a.usuario_firmo_id, accion: "Firmar: anexo", entidad: "Anexo", entidad_id: a.id, trabajador_id: trabajador, motivo: null, ruta: "", origen: "historial" })
+                }
+                if (a.fecha_anulacion && antesDelRegistro(`${a.fecha_anulacion}T12:00:00-03:00`)) {
+                    eventos.push({ fecha: new Date(`${a.fecha_anulacion}T12:00:00-03:00`), usuario_id: a.usuario_anulo_id, accion: "Anular: anexo", entidad: "Anexo", entidad_id: a.id, trabajador_id: trabajador, motivo: a.motivo_anulacion, ruta: "", origen: "historial" })
+                }
+            }
+        }
+    }
+    const periodos = await PeriodoRemuneracion.findAll({ where: { empresa_id: empresaId }, attributes: ["id"] })
+    if (periodos.length > 0) {
+        for (const r of await PeriodoReapertura.findAll({ where: { periodo_id: { [Op.in]: periodos.map((p) => p.id) } } })) {
+            if (antesDelRegistro(r.createdAt)) eventos.push({ fecha: r.createdAt, usuario_id: r.usuario_id, accion: "Reabrir: periodo", entidad: "Periodo", entidad_id: r.periodo_id, trabajador_id: null, motivo: r.motivo, ruta: "", origen: "historial" })
+        }
+    }
+
+    // Nombres de usuarios y trabajadores.
+    const usuarios = new Map((await Usuario.findAll({ where: { id: { [Op.in]: [...new Set(eventos.map((e) => e.usuario_id).filter(Boolean))] } }, attributes: ["id", "nombre", "email"] })).map((u) => [u.id, u]))
+    const conTrabajador = [...new Set(eventos.map((e) => e.trabajador_id).filter(Boolean))]
+    const personas = new Map((conTrabajador.length ? await Trabajador.findAll({ where: { id: { [Op.in]: conTrabajador } }, include: [{ model: Persona, attributes: ["nombres", "apellido_paterno", "apellido_materno", "rut", "dv"] }] }) : []).map((t) => [t.id, t.Persona]))
+    // Trabajadores ocultos para quien consulta (rol privado): sus eventos no se muestran.
+    const visibles = new Set(personas.keys())
+
+    const buscado = String(texto ?? "").trim().toLowerCase()
+    let lista = eventos
+        .filter((e) => !e.trabajador_id || visibles.has(e.trabajador_id))
+        .map((e) => ({
+            ...e,
+            usuario: usuarios.get(e.usuario_id)?.nombre ?? (e.usuario_id ? `Usuario ${e.usuario_id}` : "—"),
+            correo: usuarios.get(e.usuario_id)?.email ?? "",
+            trabajador: e.trabajador_id ? nombreDe(personas.get(e.trabajador_id)) : "",
+            rut: e.trabajador_id ? rutDe(personas.get(e.trabajador_id)) : ""
+        }))
+        .filter((e) => !usuario_id || String(e.usuario_id) === String(usuario_id))
+        .filter((e) => !trabajador_id || String(e.trabajador_id) === String(trabajador_id))
+        .filter((e) => !buscado || `${e.accion} ${e.usuario} ${e.trabajador} ${e.rut} ${e.motivo ?? ""}`.toLowerCase().includes(buscado))
+        .sort((a, b) => new Date(b.fecha) - new Date(a.fecha))
+    const truncado = lista.length > MAXIMO_AUDITORIA
+    lista = lista.slice(0, MAXIMO_AUDITORIA)
+    const usuariosLista = [...new Map(lista.filter((e) => e.usuario_id).map((e) => [e.usuario_id, { id: e.usuario_id, nombre: e.usuario }])).values()]
+    return {
+        eventos: lista,
+        usuarios: usuariosLista,
+        desdeRegistro: corte,
+        avisos: [
+            ...(truncado ? [`Se muestran los ${MAXIMO_AUDITORIA} más recientes: acota las fechas o los filtros`] : []),
+            ...(corte ? [] : ["El registro de auditoría empieza con esta versión: antes solo hay historial de eliminaciones, reaperturas y anexos"])
+        ]
+    }
+}
+
+async function excelAuditoria(consulta, empresasPermitidas, usuarioId) {
+    const r = await informeAuditoria(consulta, empresasPermitidas, usuarioId)
+    const fecha = (f) => new Intl.DateTimeFormat("es-CL", { timeZone: "America/Santiago", dateStyle: "short", timeStyle: "medium" }).format(new Date(f))
+    const filas = [["Fecha y hora", "Usuario", "Correo", "Acción", "Referencia", "Trabajador", "RUT", "Motivo", "Origen", "Ruta"]]
+    for (const e of r.eventos) {
+        filas.push([fecha(e.fecha), e.usuario, e.correo, e.accion, e.entidad_id ? `${e.entidad} #${e.entidad_id}` : e.entidad, e.trabajador, e.rut, e.motivo ?? "", e.origen === "registro" ? "Registro" : "Historial anterior", e.ruta])
+    }
+    const hojas = [{ nombre: "Auditoría", filas, anchos: [19, 24, 26, 36, 22, 28, 13, 40, 16, 40] }]
+    if (r.avisos.length) hojas.push({ nombre: "Avisos", filas: [["Aviso"], ...r.avisos.map((a) => [a])], anchos: [90] })
+    return { archivo: await crearXlsx(hojas), nombre: `auditoria-${consulta.desde || "inicio"}-a-${consulta.hasta || "hoy"}.xlsx` }
+}
+
+module.exports = { informeAusentismo, excelAusentismo, informeVacaciones, excelVacaciones, informeComparacion, excelComparacion, informeAuditoria, excelAuditoria }
