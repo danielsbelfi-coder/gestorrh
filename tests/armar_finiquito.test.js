@@ -52,3 +52,8 @@ test("finiquito por renuncia: solo feriado, sin filas en cero; un borrador lo in
     assert.deepStrictEqual(documento.tabla.descuentos, [])
     assert.match(documento.primero, /Art\. 159 N° 2: Renuncia del trabajador/)
 })
+// Paquete BH: centro de costo en la cláusula PRIMERO, solo si tiene uno.
+test("finiquito: centro de costo al término en la cláusula primera", () => {
+    assert.doesNotMatch(armarFiniquito(entrada).primero, /centro de costo/)
+    assert.match(armarFiniquito({ ...entrada, centroCosto: "R1 - Ruta norte" }).primero, /en calidad de Analista, asignado al centro de costo R1 - Ruta norte, en Oficina central,/)
+})

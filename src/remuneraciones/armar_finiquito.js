@@ -3,7 +3,7 @@ const { formatearRut } = require("../shared/rut.js")
 const { fechaEnTexto } = require("../shared/fechas.js")
 const { CAUSALES } = require("../shared/causales_termino.js")
 
-function armarFiniquito({ finiquito, empresa, cargo, lugarServicios }) {
+function armarFiniquito({ finiquito, empresa, cargo, lugarServicios, centroCosto = null }) {
     const persona = finiquito.Trabajador.Persona
     const detalle = finiquito.detalle_calculo
     const nombre = [persona.nombres, persona.apellido_paterno, persona.apellido_materno].filter(Boolean).join(" ")
@@ -42,7 +42,7 @@ function armarFiniquito({ finiquito, empresa, cargo, lugarServicios }) {
         borrador: finiquito.estado === "calculado",
         lugarFecha: `En ${finiquito.lugar} a ${fechaEnTexto(finiquito.fecha_finiquito)}`,
         introduccion: `Entre ${empresa.razon_social}, RUT ${rutEmpresa}, "Empleador", con domicilio en ${empresa.direccion}, y don(ña) ${nombre}, "Trabajador", cédula de identidad N° ${rutTrabajador}, se acuerda el siguiente finiquito:`,
-        primero: `PRIMERO: ${nombre} declara haber prestado servicios a ${empresa.razon_social} en calidad de ${cargo}, en ${lugarServicios}, desde el ${fechaEnTexto(detalle.fechaIngreso)} hasta el ${fechaEnTexto(detalle.fechaTermino)}, fecha esta última de terminación de sus servicios por la siguiente causal: ${CAUSALES[detalle.causal]}, del Código del Trabajo.`,
+        primero: `PRIMERO: ${nombre} declara haber prestado servicios a ${empresa.razon_social} en calidad de ${cargo}${centroCosto ? `, asignado al centro de costo ${centroCosto}` : ""}, en ${lugarServicios}, desde el ${fechaEnTexto(detalle.fechaIngreso)} hasta el ${fechaEnTexto(detalle.fechaTermino)}, fecha esta última de terminación de sus servicios por la siguiente causal: ${CAUSALES[detalle.causal]}, del Código del Trabajo.`,
         segundo: `SEGUNDO: ${nombre} declara recibir en este acto, a su entera satisfacción, de parte de ${empresa.razon_social}, las sumas que a continuación se indican, por los siguientes conceptos:`,
         tabla: {
             haberes,

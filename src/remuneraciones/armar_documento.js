@@ -22,7 +22,7 @@ function sumar(filas) {
     return filas.reduce((suma, fila) => suma + fila.monto, 0)
 }
 
-function armarDocumento(liquidacion, cargo, { fechaPago = null } = {}) {
+function armarDocumento(liquidacion, cargo, { fechaPago = null, centroCosto = null } = {}) {
     const periodo = liquidacion.PeriodoRemuneracion
     const empresa = periodo.Empresa
     const persona = liquidacion.Trabajador.Persona
@@ -70,6 +70,8 @@ function armarDocumento(liquidacion, cargo, { fechaPago = null } = {}) {
             nombre: [persona.nombres, persona.apellido_paterno, persona.apellido_materno].filter(Boolean).join(" "),
             rut: formatearRut(persona.rut, persona.dv),
             cargo: cargo ? cargo.nombre : "",
+            // Paquete BH: solo si está asignado a un centro de costo.
+            centroCosto: centroCosto ? (centroCosto.codigo ? `${centroCosto.codigo} - ${centroCosto.nombre}` : centroCosto.nombre) : null,
             fechaIngreso: fechaChilena(liquidacion.Trabajador.fecha_ingreso),
             tipoContrato: TIPOS_CONTRATO[liquidacion.snapshot_contrato.tipo_contrato] ?? "",
             // Imponente IPS (paquete AG): en vez de la AFP, la ex-caja y su régimen.

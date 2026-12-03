@@ -521,11 +521,19 @@ async function documentoFiniquito(id, empresasPermitidas) {
     const empresa = await Empresa.findByPk(finiquito.Trabajador.empresa_id)
     const contrato = await contratoDeLaRelacion(ContratoTrabajo, finiquito.trabajador_id, { include: [Cargo] })
 
+    // Paquete BH: centro de costo vigente a la fecha de término, si tiene.
+    const { CentroCostoTrabajador, CentroCosto } = require("../shared/associations.js")
+    const { centroEnFecha } = require("../empresas/centros_costo.js")
+    const historial = await CentroCostoTrabajador.findAll({ where: { trabajador_id: finiquito.trabajador_id }, attributes: ["centro_costo_id", "vigente_desde"] })
+    const centroId = centroEnFecha(historial, String(finiquito.Trabajador.fecha_termino ?? finiquito.detalle_calculo?.fechaTermino).slice(0, 10))
+    const centro = centroId === null ? null : await CentroCosto.findByPk(centroId, { attributes: ["codigo", "nombre"] })
+
     const documento = armarFiniquito({
         finiquito: finiquito.toJSON(),
         empresa,
         cargo: contrato?.Cargo?.nombre ?? "",
-        lugarServicios: contrato?.lugar_prestacion_servicios ?? ""
+        lugarServicios: contrato?.lugar_prestacion_servicios ?? "",
+        centroCosto: centro ? (centro.codigo ? `${centro.codigo} - ${centro.nombre}` : centro.nombre) : null
     })
 
     if (!documento.totalCuadra) {

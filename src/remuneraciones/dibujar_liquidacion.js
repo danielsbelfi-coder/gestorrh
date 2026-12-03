@@ -27,6 +27,7 @@ function datosTrabajador(doc, d) {
     const filas = [
         ["Nombre", t.nombre, "RUT", t.rut],
         ["Cargo", t.cargo, "Fecha de ingreso", t.fechaIngreso],
+        ...(t.centroCosto ? [["Centro de costo", t.centroCosto, "", ""]] : []),
         ["Tipo de contrato", t.tipoContrato, "Sueldo base", pesos(t.sueldoBase)],
         [t.etiquetaPrevision ?? "AFP", t.afp, "Salud", t.salud],
         ["Días trabajados", String(t.diasTrabajados), d.fechaPago ? "Fecha de pago" : "", d.fechaPago ?? ""]

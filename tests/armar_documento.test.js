@@ -44,3 +44,9 @@ test("el atraso va en negativo dentro de los imponibles y cada descuento en su s
 test("si las secciones no cuadran con el líquido guardado, lanza un error", () => {
     assert.throws(() => armarDocumento(liquidacion(999999), null))
 })
+// Paquete BH: centro de costo en la liquidación, solo si está asignado.
+test("la liquidación muestra el centro de costo solo si tiene uno", () => {
+    assert.strictEqual(armarDocumento(liquidacion(380000), null).trabajador.centroCosto, null)
+    assert.strictEqual(armarDocumento(liquidacion(380000), null, { centroCosto: { codigo: "R1", nombre: "Ruta norte" } }).trabajador.centroCosto, "R1 - Ruta norte")
+    assert.strictEqual(armarDocumento(liquidacion(380000), null, { centroCosto: { codigo: null, nombre: "Taller" } }).trabajador.centroCosto, "Taller")
+})
