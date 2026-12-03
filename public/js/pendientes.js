@@ -17,6 +17,11 @@ function fechaCorta(texto) {
     return `${dia}-${mes}-${anio}`
 }
 
+// Fecha de hoy en Chile (AAAA-MM-DD): un aviso con fecha anterior ya venció (por ejemplo, el plazo del finiquito).
+function hoyPendientes() {
+    return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" }).format(new Date())
+}
+
 function porClave(clave) {
     return pendientes.find((item) => item.clave === clave)
 }
@@ -45,7 +50,7 @@ function crearTablaPendientes(conCasillas) {
                     ? `<input type="checkbox" data-clave="${escaparHtml(item.clave)}" aria-label="Seleccionar"${seleccionados.has(item.clave) ? " checked" : ""}>`
                     : ""
             }] : []),
-            { titulo: "Tipo", valor: (item) => item.tipo_texto, html: (item) => `<span class="insignia ${item.tipo === "contrato" || item.tipo === "anexo" ? "info" : "advertencia"}">${escaparHtml(item.tipo_texto)}</span>` },
+            { titulo: "Tipo", valor: (item) => item.tipo_texto, html: (item) => `<span class="insignia ${item.tipo === "contrato" || item.tipo === "anexo" ? "info" : item.aviso ? (item.fecha < hoyPendientes() ? "peligro" : "advertencia") : "advertencia"}">${escaparHtml(item.tipo_texto)}</span>` },
             { titulo: "Empresa", valor: (item) => item.empresa },
             { titulo: "Trabajador", valor: (item) => item.trabajador },
             { titulo: "Detalle", valor: (item) => item.detalle },
@@ -78,11 +83,16 @@ async function cargar() {
     }
 
     const { total, accionables } = resultado.datos
+    const avisos = resultado.datos.avisos ?? 0
+    const porFirmar = total - avisos
+    const textoAvisos = avisos > 0 ? ` ${avisos} plazo${avisos === 1 ? "" : "s"} por vencer (aviso, sin acción: revisa con «Ver»).` : ""
     document.getElementById("resumen").textContent = total === 0
-        ? "No hay nada esperando firma o aprobación."
-        : accionables > 0
-            ? `${total} pendiente${total === 1 ? "" : "s"}; ${accionables} espera${accionables === 1 ? "" : "n"} tu firma o aprobación. Los más antiguos están arriba.`
-            : `${total} pendiente${total === 1 ? "" : "s"}. Esperan la firma o aprobación de la jefatura (ADMIN o JEFE_RRHH).`
+        ? "No hay nada esperando firma o aprobación, ni plazos por vencer."
+        : porFirmar === 0
+            ? textoAvisos.trim()
+            : accionables > 0
+                ? `${porFirmar} pendiente${porFirmar === 1 ? "" : "s"}; ${accionables} espera${accionables === 1 ? "" : "n"} tu firma o aprobación. Los más antiguos están arriba.${textoAvisos}`
+                : `${porFirmar} pendiente${porFirmar === 1 ? "" : "s"}. Esperan la firma o aprobación de la jefatura (ADMIN o JEFE_RRHH).${textoAvisos}`
     document.getElementById("accionesMasivas").hidden = accionables === 0
 
     tabla = crearTablaPendientes(accionables > 0)

@@ -20,7 +20,7 @@ const CAMPOS_EMPRESA = [
     "giro", "codigo_actividad", "direccion", "comuna", "telefono", "email",
     "representante_legal_nombre", "representante_legal_rut", "representante_legal_email",
     "mutualidad_id", "tasa_adicional_mutual", "ccaf", "ccaf_agencia", "ccaf_numero_socio", "es_agricola",
-    "regla_fecha_pago", "dia_pago"
+    "regla_fecha_pago", "dia_pago", "dias_aviso_plazos"
 ]
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -104,6 +104,10 @@ function validarDatosEmpresa(entrada) {
 
     if ("es_agricola" in datos && typeof datos.es_agricola !== "boolean") {
         errores.push("«Empresa agrícola» debe ser sí o no")
+    }
+
+    if ("dias_aviso_plazos" in datos && !(Number.isInteger(datos.dias_aviso_plazos) && datos.dias_aviso_plazos >= 1 && datos.dias_aviso_plazos <= 30)) {
+        errores.push("Los días de aviso de los plazos deben ser un número entero entre 1 y 30")
     }
 
     if (datos.ccaf !== undefined && datos.ccaf !== null && CCAF[datos.ccaf] === undefined) {

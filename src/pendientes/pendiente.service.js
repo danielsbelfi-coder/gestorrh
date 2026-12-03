@@ -2,10 +2,11 @@
 const { Op } = require("sequelize")
 const {
     ContratoTrabajo, ContratoAnexo, Asistencia, AsistenciaCorreccion, VariablePeriodo, ResumenAsistencia, Liquidacion, Finiquito,
-    PeriodoRemuneracion, Trabajador, Persona, Empresa, ConceptoRemuneracion, UsuarioEmpresaRol, Rol, Vacacion
+    PeriodoRemuneracion, Trabajador, Persona, Empresa, ConceptoRemuneracion, UsuarioEmpresaRol, Rol, Vacacion, LicenciaMedica
 } = require("../shared/associations.js")
 const { PERMISOS, ROLES_ASIGNABLES } = require("../shared/permisos.js")
 const armar = require("./armar_pendientes.js")
+const { Feriado } = require("../calendario/feriado.model.js")
 
 const PERSONA = { model: Persona, attributes: ["nombres", "apellido_paterno", "apellido_materno"] }
 const EMPRESA = { model: Empresa, attributes: ["razon_social", "nombre_fantasia"] }
@@ -81,6 +82,67 @@ async function plazosVencidos(empresas) {
     return abiertos.filter((c) => !conAnexo.has(c.id))
 }
 
+// Paquete BE: avisos de plazos por vencer, con los días de anticipación de cada empresa (dias_aviso_plazos).
+async function avisosDePlazos(empresas) {
+    const plazos = require("./plazos.js")
+    const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" }).format(new Date())
+    const diasDe = new Map((await Empresa.findAll({ where: { id: empresas }, attributes: ["id", "dias_aviso_plazos"] }))
+        .map((e) => [e.id, e.dias_aviso_plazos ?? 5]))
+    const maximo = Math.max(0, ...diasDe.values())
+    const tope = plazos.sumarDias(hoy, maximo)
+    const enAviso = (trabajador, fecha) => plazos.dentroDelAviso(hoy, String(fecha).slice(0, 10), diasDe.get(trabajador.empresa_id) ?? 5)
+    const sigueVigente = (trabajador, fecha) => trabajador.estado !== "postulante" && (trabajador.fecha_termino === null || trabajador.fecha_termino > String(fecha).slice(0, 10))
+    const conDatos = { ...trabajadorDe(empresas), attributes: ["id", "empresa_id", "fecha_termino", "estado"] }
+
+    const [contratos, licencias, vacaciones, terminados] = await Promise.all([
+        ContratoTrabajo.findAll({ where: { estado: "vigente", tipo_contrato: "plazo_fijo", fecha_termino: { [Op.between]: [hoy, tope] } }, include: [conDatos] }),
+        LicenciaMedica.findAll({ where: { fecha_termino: { [Op.gte]: hoy } }, include: [conDatos] }),
+        Vacacion.findAll({ where: { estado: "aprobada", hasta: { [Op.gte]: hoy } }, include: [conDatos] }),
+        Trabajador.findAll({
+            where: { empresa_id: { [Op.in]: empresas }, fecha_termino: { [Op.between]: [plazos.sumarDias(hoy, -plazos.DIAS_ATRAS_FINIQUITO), tope] } },
+            attributes: ["id", "empresa_id", "fecha_termino", "estado"],
+            include: [PERSONA, EMPRESA, { model: Finiquito, attributes: ["estado"], required: false }]
+        })
+    ])
+
+    // Plazos fijos: sin término registrado ni anexo de renovación o conversión pendiente.
+    const porVencer = contratos.filter((c) => sigueVigente(c.Trabajador, c.fecha_termino) && enAviso(c.Trabajador, c.fecha_termino))
+    const anexos = porVencer.length === 0 ? [] : await ContratoAnexo.findAll({
+        where: { contrato_id: porVencer.map((c) => c.id), campo_modificado: ["fecha_termino", "tipo_contrato"] },
+        attributes: ["contrato_id", "campo_modificado", "estado_firma"]
+    })
+    const conPendiente = new Set(anexos.filter((a) => a.estado_firma === "pendiente").map((a) => a.contrato_id))
+    const renovaciones = (id) => anexos.filter((a) => a.contrato_id === id && a.campo_modificado === "fecha_termino" && a.estado_firma !== "pendiente").length
+
+    // Licencias y vacaciones: solo el fin del último tramo seguido, si la relación sigue después de ese día.
+    const licenciasFinales = plazos.soloFinales(licencias)
+        .filter((l) => enAviso(l.Trabajador, l.fecha_termino) && sigueVigente(l.Trabajador, l.fecha_termino))
+    const vacacionesFinales = plazos.soloFinales(vacaciones, "desde", "hasta")
+        .filter((v) => enAviso(v.Trabajador, v.hasta) && sigueVigente(v.Trabajador, v.hasta))
+
+    // Finiquitos: 10 días hábiles desde el término, mientras no se registre el pago.
+    const porPagar = terminados.filter((t) => t.estado !== "postulante" && t.Finiquito?.estado !== "pagado")
+    const avisosFiniquito = []
+    if (porPagar.length > 0) {
+        const desde = porPagar.map((t) => t.fecha_termino).sort()[0]
+        const feriados = await Feriado.findAll({ where: { fecha: { [Op.between]: [desde, plazos.sumarDias(tope, 30)] }, alcance: "nacional" }, attributes: ["fecha"] })
+        const nacionales = new Set(feriados.map((f) => String(f.fecha).slice(0, 10)))
+        for (const t of porPagar) {
+            const plazo = plazos.plazoFiniquito(t.fecha_termino, nacionales)
+            if (plazo <= plazos.sumarDias(hoy, diasDe.get(t.empresa_id) ?? 5)) {
+                avisosFiniquito.push(armar.deFiniquitoPorPagar(t, plazo, hoy, t.Finiquito?.estado ?? "sin"))
+            }
+        }
+    }
+
+    return [
+        ...porVencer.filter((c) => !conPendiente.has(c.id)).map((c) => armar.dePlazoPorVencer(c, hoy, renovaciones(c.id))),
+        ...licenciasFinales.map((l) => armar.deLicenciaPorTerminar(l, hoy)),
+        ...vacacionesFinales.map((v) => armar.deVacacionPorTerminar(v, hoy)),
+        ...avisosFiniquito
+    ]
+}
+
 async function rolesPorEmpresa(usuarioId) {
     const vinculos = await UsuarioEmpresaRol.findAll({
         where: { usuario_id: usuarioId, estado: "activo" },
@@ -95,7 +157,7 @@ async function listarPendientes(usuario, empresasPermitidas) {
         return { items: [], total: 0, accionables: 0 }
     }
 
-    const [contratos, anexos, marcas, correcciones, variables, resumenes, cerrados, roles, saldos, finiquitos, vencidos, vacaciones] = await Promise.all([
+    const [contratos, anexos, marcas, correcciones, variables, resumenes, cerrados, roles, saldos, finiquitos, vencidos, vacaciones, avisos] = await Promise.all([
         ContratoTrabajo.findAll({ where: { estado_firma: "pendiente", estado: "vigente" }, include: [trabajadorDe(empresas)] }),
         ContratoAnexo.findAll({
             where: { estado_firma: "pendiente" },
@@ -116,7 +178,8 @@ async function listarPendientes(usuario, empresasPermitidas) {
         saldosDesactualizados(empresas),
         finiquitosDesactualizados(empresas),
         plazosVencidos(empresas),
-        Vacacion.findAll({ where: { estado: "pendiente" }, include: [trabajadorDe(empresas)] })
+        Vacacion.findAll({ where: { estado: "pendiente" }, include: [trabajadorDe(empresas)] }),
+        avisosDePlazos(empresas)
     ])
 
     const marcasAbiertas = marcas.filter((marca) => !cerrados.has(`${marca.Trabajador.empresa_id}-${String(marca.fecha).slice(0, 7)}`))
@@ -131,10 +194,11 @@ async function listarPendientes(usuario, empresasPermitidas) {
         ...saldos.map(({ liquidacion, saldo, relacion }) => relacion ? armar.deRelacion(liquidacion) : armar.deSaldo(liquidacion, saldo)),
         ...finiquitos.map(({ finiquito, saldo }) => armar.deFiniquitoSaldo(finiquito, saldo)),
         ...vencidos.map(armar.dePlazoVencido),
-        ...vacaciones.map(armar.deVacacion)
+        ...vacaciones.map(armar.deVacacion),
+        ...avisos
     ]).map((item) => ({ ...item, puede_actuar: armar.puedeActuar(item, roles, PERMISOS) }))
 
-    return { items, total: items.length, accionables: items.filter((item) => item.puede_actuar).length }
+    return { items, total: items.length, accionables: items.filter((item) => item.puede_actuar).length, avisos: items.filter((item) => item.aviso).length }
 }
 
 module.exports = { listarPendientes }

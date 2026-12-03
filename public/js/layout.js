@@ -441,10 +441,12 @@ async function actualizarContadorPendientes() {
         return
     }
     const { total, accionables } = resultado.datos
-    const numero = accionables > 0 ? accionables : total
+    // Paquete BE: los plazos por vencer cuentan para todos (son avisos, sin acción).
+    const propios = accionables + (resultado.datos.avisos ?? 0)
+    const numero = propios > 0 ? propios : total
     contador.textContent = numero > 99 ? "99+" : String(numero)
-    contador.classList.toggle("solo-ver", accionables === 0)
-    contador.title = accionables > 0 ? "Esperan tu firma o aprobación" : "Esperan la firma o aprobación de la jefatura"
+    contador.classList.toggle("solo-ver", propios === 0)
+    contador.title = propios > 0 ? "Esperan tu firma o aprobación, o tienen un plazo por vencer" : "Esperan la firma o aprobación de la jefatura"
     contador.hidden = numero === 0
 }
 

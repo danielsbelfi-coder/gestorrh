@@ -37,5 +37,33 @@ async function cargarPeriodosAbiertos() {
         </table>`
 }
 
+// Paquete BE: avisos de plazos de la empresa elegida (los mismos de Pendientes). Sin avisos, la tarjeta no se muestra.
+async function cargarPlazos() {
+    const tarjeta = document.getElementById("tarjetaPlazos")
+    const resultado = await llamarApi("/api/pendientes")
+    const avisos = resultado.status === 200
+        ? resultado.datos.items.filter((item) => item.aviso && String(item.empresa_id) === String(empresaActual()))
+        : []
+    tarjeta.hidden = avisos.length === 0
+    if (avisos.length === 0) {
+        return
+    }
+    const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" }).format(new Date())
+    document.getElementById("plazosPorVencer").innerHTML = `
+        <table>
+            <thead><tr><th>Fecha</th><th>Tipo</th><th>Trabajador</th><th>Detalle</th><th></th></tr></thead>
+            <tbody>${avisos.map((item) => `
+                <tr>
+                    <td class="sin-corte">${escaparHtml(String(item.fecha).slice(0, 10).split("-").reverse().join("-"))}</td>
+                    <td><span class="insignia ${item.fecha < hoy ? "peligro" : "advertencia"}">${escaparHtml(item.tipo_texto)}</span></td>
+                    <td>${escaparHtml(item.trabajador)}</td>
+                    <td class="celda-larga">${escaparHtml(item.detalle)}</td>
+                    <td class="numero"><a class="boton chico secundario" href="${escaparHtml(item.enlace)}">Ver</a></td>
+                </tr>`).join("")}
+            </tbody>
+        </table>`
+}
+
 document.addEventListener("usuario-listo", (evento) => saludar(evento.detail))
 document.addEventListener("empresa-lista", cargarPeriodosAbiertos)
+document.addEventListener("empresa-lista", cargarPlazos)

@@ -13,7 +13,11 @@ const TIPOS = {
     finiquito_saldo: "Finiquito con saldo desactualizado",
     relacion: "Liquidación con otra relación del mes cambiada",
     plazo_vencido: "Plazo fijo vencido",
-    vacacion: "Vacaciones por aprobar"
+    vacacion: "Vacaciones por aprobar",
+    plazo_por_vencer: "Plazo fijo por vencer",
+    licencia_por_terminar: "Licencia por terminar",
+    vacacion_por_terminar: "Vacaciones por terminar",
+    finiquito_por_pagar: "Plazo del finiquito"
 }
 
 const TIPO_CONTRATO = { indefinido: "Indefinido", plazo_fijo: "Plazo fijo", obra_faena: "Obra o faena" }
@@ -227,9 +231,58 @@ function deVacacion(vacacion) {
     })
 }
 
+// ---------- Paquete BE: avisos de plazos (sin acción; ver plazos.js) ----------
+const plazos = require("./plazos.js")
+
+function aviso(tipo, id, trabajador, extra) {
+    return { ...base(tipo, id, trabajador, extra), aviso: true, accion: null, permiso: null }
+}
+
+// renovaciones: anexos de fecha de término ya firmados del contrato.
+function dePlazoPorVencer(contrato, hoy, renovaciones = 0) {
+    const trabajador = contrato.Trabajador
+    return aviso("plazo_por_vencer", contrato.id, trabajador, {
+        detalle: plazos.textoPlazoFijo(contrato.fecha_termino, hoy, renovaciones),
+        fecha: contrato.fecha_termino,
+        enlace: enlace("trabajador.html", { id: trabajador.id, empresa: trabajador.empresa_id })
+    })
+}
+
+function deLicenciaPorTerminar(licencia, hoy) {
+    const trabajador = licencia.Trabajador
+    const fin = String(licencia.fecha_termino).slice(0, 10)
+    return aviso("licencia_por_terminar", licencia.id, trabajador, {
+        detalle: `Su licencia médica termina el ${fechaCorta(fin)} (${plazos.cuandoEs(hoy, fin)}): vuelve el ${fechaCorta(plazos.sumarDias(fin, 1))} si no la extienden`,
+        fecha: fin,
+        enlace: enlace("licencias.html", { buscar: nombrePersona(trabajador.Persona), empresa: trabajador.empresa_id })
+    })
+}
+
+function deVacacionPorTerminar(vacacion, hoy) {
+    const trabajador = vacacion.Trabajador
+    const fin = String(vacacion.hasta).slice(0, 10)
+    return aviso("vacacion_por_terminar", vacacion.id, trabajador, {
+        detalle: `Sus vacaciones (desde el ${fechaCorta(vacacion.desde)}) terminan el ${fechaCorta(fin)} (${plazos.cuandoEs(hoy, fin)})`,
+        fecha: fin,
+        enlace: enlace("vacaciones.html", { buscar: nombrePersona(trabajador.Persona), empresa: trabajador.empresa_id })
+    })
+}
+
+// estado: "sin" (no hay finiquito), "calculado" o "emitido".
+function deFiniquitoPorPagar(trabajador, plazo, hoy, estado) {
+    return aviso("finiquito_por_pagar", trabajador.id, trabajador, {
+        detalle: plazos.textoFiniquito(trabajador.fecha_termino, plazo, hoy, estado),
+        fecha: plazo,
+        enlace: enlace("finiquitos.html", { buscar: nombrePersona(trabajador.Persona), empresa: trabajador.empresa_id })
+    })
+}
+
 // rolesPorEmpresa: { [empresa_id]: "ADMIN" | "JEFE_RRHH" | "RRHH" }. Sin rol en esa empresa (por ejemplo soporte), no actúa.
 // permisos: la matriz PERMISOS de src/shared/permisos.js (se recibe como parámetro para que esta función no toque la base).
 function puedeActuar(item, rolesPorEmpresa, permisos) {
+    if (item.aviso) {
+        return false
+    }
     const rol = rolesPorEmpresa[item.empresa_id]
     return Boolean(rol) && (permisos[item.permiso] ?? []).includes(rol)
 }
@@ -239,4 +292,4 @@ function ordenar(items) {
     return [...items].sort((a, b) => String(a.fecha ?? "").localeCompare(String(b.fecha ?? "")) || a.clave.localeCompare(b.clave))
 }
 
-module.exports = { TIPOS, MOTIVO_SALDO, deContrato, deAnexo, deMarca, deCorreccion, deVariable, deResumen, deSaldo, deRelacion, deFiniquitoSaldo, dePlazoVencido, deVacacion, puedeActuar, ordenar, nombrePersona, fechaCorta }
+module.exports = { TIPOS, MOTIVO_SALDO, deContrato, deAnexo, deMarca, deCorreccion, deVariable, deResumen, deSaldo, deRelacion, deFiniquitoSaldo, dePlazoVencido, deVacacion, dePlazoPorVencer, deLicenciaPorTerminar, deVacacionPorTerminar, deFiniquitoPorPagar, puedeActuar, ordenar, nombrePersona, fechaCorta }

@@ -120,6 +120,12 @@ const Empresa = sequelize.define("Empresa", {
     allowNull: false,
     defaultValue: false
   },
+  // Paquete BE: días de anticipación de los avisos de plazos (Pendientes e Inicio).
+  dias_aviso_plazos: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+    defaultValue: 5
+  },
 }, {
   tableName: "empresas"
 })

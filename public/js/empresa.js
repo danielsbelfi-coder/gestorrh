@@ -60,6 +60,7 @@ function mostrarEmpresa(empresa) {
         document.getElementById("tipo_empleador").value = "juridica"
     }
     document.getElementById("es_agricola").checked = empresa.es_agricola === true
+    document.getElementById("dias_aviso_plazos").value = empresa.dias_aviso_plazos ?? 5
     campoComuna.value = OPCIONES_COMUNA.find((opcion) => opcion.id === empresa.comuna)?.texto ?? ""
     mostrarSegunTipo()
 }
@@ -147,6 +148,7 @@ formulario.addEventListener("submit", async function (evento) {
         ccaf_agencia: valor("ccaf_agencia"),
         ccaf_numero_socio: valor("ccaf_numero_socio"),
         es_agricola: document.getElementById("es_agricola").checked,
+        dias_aviso_plazos: Number(valor("dias_aviso_plazos")),
         regla_fecha_pago: valor("regla_fecha_pago") || null,
         dia_pago: valor("regla_fecha_pago") === "dia_mes_siguiente" && valor("dia_pago") !== "" ? Number(valor("dia_pago")) : null
     }
