@@ -35,10 +35,16 @@ const tabla = crearTabla({
     filtros: [{ titulo: "Finiquito", valor: (f) => f.estado, opciones: opcionesDe("finiquito") }]
 })
 
+// Paquete BF: causales que se comunican con carta de aviso (art. 162); las demás no la llevan.
+const CAUSALES_CON_CARTA = [6, 7, 8, 11, 12, 13, 14, 15, 16, 18, 19, 24, 25, 26, 27, 28, 29]
+
 function botones(fila) {
     const id = fila.trabajador.id
     const f = fila.finiquito
     const lista = []
+    if (CAUSALES_CON_CARTA.includes(Number(fila.trabajador.causal_termino))) {
+        lista.push(`<a class="boton chico secundario" href="carta-aviso.html?trabajador=${id}">Carta de aviso</a>`)
+    }
     if (f) {
         lista.push(`<button type="button" class="chico secundario" data-accion="detalle" data-trabajador="${id}">Detalle</button>`)
     }

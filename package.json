@@ -17,6 +17,7 @@
   "dependencies": {
     "archiver": "^8.0.0",
     "bcrypt": "^6.0.0",
+    "docx": "^9.16.2",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
     "helmet": "^8.3.0",

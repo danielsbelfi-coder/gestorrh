@@ -6,7 +6,7 @@ const {
     ConceptoRemuneracion, VariablePeriodo,
     ResumenAsistencia, LiquidacionLinea, LicenciaMedica, SituacionPrevisional, PrevisionPersona, CargaFamiliar, TramoAsignacionPersona, AhorroVoluntario,
     Finiquito, FiniquitoEliminado, LiquidacionEliminada, Jornada, PeriodoReapertura, AccesoSoporte, RegistroSoporte, TipoEspera, TurnoConduccion, DescansoCompensatorio,
-    CentroCosto, CentroCostoTrabajador, SueldoPactado, Auditoria
+    CentroCosto, CentroCostoTrabajador, SueldoPactado, Auditoria, CartaAviso
 } = require("../shared/associations.js")
 const { generarCsv } = require("./csv.js")
 
@@ -46,6 +46,7 @@ const TABLAS = [
     { archivo: "centros_costo.csv", modelo: CentroCosto, filtro: "empresa_id = :empresaId" },
     { archivo: "centros_costo_trabajador.csv", modelo: CentroCostoTrabajador, filtro: `trabajador_id IN (${TRABAJADORES_DE_EMPRESA})` },
     { archivo: "sueldos_pactados.csv", modelo: SueldoPactado, filtro: `trabajador_id IN (${TRABAJADORES_DE_EMPRESA})` },
+    { archivo: "cartas_aviso.csv", modelo: CartaAviso, filtro: `trabajador_id IN (${TRABAJADORES_DE_EMPRESA})` },
     { archivo: "auditoria.csv", modelo: Auditoria, filtro: "empresa_id = :empresaId" },
     { archivo: "accesos_soporte.csv", modelo: AccesoSoporte, filtro: "empresa_id = :empresaId" },
     // Incluye los restablecimientos de contraseña o de acceso (van asociados a la cuenta, no a una empresa). Sin la IP del personal de soporte.

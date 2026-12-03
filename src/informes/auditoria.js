@@ -6,7 +6,7 @@
 // Recursos de la API (segmento de la ruta → nombre para mostrar).
 const RECURSOS = {
     "empresas": "Empresa", "sucursales": "Sucursal", "personas": "Persona", "trabajadores": "Trabajador", "contratos": "Contrato",
-    "anexos": "Anexo", "cargos": "Cargo", "asistencias": "Asistencia", "correcciones": "Corrección de marca", "parametros-legales": "Parámetros legales",
+    "anexos": "Anexo", "cargos": "Cargo", "asistencias": "Asistencia", "cartas-aviso": "Carta de aviso", "correcciones": "Corrección de marca", "parametros-legales": "Parámetros legales",
     "periodos-remuneracion": "Periodo", "liquidaciones": "Liquidación", "variables-recurrentes": "Variable permanente", "variables": "Variable del mes",
     "resumenes-asistencia": "Resumen de asistencia", "licencias-medicas": "Licencia médica", "finiquitos": "Finiquito", "jornadas": "Jornada",
     "turnos-conduccion": "Turno de conducción", "tipos-espera": "Tipo de espera", "feriados": "Feriado", "vacaciones": "Vacaciones",
@@ -49,6 +49,8 @@ const ESPECIALES = [
     ["POST", /^\/api\/periodos-remuneracion$()/, "Abrir: periodo", "Periodo"],
     ["PATCH", /^\/api\/asistencias\/(\d+)\/aprobacion$/, "Aprobar o devolver: asistencia", "Asistencia"],
     ["POST", /^\/api\/asistencias\/rango$()/, "Registrar por rango: asistencia", "Asistencia"],
+    ["PATCH", /^\/api\/cartas-aviso\/(\d+)\/entrega$/, "Registrar entrega: carta de aviso", "Carta de aviso"],
+    ["PATCH", /^\/api\/cartas-aviso\/(\d+)\/anular$/, "Anular: carta de aviso", "Carta de aviso"],
     ["POST", /^\/api\/importar-condiciones\/pactados$()/, "Importar: sueldos pactados", "Sueldo pactado"],
     ["POST", /^\/api\/importar-condiciones\/permanentes$()/, "Importar: variables permanentes", "Variable permanente"]
 ]

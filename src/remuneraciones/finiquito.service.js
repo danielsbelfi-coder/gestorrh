@@ -537,6 +537,8 @@ async function documentoFiniquito(id, empresasPermitidas) {
 
 module.exports = {
     montosMesesAnteriores,
+    sueldoDelMesDeTermino,
+    TOPE_UF_INDEMNIZACION,
     calcularFiniquito,
     recalcularFiniquito,
     eliminarFiniquito,

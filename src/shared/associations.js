@@ -37,6 +37,7 @@ const { PrevisionPersona } = require("../trabajadores/prevision_persona.model.js
 const { CargaFamiliar, TramoAsignacionPersona } = require("../trabajadores/carga_familiar.model.js")
 const { AhorroVoluntario } = require("../trabajadores/ahorro_voluntario.model.js")
 const { Finiquito } = require("../remuneraciones/finiquito.model.js");
+const { CartaAviso } = require("../remuneraciones/carta_aviso.model.js")
 const { FiniquitoEliminado } = require("../remuneraciones/finiquito_eliminado.model.js")
 const { LiquidacionEliminada } = require("../remuneraciones/liquidacion_eliminada.model.js")
 const { FactorActualizacion } = require("../remuneraciones/factor_actualizacion.model.js")
@@ -392,6 +393,8 @@ Finiquito.belongsTo(Trabajador, {
 Trabajador.hasOne(Finiquito, {
     foreignKey: "trabajador_id"
 })
+CartaAviso.belongsTo(Trabajador, { foreignKey: "trabajador_id" })
+Trabajador.hasMany(CartaAviso, { foreignKey: "trabajador_id" })
 ParametroHistorial.belongsTo(Usuario, {
     foreignKey: "usuario_id",
     as: "usuario"
@@ -461,6 +464,7 @@ module.exports = {
     TramoAsignacionPersona,
     AhorroVoluntario,
     Finiquito,
+    CartaAviso,
     FiniquitoEliminado,
     LiquidacionEliminada,
     FactorActualizacion,

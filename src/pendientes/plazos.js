@@ -17,9 +17,15 @@ function diasEntre(desde, hasta) {
 // Plazo del art. 177: 10 días hábiles contados desde el día siguiente al término. Hábiles de lunes a sábado;
 // no cuentan los domingos ni los feriados (criterio de la Dirección del Trabajo).
 function plazoFiniquito(fechaTermino, feriados = new Set()) {
-    let fecha = fechaTermino
+    return diasHabilesDesde(fechaTermino, DIAS_FINIQUITO, feriados)
+}
+
+// N días hábiles contados desde el día siguiente a la fecha (lunes a sábado, sin domingos ni feriados). Paquete BF:
+// también el plazo de la carta de aviso (art. 162: 3 días hábiles desde la separación, 6 en el caso fortuito).
+function diasHabilesDesde(fechaInicio, cantidad, feriados = new Set()) {
+    let fecha = fechaInicio
     let contados = 0
-    while (contados < DIAS_FINIQUITO) {
+    while (contados < cantidad) {
         fecha = sumarDias(fecha, 1)
         const domingo = new Date(`${fecha}T00:00:00Z`).getUTCDay() === 0
         if (!domingo && !feriados.has(fecha)) contados++
@@ -73,4 +79,4 @@ function fechaCortaPlazo(fecha) {
     return `${dia}-${mes}-${anio}`
 }
 
-module.exports = { DIAS_FINIQUITO, DIAS_ATRAS_FINIQUITO, sumarDias, diasEntre, plazoFiniquito, cuandoEs, dentroDelAviso, soloFinales, textoPlazoFijo, textoFiniquito }
+module.exports = { DIAS_FINIQUITO, DIAS_ATRAS_FINIQUITO, sumarDias, diasHabilesDesde, diasEntre, plazoFiniquito, cuandoEs, dentroDelAviso, soloFinales, textoPlazoFijo, textoFiniquito }

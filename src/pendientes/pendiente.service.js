@@ -2,7 +2,7 @@
 const { Op } = require("sequelize")
 const {
     ContratoTrabajo, ContratoAnexo, Asistencia, AsistenciaCorreccion, VariablePeriodo, ResumenAsistencia, Liquidacion, Finiquito,
-    PeriodoRemuneracion, Trabajador, Persona, Empresa, ConceptoRemuneracion, UsuarioEmpresaRol, Rol, Vacacion, LicenciaMedica
+    PeriodoRemuneracion, Trabajador, Persona, Empresa, ConceptoRemuneracion, UsuarioEmpresaRol, Rol, Vacacion, LicenciaMedica, CartaAviso
 } = require("../shared/associations.js")
 const { PERMISOS, ROLES_ASIGNABLES } = require("../shared/permisos.js")
 const armar = require("./armar_pendientes.js")
@@ -100,8 +100,9 @@ async function avisosDePlazos(empresas) {
         Vacacion.findAll({ where: { estado: "aprobada", hasta: { [Op.gte]: hoy } }, include: [conDatos] }),
         Trabajador.findAll({
             where: { empresa_id: { [Op.in]: empresas }, fecha_termino: { [Op.between]: [plazos.sumarDias(hoy, -plazos.DIAS_ATRAS_FINIQUITO), tope] } },
-            attributes: ["id", "empresa_id", "fecha_termino", "estado"],
-            include: [PERSONA, EMPRESA, { model: Finiquito, attributes: ["estado"], required: false }]
+            attributes: ["id", "empresa_id", "fecha_termino", "estado", "causal_termino"],
+            include: [PERSONA, EMPRESA, { model: Finiquito, attributes: ["estado"], required: false },
+                { model: CartaAviso, attributes: ["id", "fecha_carta", "medio", "fecha_entrega", "fecha_copia_inspeccion"], where: { fecha_anulacion: null }, required: false }]
         })
     ])
 
@@ -135,7 +136,23 @@ async function avisosDePlazos(empresas) {
         }
     }
 
+    // Paquete BF: carta de aviso de término (art. 162) sin generar, sin entregar o sin copia a la Inspección.
+    const { CAUSALES_CARTA } = require("../remuneraciones/armar_carta_aviso.js")
+    const { plazoDeLaCarta } = require("../remuneraciones/carta_aviso.service.js")
+    const avisosCarta = []
+    for (const t of terminados) {
+        if (t.estado === "postulante" || !CAUSALES_CARTA[t.causal_termino]) continue
+        const cartaVigente = t.CartasAviso?.[0] ?? null
+        const completa = cartaVigente && cartaVigente.fecha_copia_inspeccion && (cartaVigente.medio !== "personal" || cartaVigente.fecha_entrega)
+        if (completa) continue
+        const plazo = await plazoDeLaCarta(t.fecha_termino, t.causal_termino)
+        if (plazo <= plazos.sumarDias(hoy, diasDe.get(t.empresa_id) ?? 5)) {
+            avisosCarta.push(armar.deCartaAviso(t, plazo, hoy, cartaVigente))
+        }
+    }
+
     return [
+        ...avisosCarta,
         ...porVencer.filter((c) => !conPendiente.has(c.id)).map((c) => armar.dePlazoPorVencer(c, hoy, renovaciones(c.id))),
         ...licenciasFinales.map((l) => armar.deLicenciaPorTerminar(l, hoy)),
         ...vacacionesFinales.map((v) => armar.deVacacionPorTerminar(v, hoy)),

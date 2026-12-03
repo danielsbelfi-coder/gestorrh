@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GestorRH - Carta de aviso de término</title>
+    <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="css/app.css">
+</head>
+
+<body>
+    <main class="contenido" data-empresa data-menu="finiquitos.html" data-titulo="Carta de aviso de término">
+        <a class="volver-lista" href="finiquitos.html">← Volver a Finiquitos</a>
+        <div class="encabezado-pagina">
+            <div>
+                <h1>Carta de aviso de término</h1>
+                <p id="resumenTrabajador" class="texto-suave">Cargando…</p>
+            </div>
+        </div>
+
+        <p id="mensajeError" role="alert"></p>
+        <p id="mensajeInfo" role="status"></p>
+        <div id="erroresTermino"></div>
+
+        <section class="tarjeta" id="panelFormulario" hidden>
+            <h2>Datos de la carta</h2>
+            <p class="texto-suave">La causal y la fecha de término son las registradas en Finiquitos. La carta se entrega personalmente o por carta certificada al domicilio del contrato, con copia a la Inspección del Trabajo (por ejemplo, con la «Carta electrónica de aviso» de Mi DT), <span id="textoPlazo"></span>. Antes de entregarla revisa que el trabajador no tenga fuero (maternal, sindical u otro).</p>
+            <form id="formCarta" class="campos">
+                <label>Fecha de la carta<input type="date" id="fechaCarta" required></label>
+                <label>Lugar<input type="text" id="lugar" required placeholder="Ciudad o comuna"></label>
+                <label>Entrega
+                    <select id="medio">
+                        <option value="personal">Personalmente (con recepción firmada)</option>
+                        <option value="certificada">Carta certificada al domicilio del contrato</option>
+                    </select>
+                </label>
+                <label>Firma del finiquito
+                    <select id="modalidad">
+                        <option value="presencial">Presencial, ante ministro de fe</option>
+                        <option value="electronica">Electrónica, en el portal de la Dirección del Trabajo</option>
+                    </select>
+                </label>
+                <label class="campo-ancho">Hechos en que se funda la causal
+                    <textarea id="hechos" rows="6" placeholder="Hechos concretos: qué pasó, cuándo y dónde."></textarea>
+                </label>
+                <p class="texto-suave campo-ancho" id="ayudaHechos"></p>
+                <div class="campo-ancho campos" id="camposAfc" hidden>
+                    <label>Aporte del empleador al seguro de cesantía a descontar ($)<input type="number" id="imputacionAfc" min="0" step="1" placeholder="Del certificado de la AFC"></label>
+                    <label>Certificado AFC (folio y fecha)<input type="text" id="certificadoAfc" placeholder="Ej.: folio D193-VDR6 del 13 de noviembre de 2026"></label>
+                </div>
+                <p class="texto-suave campo-ancho" id="ayudaAfc" hidden></p>
+                <div class="acciones campo-ancho">
+                    <button type="button" class="secundario" id="btnRevisar">Revisar carta</button>
+                </div>
+            </form>
+        </section>
+
+        <section class="tarjeta" id="panelVista" hidden>
+            <div class="encabezado-seccion">
+                <h2>Vista previa</h2>
+                <button type="button" id="btnGenerar" hidden>Generar carta</button>
+            </div>
+            <div id="avisosVista"></div>
+            <div id="vistaCarta" class="vista-documento"></div>
+        </section>
+
+        <section class="tarjeta" id="panelCartas" hidden>
+            <h2>Cartas generadas</h2>
+            <div id="tablaCartas"></div>
+        </section>
+    </main>
+
+    <script src="js/api.js"></script>
+    <script src="js/layout.js"></script>
+    <script src="js/avisos.js"></script>
+    <script src="js/componentes.js"></script>
+    <script src="js/carta-aviso.js"></script>
+</body>
+
+</html>

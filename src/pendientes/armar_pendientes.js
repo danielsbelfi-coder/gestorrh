@@ -17,7 +17,8 @@ const TIPOS = {
     plazo_por_vencer: "Plazo fijo por vencer",
     licencia_por_terminar: "Licencia por terminar",
     vacacion_por_terminar: "Vacaciones por terminar",
-    finiquito_por_pagar: "Plazo del finiquito"
+    finiquito_por_pagar: "Plazo del finiquito",
+    carta_aviso: "Carta de aviso de término"
 }
 
 const TIPO_CONTRATO = { indefinido: "Indefinido", plazo_fijo: "Plazo fijo", obra_faena: "Obra o faena" }
@@ -277,6 +278,20 @@ function deFiniquitoPorPagar(trabajador, plazo, hoy, estado) {
     })
 }
 
+// Paquete BF: carta de aviso (art. 162). cartaVigente: la carta no anulada, si existe.
+function deCartaAviso(trabajador, plazo, hoy, cartaVigente) {
+    const cuando = `${plazos.cuandoEs(hoy, plazo)}`
+    const vence = plazo < hoy ? "venció" : "vence"
+    const detalle = cartaVigente
+        ? `Carta del ${fechaCorta(cartaVigente.fecha_carta)}: registra ${[cartaVigente.medio === "personal" && !cartaVigente.fecha_entrega ? "la entrega al trabajador" : null, !cartaVigente.fecha_copia_inspeccion ? "la copia a la Inspección del Trabajo" : null].filter(Boolean).join(" y ")} (el plazo ${vence} el ${fechaCorta(plazo)}, ${cuando})`
+        : `Término el ${fechaCorta(trabajador.fecha_termino)} sin carta de aviso (art. 162): genérala, entrégala y envía copia a la Inspección del Trabajo; el plazo ${vence} el ${fechaCorta(plazo)} (${cuando})`
+    return aviso("carta_aviso", trabajador.id, trabajador, {
+        detalle,
+        fecha: plazo,
+        enlace: enlace("carta-aviso.html", { trabajador: trabajador.id, empresa: trabajador.empresa_id })
+    })
+}
+
 // rolesPorEmpresa: { [empresa_id]: "ADMIN" | "JEFE_RRHH" | "RRHH" }. Sin rol en esa empresa (por ejemplo soporte), no actúa.
 // permisos: la matriz PERMISOS de src/shared/permisos.js (se recibe como parámetro para que esta función no toque la base).
 function puedeActuar(item, rolesPorEmpresa, permisos) {
@@ -292,4 +307,4 @@ function ordenar(items) {
     return [...items].sort((a, b) => String(a.fecha ?? "").localeCompare(String(b.fecha ?? "")) || a.clave.localeCompare(b.clave))
 }
 
-module.exports = { TIPOS, MOTIVO_SALDO, deContrato, deAnexo, deMarca, deCorreccion, deVariable, deResumen, deSaldo, deRelacion, deFiniquitoSaldo, dePlazoVencido, deVacacion, dePlazoPorVencer, deLicenciaPorTerminar, deVacacionPorTerminar, deFiniquitoPorPagar, puedeActuar, ordenar, nombrePersona, fechaCorta }
+module.exports = { TIPOS, MOTIVO_SALDO, deContrato, deAnexo, deMarca, deCorreccion, deVariable, deResumen, deSaldo, deRelacion, deFiniquitoSaldo, dePlazoVencido, deVacacion, dePlazoPorVencer, deLicenciaPorTerminar, deVacacionPorTerminar, deFiniquitoPorPagar, deCartaAviso, puedeActuar, ordenar, nombrePersona, fechaCorta }
