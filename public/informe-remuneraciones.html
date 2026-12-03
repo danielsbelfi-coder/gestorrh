@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GestorRH - Libro de remuneraciones detallado</title>
+    <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="css/app.css">
+</head>
+
+<body>
+    <main class="contenido" data-empresa data-titulo="Libro de remuneraciones detallado">
+        <div class="encabezado-pagina">
+            <div>
+                <h1>Libro de remuneraciones detallado</h1>
+                <p>Como el Libro de Remuneraciones Electrónico, pero para revisar: por trabajador y mes, los días, cada concepto de la liquidación con su cantidad (días, horas) y su monto, los totales, el líquido y los aportes del empleador. Filtra por centro de costo o por trabajador, o deja todo para el total de la empresa. El detalle completo de conceptos va en el Excel.</p>
+            </div>
+        </div>
+        <p id="mensajeError" role="alert"></p>
+        <p id="mensajeInfo" role="status"></p>
+
+        <section class="tarjeta barra-acciones">
+            <div class="acciones-grupo">
+                <label>Desde<input type="month" id="desde"></label>
+                <label>Hasta<input type="month" id="hasta"></label>
+                <label>Centro de costo<select id="centro"><option value="">Todos</option></select></label>
+                <label>Trabajador<input type="search" id="buscar" placeholder="Nombre o RUT"></label>
+                <button type="button" id="btnVer">Ver</button>
+                <button type="button" class="secundario" id="btnExcel">Descargar Excel</button>
+            </div>
+        </section>
+
+        <section class="tarjeta" id="seccionLibro" hidden>
+            <div class="encabezado-seccion">
+                <h3 id="tituloLibro">Total por trabajador</h3>
+                <label class="casilla"><input type="checkbox" id="porMes"> Ver mes a mes</label>
+            </div>
+            <p class="texto-suave" id="textoConceptos"></p>
+            <div class="tabla-marco" id="tablaLibro"></div>
+        </section>
+    </main>
+
+    <script src="js/api.js"></script>
+    <script src="js/layout.js"></script>
+    <script src="js/avisos.js"></script>
+    <script src="js/componentes.js"></script>
+    <script src="js/informe-remuneraciones.js"></script>
+</body>
+
+</html>

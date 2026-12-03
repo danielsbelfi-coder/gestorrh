@@ -22,6 +22,13 @@ router.get("/vacaciones", async (req, res) => {
 })
 router.get("/vacaciones/excel", async (req, res) => enviarExcel(res, servicio.excelVacaciones(req.query ?? {}, req.empresasPermitidas, req.usuario.id)))
 
+// Paquete BG: libro de remuneraciones detallado.
+const libro = require("./libro_remuneraciones.service.js")
+router.get("/libro-remuneraciones", async (req, res) => {
+    res.status(200).json(await libro.libroEnPantalla(req.query ?? {}, req.empresasPermitidas, req.usuario.id))
+})
+router.get("/libro-remuneraciones/excel", async (req, res) => enviarExcel(res, libro.excelLibro(req.query ?? {}, req.empresasPermitidas, req.usuario.id)))
+
 // Paquete AZ: comparación entre periodos.
 router.get("/comparacion", async (req, res) => {
     res.status(200).json(await servicio.informeComparacion(req.query ?? {}, req.empresasPermitidas, req.usuario.id))

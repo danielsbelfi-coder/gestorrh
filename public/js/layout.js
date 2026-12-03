@@ -127,6 +127,7 @@ function gruposDeEmpresa(usuario, conInicio, empresa = [["empresas.html", "Empre
             titulo: "Informes",
             enlaces: [
                 ["informe-horas.html", "Horas extra y atrasos", "reloj"],
+                ["informe-remuneraciones.html", "Libro de remuneraciones", "liquidaciones"],
                 ["informe-costo.html", "Costo por centro", "consumo"],
                 ["informe-ausentismo.html", "Ausentismo", "licencias"],
                 ["informe-vacaciones.html", "Saldos de vacaciones", "vacaciones"],
