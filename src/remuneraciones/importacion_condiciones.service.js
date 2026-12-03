@@ -147,4 +147,4 @@ async function plantilla(tipo, empresaId, empresasPermitidas) {
     }
 }
 
-module.exports = { importarPactados, importarPermanentes, guia, plantilla }
+module.exports = { importarPactados, importarPermanentes, guia, plantilla, relacionesVigentes, exigirFilas }

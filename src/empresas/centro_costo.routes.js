@@ -18,6 +18,24 @@ router.get("/actuales", async (req, res) => {
     res.status(200).json(await servicio.centrosActuales(req.query.empresa_id, req.empresasPermitidas, hoy))
 })
 
+// Paquete BI: asignación masiva (planilla y selección en pantalla).
+const masiva = require("./importacion_centros.service.js")
+router.get("/importar/guia", async (req, res) => {
+    res.status(200).json(await masiva.guiaCentros(req.query.empresa_id, req.empresasPermitidas))
+})
+router.get("/importar/plantilla.xlsx", async (req, res) => {
+    const { nombre, archivo } = await masiva.plantillaCentros(req.query.empresa_id, req.empresasPermitidas)
+    res.attachment(nombre)
+    res.type("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    res.send(archivo)
+})
+router.post("/importar", async (req, res) => {
+    res.status(200).json(await masiva.importarCentros(req.body ?? {}, req.empresasPermitidas, req.usuario.id))
+})
+router.post("/asignar-varios", async (req, res) => {
+    res.status(201).json(await masiva.asignarSeleccion(req.body ?? {}, req.empresasPermitidas, req.usuario.id))
+})
+
 router.post("/", async (req, res) => {
     res.status(201).json(await servicio.crearCentro(req.body, req.empresasPermitidas, req.usuario.id))
 })

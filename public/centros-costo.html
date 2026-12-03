@@ -14,7 +14,7 @@
         <div class="encabezado-pagina">
             <div>
                 <h1>Centros de costo</h1>
-                <p>Centros de costo de la empresa. Cada trabajador tiene uno a la vez: se elige en el contrato y se cambia desde Contratos con una fecha de vigencia. Un mes cuenta para el centro vigente al cierre del mes.</p>
+                <p>Centros de costo de la empresa. Cada trabajador tiene uno a la vez: se elige en el contrato y se cambia desde Contratos con una fecha de vigencia, o a varios a la vez abajo y con la <a href="importar-centros.html">carga masiva por planilla</a>. Un mes cuenta para el centro vigente al cierre del mes.</p>
             </div>
         </div>
         <p id="mensajeError" role="alert"></p>
@@ -31,6 +31,22 @@
         </details>
 
         <div id="tablaCentros"></div>
+
+        <!-- Paquete BI: asignación masiva -->
+        <details class="tarjeta plegable" id="panelVarios">
+            <summary>Asignar un centro de costo a varios trabajadores</summary>
+            <p class="texto-suave">Marca los trabajadores, elige el centro y desde cuándo rige. Un mes cuenta para el centro vigente a su cierre, y no se puede asignar desde un mes cerrado. Para muchos trabajadores con centros distintos, usa la <a href="importar-centros.html">carga masiva por planilla</a>.</p>
+            <div class="campos">
+                <label>Centro de costo a asignar<select id="centroDestino"></select></label>
+                <label>Rige desde<input type="date" id="desdeVarios"></label>
+                <label>Mostrar trabajadores del centro<select id="filtroActual"><option value="">Todos</option></select></label>
+                <label>Buscar<input type="search" id="buscarVarios" placeholder="Nombre o RUT"></label>
+            </div>
+            <div class="tabla-marco" id="tablaVarios"></div>
+            <div class="acciones">
+                <button type="button" id="btnAsignarVarios" disabled>Asignar a los marcados</button>
+            </div>
+        </details>
     </main>
 
     <script src="js/api.js"></script>

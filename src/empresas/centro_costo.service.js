@@ -232,6 +232,8 @@ module.exports = {
     centrosDelPeriodo,
     pasaFiltro,
     validarCentroAsignable,
+    exigirSinCierreDesde,
+    exigirCentroDelUsuario,
     validarAsignacionInicial,
     centrosActuales
 }
