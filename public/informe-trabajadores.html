@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GestorRH - Nómina de trabajadores</title>
+    <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="css/app.css">
+</head>
+
+<body>
+    <main class="contenido" data-empresa data-titulo="Nómina de trabajadores">
+        <div class="encabezado-pagina">
+            <div>
+                <h1>Nómina de trabajadores</h1>
+                <p>Todos los datos de la ficha y del contrato de cada trabajador, a la fecha de corte (o a su término, si terminó antes): datos personales, contrato con los anexos firmados, cargo y funciones, jornada, centro de costo, sueldo base, sueldo pactado, haberes y descuentos permanentes, previsión, forma de pago y firma. No incluye días trabajados ni montos del mes. La tabla se desplaza hacia el lado; el Excel trae las mismas columnas.</p>
+            </div>
+        </div>
+        <p id="mensajeError" role="alert"></p>
+        <p id="mensajeInfo" role="status"></p>
+
+        <section class="tarjeta barra-acciones">
+            <div class="acciones-grupo">
+                <label>Trabajadores<select id="estado"><option value="vigentes">Vigentes</option><option value="terminados">Terminados</option><option value="todos">Todos</option></select></label>
+                <label>A la fecha<input type="date" id="fecha"></label>
+                <label>Centro de costo<select id="centro"><option value="">Todos</option></select></label>
+                <label>Buscar<input type="search" id="buscar" placeholder="Nombre o RUT"></label>
+                <button type="button" id="btnVer">Ver</button>
+                <button type="button" class="secundario" id="btnExcel">Descargar Excel</button>
+            </div>
+        </section>
+
+        <section class="tarjeta" id="seccionNomina" hidden>
+            <h3 id="tituloNomina"></h3>
+            <div class="tabla-marco" id="tablaNomina"></div>
+        </section>
+    </main>
+
+    <script src="js/api.js"></script>
+    <script src="js/layout.js"></script>
+    <script src="js/avisos.js"></script>
+    <script src="js/componentes.js"></script>
+    <script src="js/informe-trabajadores.js"></script>
+</body>
+
+</html>

@@ -2051,3 +2051,9 @@ body.rol-digitador [data-aprobar-descanso] {
     padding: 4px 8px;
     color: #111;
 }
+
+/* Paquete BK: tabla con muchas columnas (nómina de trabajadores): sin cortar las celdas, se desplaza hacia el lado. */
+.tabla-ancha th,
+.tabla-ancha td {
+    white-space: nowrap;
+}

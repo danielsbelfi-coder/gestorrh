@@ -29,6 +29,13 @@ router.get("/libro-remuneraciones", async (req, res) => {
 })
 router.get("/libro-remuneraciones/excel", async (req, res) => enviarExcel(res, libro.excelLibro(req.query ?? {}, req.empresasPermitidas, req.usuario.id)))
 
+// Paquete BK: nómina de trabajadores (datos de la ficha).
+const nomina = require("./nomina_trabajadores.service.js")
+router.get("/trabajadores", async (req, res) => {
+    res.status(200).json(await nomina.nominaEnPantalla(req.query ?? {}, req.empresasPermitidas, req.usuario.id))
+})
+router.get("/trabajadores/excel", async (req, res) => enviarExcel(res, nomina.excelNomina(req.query ?? {}, req.empresasPermitidas, req.usuario.id)))
+
 // Paquete AZ: comparación entre periodos.
 router.get("/comparacion", async (req, res) => {
     res.status(200).json(await servicio.informeComparacion(req.query ?? {}, req.empresasPermitidas, req.usuario.id))
