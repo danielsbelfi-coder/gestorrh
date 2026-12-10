@@ -45,6 +45,10 @@ const CODIGO_GRATIFICACION = 2106
 // años de servicio, obra o faena), no en la del feriado. Un cheque restaurante o tarjeta de alimentación debe estar en un
 // concepto con código LRE 2301 para que se considere.
 const CODIGOS_ASIGNACIONES = [2301, 2302]
+// Paquete BN: viáticos (2303). El art. 172 no los excluye y la Dirección del Trabajo (Ord. 4563/2016) y la Corte Suprema
+// los incluyen cuando el trabajador los percibe en forma permanente, mes a mes; uno ocasional (un viaje) no. Se incluye el
+// del último mes solo si hubo viático en todos los meses considerados (los 3 últimos con liquidación).
+const CODIGO_VIATICO = 2303
 const CAUSALES_ART_161 = [18, 19]
 // Art. 159 N° 5: conclusión del trabajo o servicio que dio origen al contrato.
 const CAUSAL_CONCLUSION_OBRA = 7
@@ -82,9 +86,12 @@ function basesFiniquito({ sueldoMensual, meses, mesesFeriado = meses, sinSemanaC
     const gratificacion = meses.length > 0 ? promedio(meses, [CODIGO_GRATIFICACION]) : gratificacionSinHistorial
     // Como los bonos fijos: las del último mes (la «última remuneración mensual»).
     const asignaciones = meses.length > 0 ? sumaCodigos(meses[0], CODIGOS_ASIGNACIONES) : asignacionesSinHistorial
+    const viaticoPermanente = meses.length > 0 && meses.every((montos) => (montos[CODIGO_VIATICO] ?? 0) > 0)
+    const viatico = viaticoPermanente ? meses[0][CODIGO_VIATICO] : 0
+    const viaticoOcasional = !viaticoPermanente && meses.some((montos) => (montos[CODIGO_VIATICO] ?? 0) > 0)
     const baseFeriado = sueldoMensual + fijos + variables
 
-    return { fijos, variables, variablesIndemnizacion, gratificacion, asignaciones, baseFeriado, baseIndemnizacion: sueldoMensual + fijos + variablesIndemnizacion + gratificacion + asignaciones }
+    return { fijos, variables, variablesIndemnizacion, gratificacion, asignaciones, viatico, viaticoOcasional, baseFeriado, baseIndemnizacion: sueldoMensual + fijos + variablesIndemnizacion + gratificacion + asignaciones + viatico }
 }
 
 // obraFaena: el contrato de la relación es por obra o faena (con la causal 159 N° 5 da la indemnización de la Ley 21.122).

@@ -127,7 +127,8 @@ function filasMontos(m, art161) {
 function textoBase(m) {
     const meses = m.mesesBase?.length ? `, determinada con las remuneraciones de ${listaEnTexto([...m.mesesBase].sort().map(nombreMes))}` : ""
     const tope = m.topada ? `, limitada al tope de ${m.topeUF} UF del artículo 172` : ""
-    const asignaciones = m.asignaciones > 0 ? `, que incluye ${pesos(m.asignaciones)} de asignaciones de colación y movilización` : ""
+    const incluidas = [m.asignaciones > 0 ? `${pesos(m.asignaciones)} de asignaciones de colación y movilización` : null, m.viatico > 0 ? `${pesos(m.viatico)} de viático` : null].filter(Boolean)
+    const asignaciones = incluidas.length ? `, que incluye ${incluidas.join(" y ")}` : ""
     return `una base mensual de ${pesos(m.base)}, correspondiente a la última remuneración mensual del artículo 172 del Código del Trabajo${asignaciones}${meses}${tope}`
 }
 

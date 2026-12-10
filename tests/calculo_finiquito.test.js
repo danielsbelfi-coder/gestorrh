@@ -31,7 +31,7 @@ test("bases: sueldo del contrato, fijos del último mes, promedio de variables y
         ]
     })
 
-    assert.deepStrictEqual(bases, { fijos: 50000, variables: 60000, variablesIndemnizacion: 60000, gratificacion: 205792, asignaciones: 0, baseFeriado: 930000, baseIndemnizacion: 1135792 })
+    assert.deepStrictEqual(bases, { fijos: 50000, variables: 60000, variablesIndemnizacion: 60000, gratificacion: 205792, asignaciones: 0, viatico: 0, viaticoOcasional: false, baseFeriado: 930000, baseIndemnizacion: 1135792 })
 })
 
 test("bases: sin meses anteriores, solo el sueldo", () => {
@@ -152,9 +152,22 @@ test("bases: colación y movilización del último mes van en la indemnización 
         ]
     })
     assert.strictEqual(bases.asignaciones, 70000)
+    // El viático de un solo mes es ocasional: no entra.
+    assert.strictEqual(bases.viatico, 0)
+    assert.strictEqual(bases.viaticoOcasional, true)
     assert.strictEqual(bases.baseIndemnizacion, 870000)
     assert.strictEqual(bases.baseFeriado, 800000)
     const sinHistorial = basesFiniquito({ sueldoMensual: 800000, meses: [], asignacionesSinHistorial: 50000 })
     assert.strictEqual(sinHistorial.baseIndemnizacion, 850000)
     assert.strictEqual(sinHistorial.baseFeriado, 800000)
+})
+
+// Paquete BN: viático permanente (todos los meses considerados) en la indemnización, el del último mes; no en el feriado.
+test("bases: viático pagado todos los meses entra a la indemnización; ocasional no", () => {
+    const bases = basesFiniquito({ sueldoMensual: 800000, meses: [{ 2101: 800000, 2303: 120000 }, { 2101: 800000, 2303: 90000 }, { 2101: 800000, 2303: 100000 }] })
+    assert.strictEqual(bases.viatico, 120000)
+    assert.strictEqual(bases.viaticoOcasional, false)
+    assert.strictEqual(bases.baseIndemnizacion, 920000)
+    assert.strictEqual(bases.baseFeriado, 800000)
+    assert.strictEqual(basesFiniquito({ sueldoMensual: 800000, meses: [] }).viatico, 0)
 })
