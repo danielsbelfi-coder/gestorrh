@@ -201,11 +201,13 @@ function validarJornada(entrada, fecha, opciones = {}) {
             : `Los días deben ser del 1 al ${ciclo}, una vez cada uno`)
     }
 
+    // Paquete BO: el día 1 del ciclo de la jornada es opcional (referencia); el de cada trabajador va en su programación
+    // de turnos.
     let inicio = null
-    if (tipo !== "semanal") {
+    if (tipo !== "semanal" && String(opciones.inicio_ciclo ?? "").trim() !== "") {
         inicio = String(opciones.inicio_ciclo ?? "").slice(0, 10)
         if (!esFecha(inicio)) {
-            errores.push("Indica la fecha en que empieza el día 1 del ciclo")
+            errores.push("La fecha del día 1 del ciclo no es válida")
             inicio = null
         } else if ((tipo === "promedio" || tipo === "rotativa") && new Date(`${inicio}T00:00:00Z`).getUTCDay() !== 1) {
             errores.push(tipo === "promedio"
@@ -407,8 +409,10 @@ function clausulaDistribucion(jornada, horas) {
     const distribucion = textoDistribucion(jornada.dias, tipo)
     const ciclo = Number(jornada.ciclo_dias)
     const inicio = jornada.inicio_ciclo ? fechaEnTextoSimple(jornada.inicio_ciclo) : ""
+    // Paquete BO: sin fecha en la jornada, el día 1 de cada trabajador lo fija su programación de turnos.
+    const desde = inicio ? `contados desde el ${inicio}` : "cuyo día 1 se fija en la programación de turnos que la empresa informa al TRABAJADOR"
     if (tipo === "promedio") {
-        return `La jornada ordinaria de trabajo será de ${numeroTexto(horas)} horas semanales en promedio, distribuidas en ciclos de ${ciclo / 7} semanas conforme al artículo 22 bis del Código del Trabajo, contados desde el ${inicio}, según el siguiente calendario: ${distribucion}.`
+        return `La jornada ordinaria de trabajo será de ${numeroTexto(horas)} horas semanales en promedio, distribuidas en ciclos de ${ciclo / 7} semanas conforme al artículo 22 bis del Código del Trabajo, ${desde}, según el siguiente calendario: ${distribucion}.`
     }
     if (tipo === "rotativa") {
         // Cada semana del turno se describe como una semana de lunes a domingo.
@@ -417,13 +421,13 @@ function clausulaDistribucion(jornada, horas) {
             const semana = jornada.dias.slice(n * 7, n * 7 + 7).map((d, i) => ({ ...d, dia: i + 1 }))
             semanas.push(`semana ${n + 1}: ${textoDistribucion(semana, "semanal").replace(/^./, (c) => c.toLowerCase())}`)
         }
-        return `La jornada ordinaria de trabajo será de ${numeroTexto(horas)} horas semanales, distribuidas en un turno rotativo de ${ciclo / 7} semanas que se repite, contado desde el lunes ${inicio}: ${semanas.join("; ")}.`
+        return `La jornada ordinaria de trabajo será de ${numeroTexto(horas)} horas semanales, distribuidas en un turno rotativo de ${ciclo / 7} semanas que se repite, ${inicio ? `contado desde el lunes ${inicio}` : "cuya semana 1 se fija en la programación de turnos que la empresa informa al TRABAJADOR"}: ${semanas.join("; ")}.`
     }
     if (tipo === "bisemanal") {
-        return `La jornada ordinaria de trabajo será bisemanal, conforme al artículo 39 del Código del Trabajo, en ciclos de ${ciclo} días contados desde el ${inicio}, con un promedio de ${numeroTexto(horas)} horas semanales: ${distribucion}. Al término de cada período de trabajo se otorgarán los días de descanso compensatorio de los domingos y festivos ocurridos en él, aumentados en uno.`
+        return `La jornada ordinaria de trabajo será bisemanal, conforme al artículo 39 del Código del Trabajo, en ciclos de ${ciclo} días ${desde}, con un promedio de ${numeroTexto(horas)} horas semanales: ${distribucion}. Al término de cada período de trabajo se otorgarán los días de descanso compensatorio de los domingos y festivos ocurridos en él, aumentados en uno.`
     }
     if (tipo === "excepcional") {
-        return `La jornada ordinaria de trabajo se regirá por el sistema excepcional de distribución de jornada de trabajo y descansos autorizado por la Dirección del Trabajo mediante Resolución N° ${jornada.resolucion_numero}, de ${fechaEnTextoSimple(jornada.resolucion_fecha)}, vigente hasta el ${fechaEnTextoSimple(jornada.resolucion_vigencia_hasta)}, conforme al inciso séptimo del artículo 38 del Código del Trabajo, en ciclos de ${ciclo} días contados desde el ${inicio}, con un promedio de ${numeroTexto(horas)} horas semanales: ${distribucion}.${Number(jornada.dias_adicionales_feriado) > 0 ? ` Conforme a la misma resolución y al Decreto Supremo N° 48 de 2023, el TRABAJADOR tendrá ${numeroTexto(Number(jornada.dias_adicionales_feriado))} días adicionales de descanso al año, que se ganan en proporción al tiempo en este sistema y, si quedan pendientes al término del contrato, se compensan conforme al artículo 73 del Código del Trabajo.` : ""}`
+        return `La jornada ordinaria de trabajo se regirá por el sistema excepcional de distribución de jornada de trabajo y descansos autorizado por la Dirección del Trabajo mediante Resolución N° ${jornada.resolucion_numero}, de ${fechaEnTextoSimple(jornada.resolucion_fecha)}, vigente hasta el ${fechaEnTextoSimple(jornada.resolucion_vigencia_hasta)}, conforme al inciso séptimo del artículo 38 del Código del Trabajo, en ciclos de ${ciclo} días ${desde}, con un promedio de ${numeroTexto(horas)} horas semanales: ${distribucion}.${Number(jornada.dias_adicionales_feriado) > 0 ? ` Conforme a la misma resolución y al Decreto Supremo N° 48 de 2023, el TRABAJADOR tendrá ${numeroTexto(Number(jornada.dias_adicionales_feriado))} días adicionales de descanso al año, que se ganan en proporción al tiempo en este sistema y, si quedan pendientes al término del contrato, se compensan conforme al artículo 73 del Código del Trabajo.` : ""}`
     }
     return `La jornada ordinaria de trabajo será de ${numeroTexto(horas)} horas semanales, distribuidas de la siguiente manera: ${distribucion}.`
 }

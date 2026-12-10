@@ -18,7 +18,8 @@ const TIPOS = {
     licencia_por_terminar: "Licencia por terminar",
     vacacion_por_terminar: "Vacaciones por terminar",
     finiquito_por_pagar: "Plazo del finiquito",
-    carta_aviso: "Carta de aviso de término"
+    carta_aviso: "Carta de aviso de término",
+    sin_programacion: "Turno sin programación"
 }
 
 const TIPO_CONTRATO = { indefinido: "Indefinido", plazo_fijo: "Plazo fijo", obra_faena: "Obra o faena" }
@@ -292,6 +293,15 @@ function deCartaAviso(trabajador, plazo, hoy, cartaVigente) {
     })
 }
 
+// Paquete BO: jornada por turnos sin día 1 del ciclo (ni en la jornada ni en la programación del trabajador).
+function deSinProgramacion(trabajador, jornada, fecha) {
+    return aviso("sin_programacion", trabajador.id, trabajador, {
+        detalle: `Su jornada «${jornada}» es por turnos y no tiene programación desde el ${fechaCorta(fecha)}: indica su día 1 del ciclo para que el libro de asistencia sepa qué días trabaja`,
+        fecha,
+        enlace: enlace("trabajador.html", { id: trabajador.id, empresa: trabajador.empresa_id })
+    })
+}
+
 // rolesPorEmpresa: { [empresa_id]: "ADMIN" | "JEFE_RRHH" | "RRHH" }. Sin rol en esa empresa (por ejemplo soporte), no actúa.
 // permisos: la matriz PERMISOS de src/shared/permisos.js (se recibe como parámetro para que esta función no toque la base).
 function puedeActuar(item, rolesPorEmpresa, permisos) {
@@ -307,4 +317,4 @@ function ordenar(items) {
     return [...items].sort((a, b) => String(a.fecha ?? "").localeCompare(String(b.fecha ?? "")) || a.clave.localeCompare(b.clave))
 }
 
-module.exports = { TIPOS, MOTIVO_SALDO, deContrato, deAnexo, deMarca, deCorreccion, deVariable, deResumen, deSaldo, deRelacion, deFiniquitoSaldo, dePlazoVencido, deVacacion, dePlazoPorVencer, deLicenciaPorTerminar, deVacacionPorTerminar, deFiniquitoPorPagar, deCartaAviso, puedeActuar, ordenar, nombrePersona, fechaCorta }
+module.exports = { TIPOS, MOTIVO_SALDO, deContrato, deAnexo, deMarca, deCorreccion, deVariable, deResumen, deSaldo, deRelacion, deFiniquitoSaldo, dePlazoVencido, deVacacion, dePlazoPorVencer, deLicenciaPorTerminar, deVacacionPorTerminar, deFiniquitoPorPagar, deCartaAviso, deSinProgramacion, puedeActuar, ordenar, nombrePersona, fechaCorta }

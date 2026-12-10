@@ -160,6 +160,38 @@ async function avisosDePlazos(empresas) {
     ]
 }
 
+// Paquete BO: relaciones vigentes (o por empezar) cuya jornada por turnos no tiene día 1 del ciclo en la fecha de hoy
+// (o de ingreso). Solo se revisan las empresas con alguna jornada por ciclo sin fecha de referencia.
+async function sinProgramacion(empresas) {
+    const { Jornada } = require("../shared/associations.js")
+    const { TIPOS_CON_CICLO, jornadaEn } = require("../asistencia/libro_asistencia.js")
+    const { tramosDeJornada } = require("../asistencia/libro_asistencia.service.js")
+    const { contratoDeLaRelacion } = require("../contratos/contrato_relacion.js")
+    const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" }).format(new Date())
+    const conJornadaSinFecha = [...new Set((await Jornada.findAll({
+        where: { empresa_id: { [Op.in]: empresas }, tipo: TIPOS_CON_CICLO, inicio_ciclo: null }, attributes: ["empresa_id"]
+    })).map((j) => j.empresa_id))]
+    if (conJornadaSinFecha.length === 0) {
+        return []
+    }
+    const trabajadores = await Trabajador.findAll({
+        where: { empresa_id: { [Op.in]: conJornadaSinFecha }, estado: { [Op.ne]: "postulante" }, [Op.or]: [{ fecha_termino: null }, { fecha_termino: { [Op.gte]: hoy } }] },
+        attributes: ["id", "empresa_id", "fecha_ingreso"],
+        include: [PERSONA, EMPRESA]
+    })
+    const resultado = []
+    for (const trabajador of trabajadores) {
+        const contrato = await contratoDeLaRelacion(ContratoTrabajo, trabajador.id)
+        if (!contrato) continue
+        const fecha = trabajador.fecha_ingreso > hoy ? trabajador.fecha_ingreso : hoy
+        const jornada = jornadaEn(await tramosDeJornada(contrato), fecha)
+        if (jornada && TIPOS_CON_CICLO.includes(jornada.tipo) && !jornada.inicio_ciclo) {
+            resultado.push(armar.deSinProgramacion(trabajador, jornada.nombre, fecha))
+        }
+    }
+    return resultado
+}
+
 async function rolesPorEmpresa(usuarioId) {
     const vinculos = await UsuarioEmpresaRol.findAll({
         where: { usuario_id: usuarioId, estado: "activo" },
@@ -174,7 +206,7 @@ async function listarPendientes(usuario, empresasPermitidas) {
         return { items: [], total: 0, accionables: 0 }
     }
 
-    const [contratos, anexos, marcas, correcciones, variables, resumenes, cerrados, roles, saldos, finiquitos, vencidos, vacaciones, avisos] = await Promise.all([
+    const [contratos, anexos, marcas, correcciones, variables, resumenes, cerrados, roles, saldos, finiquitos, vencidos, vacaciones, avisos, turnosSinProgramacion] = await Promise.all([
         ContratoTrabajo.findAll({ where: { estado_firma: "pendiente", estado: "vigente" }, include: [trabajadorDe(empresas)] }),
         ContratoAnexo.findAll({
             where: { estado_firma: "pendiente" },
@@ -196,7 +228,8 @@ async function listarPendientes(usuario, empresasPermitidas) {
         finiquitosDesactualizados(empresas),
         plazosVencidos(empresas),
         Vacacion.findAll({ where: { estado: "pendiente" }, include: [trabajadorDe(empresas)] }),
-        avisosDePlazos(empresas)
+        avisosDePlazos(empresas),
+        sinProgramacion(empresas)
     ])
 
     const marcasAbiertas = marcas.filter((marca) => !cerrados.has(`${marca.Trabajador.empresa_id}-${String(marca.fecha).slice(0, 7)}`))
@@ -212,7 +245,8 @@ async function listarPendientes(usuario, empresasPermitidas) {
         ...finiquitos.map(({ finiquito, saldo }) => armar.deFiniquitoSaldo(finiquito, saldo)),
         ...vencidos.map(armar.dePlazoVencido),
         ...vacaciones.map(armar.deVacacion),
-        ...avisos
+        ...avisos,
+        ...turnosSinProgramacion
     ]).map((item) => ({ ...item, puede_actuar: armar.puedeActuar(item, roles, PERMISOS) }))
 
     return { items, total: items.length, accionables: items.filter((item) => item.puede_actuar).length, avisos: items.filter((item) => item.aviso).length }

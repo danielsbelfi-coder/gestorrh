@@ -48,6 +48,27 @@ function jornadaEn(tramos, fecha) {
     return Array.isArray(tramo?.dias) ? tramo : null
 }
 
+// Paquete BO: tipos de jornada por ciclo, cuyo día 1 lo fija la programación de turnos de cada trabajador.
+const TIPOS_CON_CICLO = ["rotativa", "promedio", "bisemanal", "excepcional"]
+
+// Aplica la programación de turnos del trabajador (día 1 del ciclo desde una fecha) a los tramos de jornada: los tramos
+// se parten en cada cambio de programación y, si la jornada es por ciclo, toman su inicio_ciclo (sin programación, el de
+// la jornada, que puede ser null). programaciones: [{ vigente_desde, inicio_ciclo }].
+function aplicarProgramacion(tramos, programaciones) {
+    if (!programaciones?.length) return tramos
+    const ultimoHasta = (lista, campo, fecha) => lista.filter((x) => String(x[campo]).slice(0, 10) <= fecha).sort((a, b) => String(a[campo]).localeCompare(String(b[campo]))).pop() ?? null
+    const fechas = [...new Set([...tramos.map((t) => t.desde), ...programaciones.map((p) => String(p.vigente_desde).slice(0, 10))])].sort()
+    const resultado = []
+    for (const fecha of fechas) {
+        const base = ultimoHasta(tramos, "desde", fecha)
+        if (!base) continue
+        const programacion = ultimoHasta(programaciones, "vigente_desde", fecha)
+        const conCiclo = TIPOS_CON_CICLO.includes(base.tipo)
+        resultado.push({ ...base, desde: fecha, inicio_ciclo: conCiclo && programacion ? String(programacion.inicio_ciclo).slice(0, 10) : base.inicio_ciclo })
+    }
+    return resultado
+}
+
 // Colación más frecuente de la plantilla, para descontarla cuando trabaja un día libre o feriado.
 function colacionHabitual(dias) {
     const conteo = new Map()
@@ -74,7 +95,11 @@ function esperadoDelDia({ fecha, desde, hasta, tramosJornada, feriados, licencia
         return { tipo: "licencia" }
     }
     const feriado = (feriados ?? []).find((f) => String(f.fecha).slice(0, 10) === fecha)
-    const jornada = jornadaEn(tramosJornada, fecha)
+    const conPlantilla = jornadaEn(tramosJornada, fecha)
+    // Paquete BO: jornada por ciclo sin día 1 (ni en la jornada ni en la programación del trabajador): no se sabe qué
+    // días trabaja; se trata como sin horario hasta registrar la programación de turnos.
+    const sinProgramacion = Boolean(conPlantilla && TIPOS_CON_CICLO.includes(conPlantilla.tipo) && !conPlantilla.inicio_ciclo)
+    const jornada = sinProgramacion ? null : conPlantilla
     const dias = jornada?.dias ?? null
     if (feriado) {
         // Paquete AD: festivo en un día de trabajo de una jornada que los trabaja según el turno (art. 38): es un día
@@ -96,7 +121,7 @@ function esperadoDelDia({ fecha, desde, hasta, tramosJornada, feriados, licencia
         return { tipo: "feriado", nombre: feriado.nombre, colacion, ...imputable(dias?.find((d) => d.trabaja)), enJornada: dias === null || jornada?.tipo === "art25" ? null : Boolean(delDia?.trabaja) }
     }
     if (dias === null) {
-        return { tipo: "sin_horario" }
+        return sinProgramacion ? { tipo: "sin_horario", motivo: "sin_programacion" } : { tipo: "sin_horario" }
     }
     // Art. 25 (paquete V): sin calendario fijo; el trabajo de cada día se registra en los turnos de conducción.
     if (jornada.tipo === "art25") {
@@ -412,4 +437,6 @@ function calcularLibro({ anio, mes, desde, hasta = null, tramosJornada = [], fer
     return { dias, totales, advertencias }
 }
 
-module.exports = { TOLERANCIA_MINUTOS, TIPOS_DIA_COMPLETO, TIPOS_FESTIVO, calcularLibro, calcularDiaLaboral, esperadoDelDia, jornadaEn, diaDeLaSemana, minutosDe }
+module.exports = {
+    TIPOS_CON_CICLO,
+    aplicarProgramacion, TOLERANCIA_MINUTOS, TIPOS_DIA_COMPLETO, TIPOS_FESTIVO, calcularLibro, calcularDiaLaboral, esperadoDelDia, jornadaEn, diaDeLaSemana, minutosDe }

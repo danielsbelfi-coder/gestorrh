@@ -66,7 +66,7 @@ function camposDeDias(datos) {
             tipo,
             dias: resultado.dias,
             ciclo_dias: resultado.cicloDias,
-            inicio_ciclo: sinCiclo ? null : String(datos.inicio_ciclo).slice(0, 10),
+            inicio_ciclo: sinCiclo || !String(datos.inicio_ciclo ?? "").trim() ? null : String(datos.inicio_ciclo).slice(0, 10),
             horas_mensuales: tipo === "art25" ? resultado.horasMensuales : null,
             resolucion_numero: excepcional ? String(datos.resolucion_numero).trim() : null,
             resolucion_fecha: excepcional ? String(datos.resolucion_fecha).slice(0, 10) : null,

@@ -2,7 +2,7 @@ const { Op } = require("sequelize")
 const { Trabajador, ContratoTrabajo, ContratoAnexo, Jornada, Asistencia, LicenciaMedica } = require("../shared/associations.js")
 const { Feriado } = require("../calendario/feriado.model.js")
 const { feriadosAplicables } = require("../calendario/feriado_calculo.js")
-const { calcularLibro } = require("./libro_asistencia.js")
+const { calcularLibro, aplicarProgramacion } = require("./libro_asistencia.js")
 const { NotFoundError, ValidationError } = require("../shared/errors.js")
 const { fechaTerminoVigente } = require("../contratos/contrato_original.js")
 
@@ -43,8 +43,11 @@ async function tramosDeJornada(contrato, transaction) {
     const ids = [...new Set(tramos.map((t) => Number(t.jornadaId)).filter((id) => id > 0))]
     const jornadas = ids.length === 0 ? [] : await Jornada.findAll({ where: { id: ids }, transaction })
     const porId = new Map(jornadas.map((j) => [j.id, j]))
+    // Paquete BO: programación de turnos del trabajador (su día 1 del ciclo desde cada fecha).
+    const { ProgramacionTurno } = require("./programacion_turno.model.js")
+    const programaciones = await ProgramacionTurno.findAll({ where: { trabajador_id: contrato.trabajador_id }, attributes: ["vigente_desde", "inicio_ciclo"], transaction })
 
-    return tramos.map((t) => {
+    return aplicarProgramacion(tramos.map((t) => {
         const jornada = porId.get(Number(t.jornadaId)) ?? null
         return {
             desde: t.desde,
@@ -60,7 +63,7 @@ async function tramosDeJornada(contrato, transaction) {
             festivo_compensacion: jornada?.festivo_compensacion ?? "descanso",
             dias_adicionales_feriado: jornada?.dias_adicionales_feriado ? Number(jornada.dias_adicionales_feriado) : 0
         }
-    })
+    }), programaciones.map((p) => p.toJSON()))
 }
 
 // Libro del mes de un trabajador (sin revisar permisos: lo usan obtenerLibro y la generación del resumen).

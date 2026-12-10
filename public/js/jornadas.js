@@ -231,9 +231,6 @@ function recalcular() {
     if (porCiclo() && dias === 0) {
         errores.push("Marca los días de trabajo del ciclo (o usa «Armar el ciclo»).")
     }
-    if (porCiclo() && !document.getElementById("inicioCiclo").value) {
-        errores.push("Indica la fecha del día 1 del ciclo.")
-    }
     if (promedio > MAXIMO) {
         const texto = `${porCiclo() ? "El ciclo promedia" : "La semana suma"} ${promedio.toLocaleString("es-CL")} horas semanales y el máximo legal vigente es ${MAXIMO}.`
         if (tipo === "excepcional") {

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GestorRH - Programación de turnos</title>
+    <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="css/app.css">
+</head>
+
+<body>
+    <main class="contenido" data-empresa data-titulo="Programación de turnos">
+        <div class="encabezado-pagina">
+            <div>
+                <h1>Programación de turnos</h1>
+                <p>En las jornadas por turnos (excepcionales, bisemanales, en promedio y rotativas) el contrato solo dice la distribución por día del ciclo. Aquí se fija cuándo cada trabajador está en su día 1, desde qué fecha, y se cambia cuando la empresa lo reprograma. Marca a los que van juntos (mismo grupo) y regístrales la misma programación.</p>
+            </div>
+        </div>
+
+        <p id="mensajeError" role="alert"></p>
+        <p id="mensajeInfo" role="status"></p>
+
+        <section class="tarjeta">
+            <div class="campos">
+                <label>Ver el día del ciclo al<input type="date" id="fechaVer"></label>
+            </div>
+            <div id="tablaProgramacion"></div>
+        </section>
+
+        <section class="tarjeta">
+            <h2>Programar a los marcados</h2>
+            <form id="formVarios" class="campos">
+                <label>Rige desde<input type="date" id="variosDesde" required></label>
+                <label>Su día 1 del ciclo es el<input type="date" id="variosInicio" required></label>
+                <label class="campo-ancho">Observación<input type="text" id="variosObservacion" maxlength="200" placeholder="Ej.: grupo A"></label>
+                <div class="acciones campo-ancho"><button type="submit" id="btnVarios">Registrar a los marcados (0)</button></div>
+            </form>
+            <p class="texto-suave">Si un mes ya está cerrado, la programación debe regir desde un mes posterior. En las jornadas en promedio y rotativas el día 1 debe ser un lunes.</p>
+        </section>
+    </main>
+
+    <script src="js/api.js"></script>
+    <script src="js/layout.js"></script>
+    <script src="js/avisos.js"></script>
+    <script src="js/componentes.js"></script>
+    <script src="js/programacion-turnos.js"></script>
+</body>
+
+</html>

@@ -177,6 +177,12 @@ async function sueldoYSemanaCorrida({ periodo, trabajador, contrato, tramosSueld
         return await sueldoYSemanaCorridaArt25({ periodo, trabajador, contrato, tramosSueldo, resumen, variablesDiarias, libro, ingresoMinimoMensual })
     }
     if (libro.dias.some((f) => f.esperado.tipo === "sin_horario")) {
+        // Paquete BO: jornada por ciclo sin programación de turnos del trabajador.
+        if (libro.dias.some((f) => f.esperado.motivo === "sin_programacion")) {
+            const mensajeProgramacion = "La jornada es por turnos y el trabajador no tiene programación de turnos (su día 1 del ciclo): regístrala en su ficha o en Programación de turnos para calcular los días trabajados y la semana corrida"
+            if (porDias) throw new ConflictError(mensajeProgramacion)
+            return { sueldoPorDias: null, semanaCorrida: null, valorHoraContrato: undefined, avisos: [mensajeProgramacion] }
+        }
         if (porDias) {
             throw new ConflictError(`El contrato es ${sistema === "hora" ? "por hora" : "por día"} y no tiene plantilla de jornada: asígnele una (Jornadas y anexo de contrato) para calcular los días trabajados y la semana corrida`)
         }

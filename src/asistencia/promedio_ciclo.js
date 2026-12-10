@@ -43,7 +43,8 @@ function ausenciaDelDia(fila) {
 // ({ "AAAA-MM": minutos }), asignado primero a los meses anteriores según lo que cada uno excede.
 function excesoPromedioAlTermino({ dias, tramos, fechaTermino }) {
     const jornada = jornadaEn(tramos, fechaTermino)
-    if (jornada === null || jornada.tipo !== "promedio") {
+    // Paquete BO: sin día 1 (ni de la jornada ni de la programación del trabajador) no hay ciclo que cuadrar.
+    if (jornada === null || jornada.tipo !== "promedio" || !jornada.inicio_ciclo) {
         return null
     }
     const numero = numeroDelCiclo(jornada, fechaTermino)

@@ -41,7 +41,8 @@ async function calculoDelTermino(trabajador, periodo, transaction) {
     }
     const tramos = await tramosDeJornada(contrato, transaction)
     const jornada = jornadaEn(tramos, termino)
-    if (jornada === null || jornada.tipo !== "promedio") {
+    // Paquete BO: sin día 1 (ni de la jornada ni de la programación del trabajador) no hay ciclo que cuadrar.
+    if (jornada === null || jornada.tipo !== "promedio" || !jornada.inicio_ciclo) {
         return null
     }
     const desde = sumarDias(termino, 1 - numeroDelCiclo(jornada, termino))

@@ -582,6 +582,8 @@ document.addEventListener("empresa-lista", async function () {
     await cargarFicha()
     // Paquete BB: sueldo pactado.
     await cargarPactado()
+    // Paquete BO: programación de turnos.
+    await cargarProgramacion()
     if (trabajador && trabajador.empresa_id !== empresaActual()) {
         guardarEmpresaActual(trabajador.empresa_id)
         const selector = document.getElementById("empresaTrabajo")
@@ -694,4 +696,67 @@ document.getElementById("pactadoActual").addEventListener("click", async (evento
         return
     }
     await cargarPactado()
+})
+
+// ---------- Paquete BO: programación de turnos ----------
+const TIPOS_JORNADA_TEXTO = { rotativa: "semanal rotativa", promedio: "en promedio (art. 22 bis)", bisemanal: "bisemanal (art. 39)", excepcional: "sistema excepcional (art. 38)" }
+
+async function cargarProgramacion() {
+    const seccion = document.getElementById("seccionProgramacion")
+    if (!trabajador) return
+    const resultado = await llamarApi(`/api/programacion-turnos/trabajador/${trabajadorId}`)
+    if (resultado.status !== 200) {
+        seccion.hidden = true
+        return
+    }
+    const datos = resultado.datos
+    seccion.hidden = !datos.por_turnos && datos.historial.length === 0
+    if (seccion.hidden) return
+    const j = datos.jornada
+    const hoy = datos.hoy
+    document.getElementById("estadoProgramacion").innerHTML = !datos.por_turnos
+        ? '<span class="insignia">Su jornada actual no es por turnos</span>'
+        : hoy.dia
+            ? `Jornada <strong>${escaparHtml(j.nombre)}</strong> (${escaparHtml(TIPOS_JORNADA_TEXTO[j.tipo] ?? j.tipo)}, ciclo de ${j.ciclo_dias} días). El ${escaparHtml(fechaCorta(hoy.fecha))} está en el <strong>día ${hoy.dia}</strong> de su ciclo: <span class="insignia ${hoy.trabaja ? "exito" : "info"}">${hoy.trabaja ? "trabaja" : "descanso"}</span>${datos.historial.length === 0 ? " (según la fecha de referencia de la jornada)" : ""}`
+            : `Jornada <strong>${escaparHtml(j.nombre)}</strong>: <span class="insignia peligro">sin programación</span> Registra su día 1 del ciclo para que el libro de asistencia sepa qué días trabaja.`
+    document.getElementById("formProgramacion").hidden = !datos.por_turnos
+    if (!document.getElementById("programacionDesde").value) {
+        document.getElementById("programacionDesde").value = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" }).format(new Date())
+    }
+    document.getElementById("tablaProgramacion").innerHTML = datos.historial.length === 0 ? "" : `<table>
+        <thead><tr><th>Rige desde</th><th>Día 1 del ciclo</th><th>Observación</th><th></th></tr></thead>
+        <tbody>${datos.historial.map((p) => `<tr><td>${escaparHtml(fechaCorta(p.vigente_desde))}</td><td>${escaparHtml(fechaCorta(p.inicio_ciclo))}</td><td>${escaparHtml(p.observacion ?? "")}</td>
+            <td><button type="button" class="chico secundario" data-eliminar-programacion="${p.id}">Eliminar</button></td></tr>`).join("")}</tbody></table>`
+}
+
+document.getElementById("formProgramacion").addEventListener("submit", async (evento) => {
+    evento.preventDefault()
+    limpiarMensajes()
+    const resultado = await llamarApi(`/api/programacion-turnos/trabajador/${trabajadorId}`, {
+        method: "POST",
+        body: JSON.stringify({
+            vigente_desde: document.getElementById("programacionDesde").value,
+            inicio_ciclo: document.getElementById("programacionInicio").value,
+            observacion: document.getElementById("programacionObservacion").value
+        })
+    })
+    if (resultado.status !== 201) {
+        mensaje("error", resultado.datos?.error ?? "No se pudo registrar la programación")
+        return
+    }
+    document.getElementById("programacionObservacion").value = ""
+    mensaje("info", "Programación registrada.")
+    cargarProgramacion()
+})
+
+document.getElementById("tablaProgramacion").addEventListener("click", async (evento) => {
+    const boton = evento.target.closest("button[data-eliminar-programacion]")
+    if (!boton || !confirm("¿Eliminar esta programación? Desde esa fecha vuelve a regir la anterior.")) return
+    limpiarMensajes()
+    const resultado = await llamarApi(`/api/programacion-turnos/${boton.dataset.eliminarProgramacion}`, { method: "DELETE" })
+    if (resultado.status !== 200) {
+        mensaje("error", resultado.datos?.error ?? "No se pudo eliminar")
+        return
+    }
+    cargarProgramacion()
 })
