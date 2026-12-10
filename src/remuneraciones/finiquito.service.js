@@ -187,7 +187,13 @@ async function calcularFiniquito(datos, empresasPermitidas, usuarioId) {
     const mesesFeriado = mesesTrabajadosArt71(meses)
     // Sin meses anteriores con liquidación: la gratificación mensual de un mes completo, si el mes del término la paga.
     let gratificacionSinHistorial = 0
+    // Paquete BM: tampoco se conoce la colación y movilización de un mes completo: la del mes del término llevada a 30 días.
+    let asignacionesSinHistorial = 0
     if (meses.length === 0) {
+        const lineas = await LiquidacionLinea.findAll({ where: { liquidacion_id: liquidacionDelMes.id }, include: [ConceptoRemuneracion] })
+        const suma = lineas.filter((l) => [2301, 2302].includes(Number(l.ConceptoRemuneracion?.codigo_lre))).reduce((s, l) => s + Number(l.monto), 0)
+        const diasPagados = Number(liquidacionDelMes.detalle_calculo?.diasPago?.diasPagados ?? 30)
+        asignacionesSinHistorial = suma > 0 && diasPagados > 0 ? Math.round(suma * 30 / diasPagados) : 0
         const lineaGratificacion = await LiquidacionLinea.findOne({ where: { liquidacion_id: liquidacionDelMes.id, codigo: "GRATIFICACION" } })
         const imm = await obtenerParametroVigente("INGRESO_MINIMO_MENSUAL", `${trabajador.fecha_termino.slice(0, 7)}-01`)
         if (lineaGratificacion && Number(lineaGratificacion.monto) > 0 && imm !== null) {
@@ -196,8 +202,9 @@ async function calcularFiniquito(datos, empresasPermitidas, usuarioId) {
     }
     const bases = {
         // Por día: la semana corrida ya está en el × 30, no se promedia otra vez.
-        ...basesFiniquito({ sueldoMensual, meses: meses.slice(0, 3).map((m) => m.montos), mesesFeriado: mesesFeriado.map((m) => m.montos), sinSemanaCorrida: porDia, gratificacionSinHistorial }),
+        ...basesFiniquito({ sueldoMensual, meses: meses.slice(0, 3).map((m) => m.montos), mesesFeriado: mesesFeriado.map((m) => m.montos), sinSemanaCorrida: porDia, gratificacionSinHistorial, asignacionesSinHistorial }),
         gratificacionProyectada: gratificacionSinHistorial > 0,
+        asignacionesProyectadas: asignacionesSinHistorial > 0,
         mesesIndemnizacion: meses.slice(0, 3).map((m) => m.periodo),
         mesesFeriado: mesesFeriado.map((m) => m.periodo)
     }

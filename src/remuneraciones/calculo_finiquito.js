@@ -39,6 +39,12 @@ const CODIGOS_FIJOS = [2111]
 // art. 71 inciso 5° y a la última remuneración mensual del art. 172 (toda cantidad percibida por los servicios).
 const CODIGOS_VARIABLES = [2103, 2104, 2112, 2113]
 const CODIGO_GRATIFICACION = 2106
+// Paquete BM: asignaciones de colación (2301) y movilización (2302). No son remuneración (art. 41 inc. 2°), pero la Corte
+// Suprema, unificando jurisprudencia (entre otras, roles 3.168-2011, 3.169-2011 y 40.802-2022), las incluye en la última
+// remuneración mensual del art. 172 cuando se pagan en forma regular. Van en la base de las indemnizaciones (aviso previo,
+// años de servicio, obra o faena), no en la del feriado. Un cheque restaurante o tarjeta de alimentación debe estar en un
+// concepto con código LRE 2301 para que se considere.
+const CODIGOS_ASIGNACIONES = [2301, 2302]
 const CAUSALES_ART_161 = [18, 19]
 // Art. 159 N° 5: conclusión del trabajo o servicio que dio origen al contrato.
 const CAUSAL_CONCLUSION_OBRA = 7
@@ -59,10 +65,11 @@ function indemnizacionObraFaena(tiempo) {
 // meses: montos de los últimos 3 meses calendario (indemnización, art. 172). mesesFeriado: los de los últimos 3 meses
 // trabajados completos (feriado, art. 71); por defecto, los mismos.
 // sinSemanaCorrida: contrato por día, cuyo sueldo mensual (× 30) ya incluye los domingos y festivos.
+// asignacionesSinHistorial (paquete BM): sin meses anteriores con liquidación, la colación y movilización de un mes completo.
 // gratificacionSinHistorial: sin meses anteriores con liquidación (el trabajador termina en su primer mes, o la empresa
 // empezó a usar el sistema), la gratificación mensual que corresponde a un mes completo (25 % del sueldo mensual con el
 // tope mensual de 4,75 IMM / 12), si la liquidación del mes del término paga gratificación. Ver «Paquete S» en el SPEC.
-function basesFiniquito({ sueldoMensual, meses, mesesFeriado = meses, sinSemanaCorrida = false, gratificacionSinHistorial = 0 }) {
+function basesFiniquito({ sueldoMensual, meses, mesesFeriado = meses, sinSemanaCorrida = false, gratificacionSinHistorial = 0, asignacionesSinHistorial = 0 }) {
     const sumaCodigos = (montos, codigos) => codigos.reduce((suma, codigo) => suma + (montos[codigo] ?? 0), 0)
     const promedio = (lista, codigos) => lista.length === 0
         ? 0
@@ -73,9 +80,11 @@ function basesFiniquito({ sueldoMensual, meses, mesesFeriado = meses, sinSemanaC
     const variables = promedio(mesesFeriado, codigosVariables)
     const variablesIndemnizacion = promedio(meses, codigosVariables)
     const gratificacion = meses.length > 0 ? promedio(meses, [CODIGO_GRATIFICACION]) : gratificacionSinHistorial
+    // Como los bonos fijos: las del último mes (la «última remuneración mensual»).
+    const asignaciones = meses.length > 0 ? sumaCodigos(meses[0], CODIGOS_ASIGNACIONES) : asignacionesSinHistorial
     const baseFeriado = sueldoMensual + fijos + variables
 
-    return { fijos, variables, variablesIndemnizacion, gratificacion, baseFeriado, baseIndemnizacion: sueldoMensual + fijos + variablesIndemnizacion + gratificacion }
+    return { fijos, variables, variablesIndemnizacion, gratificacion, asignaciones, baseFeriado, baseIndemnizacion: sueldoMensual + fijos + variablesIndemnizacion + gratificacion + asignaciones }
 }
 
 // obraFaena: el contrato de la relación es por obra o faena (con la causal 159 N° 5 da la indemnización de la Ley 21.122).

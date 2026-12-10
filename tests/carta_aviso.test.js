@@ -73,3 +73,15 @@ test("plazo de la carta: 3 días hábiles (lunes a sábado), 6 en caso fortuito"
     assert.equal(diasHabilesDesde("2026-12-04", 3, new Set(["2026-12-08"])), "2026-12-09")
     assert.equal(diasHabilesDesde("2026-11-17", 6), "2026-11-24")
 })
+
+test("la base de la carta menciona la colación y movilización incluidas (paquete BM)", () => {
+    const m = { base: 970000, topada: false, topeUF: 90, mesesBase: [], tiempo: { anios: 2, meses: 1 }, anios: 2, avisoPrevio: 970000, aniosServicio: 1940000, obraDias: 0, asignaciones: 70000, feriado: { habiles: 0, inhabiles: 0, corridos: 0, base: 900000, monto: 0 }, adicionales: 0, afc: { monto: 0 } }
+    const datos = {
+        empleador: { tipo_empleador: "natural", razon_social: "X", rut: "1", dv: "9" },
+        trabajador: { nombre: "Y", rut: "2", dv: "7", direccion: "Z", sexo: null },
+        carta: { fecha: "2026-11-17", lugar: "Antofagasta", medio: "personal", modalidad: "presencial", causal: 18, fechaTermino: "2026-11-17", fechaIngreso: "2024-10-01", cargo: "C", hechos: "Cierre del servicio de la ruta 5 por término del contrato.", avisoAnticipado: false },
+        cotizaciones: { mes: "2026-10", entidades: [] },
+        montos: m
+    }
+    assert.match(textoPlano(armarCartaAviso(datos)), /base mensual de \$970\.000, correspondiente a la última remuneración mensual del artículo 172 del Código del Trabajo, que incluye \$70\.000 de asignaciones de colación y movilización/)
+})

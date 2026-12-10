@@ -31,7 +31,7 @@ test("bases: sueldo del contrato, fijos del último mes, promedio de variables y
         ]
     })
 
-    assert.deepStrictEqual(bases, { fijos: 50000, variables: 60000, variablesIndemnizacion: 60000, gratificacion: 205792, baseFeriado: 930000, baseIndemnizacion: 1135792 })
+    assert.deepStrictEqual(bases, { fijos: 50000, variables: 60000, variablesIndemnizacion: 60000, gratificacion: 205792, asignaciones: 0, baseFeriado: 930000, baseIndemnizacion: 1135792 })
 })
 
 test("bases: sin meses anteriores, solo el sueldo", () => {
@@ -138,4 +138,23 @@ test("sin meses anteriores con liquidación: la base de indemnización lleva la 
     // Con meses anteriores manda el promedio de esos meses (la proyección no se usa).
     const con = basesFiniquito({ sueldoMensual: 600000, meses: [{ 2106: 100000 }], gratificacionSinHistorial: 150000 })
     assert.equal(con.gratificacion, 100000)
+})
+
+// Paquete BM: colación y movilización del último mes en la base de las indemnizaciones (art. 172, Corte Suprema), no en
+// la del feriado.
+test("bases: colación y movilización del último mes van en la indemnización y no en el feriado", () => {
+    const bases = basesFiniquito({
+        sueldoMensual: 800000,
+        meses: [
+            { 2101: 800000, 2301: 40000, 2302: 30000, 2303: 90000 },
+            { 2101: 800000, 2301: 35000, 2302: 30000 },
+            { 2101: 800000, 2301: 40000 }
+        ]
+    })
+    assert.strictEqual(bases.asignaciones, 70000)
+    assert.strictEqual(bases.baseIndemnizacion, 870000)
+    assert.strictEqual(bases.baseFeriado, 800000)
+    const sinHistorial = basesFiniquito({ sueldoMensual: 800000, meses: [], asignacionesSinHistorial: 50000 })
+    assert.strictEqual(sinHistorial.baseIndemnizacion, 850000)
+    assert.strictEqual(sinHistorial.baseFeriado, 800000)
 })
