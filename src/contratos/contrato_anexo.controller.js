@@ -47,10 +47,11 @@ async function listar(req, res) {
 
 async function documento(req, res) {
     const datos = await documentoAnexo(req.params.contratoId, req.params.id, req.empresasPermitidas)
+    const logo = await require("../shared/logo_empresa.js").logoDeEmpresa(datos.empresaId)
     const doc = new PDFDocument({ size: "LETTER", margin: 50 })
     res.attachment(`anexo-${req.params.id}-contrato-${req.params.contratoId}.pdf`)
     doc.pipe(res)
-    dibujarContrato(doc, datos)
+    dibujarContrato(doc, datos, { logo })
     doc.end()
 }
 

@@ -58,7 +58,9 @@ function sufijoPeriodo(periodo) {
     return `${periodo.anio}-${String(periodo.mes).padStart(2, "0")}`
 }
 
-function enviarPdf(res, nombreArchivo, documentos, conAportes) {
+async function enviarPdf(res, nombreArchivo, documentos, conAportes) {
+    // Paquete BL: logo de la empresa (todas las liquidaciones de un PDF son de la misma empresa).
+    const logo = await require("../shared/logo_empresa.js").logoDeEmpresa(documentos[0]?.empresaId)
     const doc = new PDFDocument({ size: TAMANO_PAGINA, margin: 40 })
 
     res.attachment(nombreArchivo)
@@ -68,7 +70,7 @@ function enviarPdf(res, nombreArchivo, documentos, conAportes) {
         if (indice > 0) {
             doc.addPage()
         }
-        dibujarLiquidacion(doc, datos, { conAportes })
+        dibujarLiquidacion(doc, datos, { conAportes, logo })
     })
 
     doc.end()
@@ -76,7 +78,7 @@ function enviarPdf(res, nombreArchivo, documentos, conAportes) {
 
 async function documento(req, res) {
     const { periodo, documentos } = await documentoLiquidacion(req.params.periodoId, req.params.id, req.empresasPermitidas)
-    enviarPdf(res, `liquidacion-${req.params.id}-${sufijoPeriodo(periodo)}.pdf`, documentos, req.query.con_aportes === "1")
+    await enviarPdf(res, `liquidacion-${req.params.id}-${sufijoPeriodo(periodo)}.pdf`, documentos, req.query.con_aportes === "1")
 }
 
 // Lo mismo que muestra el PDF (secciones y totales), para el detalle en pantalla.
@@ -98,7 +100,7 @@ function filtroCentroDe(query) {
 
 async function documentoPeriodo(req, res) {
     const { periodo, documentos } = await documentosPeriodo(req.params.periodoId, req.empresasPermitidas, { filtroCentro: filtroCentroDe(req.query) })
-    enviarPdf(res, `liquidaciones-${sufijoPeriodo(periodo)}.pdf`, documentos, req.query.con_aportes === "1")
+    await enviarPdf(res, `liquidaciones-${sufijoPeriodo(periodo)}.pdf`, documentos, req.query.con_aportes === "1")
 }
 
 async function eliminar(req, res) {

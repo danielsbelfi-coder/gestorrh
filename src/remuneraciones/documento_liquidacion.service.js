@@ -34,7 +34,7 @@ async function prepararDocumento(liquidacionId, centros = null) {
         : await fechaPagoDelPeriodo(periodo.Empresa, periodo.anio, periodo.mes)
     const { centrosDelPeriodo } = require("../empresas/centro_costo.service.js")
     const mapa = centros ?? await centrosDelPeriodo(periodo, [liquidacion.trabajador_id])
-    return armarDocumento(liquidacion.toJSON(), cargo, { fechaPago, centroCosto: mapa.get(liquidacion.trabajador_id) ?? null })
+    return { ...armarDocumento(liquidacion.toJSON(), cargo, { fechaPago, centroCosto: mapa.get(liquidacion.trabajador_id) ?? null }), empresaId: periodo.empresa_id }
 }
 
 async function documentoLiquidacion(periodo_id, liquidacion_id, empresasPermitidas) {

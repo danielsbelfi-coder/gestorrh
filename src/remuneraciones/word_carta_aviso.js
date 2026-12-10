@@ -1,6 +1,7 @@
 // Paquete BF: la carta de aviso en Word (.docx, librería docx), con el mismo contenido que el PDF, para retocarla
 // antes de firmar si hace falta.
-const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType } = require("docx")
+const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType, ImageRun } = require("docx")
+const { ajustar } = require("../shared/logo_empresa.js")
 
 const pesos = (monto) => `${monto < 0 ? "-" : ""}$${Math.abs(Math.round(Number(monto))).toLocaleString("es-CL")}`
 const FUENTE = { font: "Arial", size: 21 }
@@ -27,8 +28,13 @@ function tabla(filas, total) {
     })
 }
 
-async function wordCartaAviso(c) {
+// Paquete BL: logo de la empresa arriba a la derecha (opcional).
+async function wordCartaAviso(c, { logo = null } = {}) {
     const hijos = []
+    if (logo?.datos) {
+        const { ancho, alto } = ajustar(logo, 190, 66)
+        hijos.push(new Paragraph({ alignment: AlignmentType.RIGHT, children: [new ImageRun({ type: logo.tipo === "png" ? "png" : "jpg", data: Buffer.from(logo.datos), transformation: { width: Math.round(ancho), height: Math.round(alto) } })] }))
+    }
     c.encabezado.forEach((l, i) => hijos.push(linea(l, { negrita: i === 0 })))
     hijos.push(vacio(), linea(c.lugarFecha, { alineacion: AlignmentType.RIGHT, despues: 240 }))
     c.destinatario.forEach((l, i) => hijos.push(linea(l, { negrita: i === 1 || i === c.destinatario.length - 1 })))

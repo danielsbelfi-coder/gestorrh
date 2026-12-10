@@ -49,6 +49,8 @@ const ESPECIALES = [
     ["POST", /^\/api\/periodos-remuneracion$()/, "Abrir: periodo", "Periodo"],
     ["PATCH", /^\/api\/asistencias\/(\d+)\/aprobacion$/, "Aprobar o devolver: asistencia", "Asistencia"],
     ["POST", /^\/api\/asistencias\/rango$()/, "Registrar por rango: asistencia", "Asistencia"],
+    ["PUT", /^\/api\/empresas\/(\d+)\/logo$/, "Cambiar logo: empresa", "Empresa"],
+    ["DELETE", /^\/api\/empresas\/(\d+)\/logo$/, "Quitar logo: empresa", "Empresa"],
     ["POST", /^\/api\/centros-costo\/importar$()/, "Importar: centros de costo", "Centro de costo"],
     ["POST", /^\/api\/centros-costo\/asignar-varios$()/, "Asignar a varios: centro de costo", "Centro de costo"],
     ["PATCH", /^\/api\/cartas-aviso\/(\d+)\/entrega$/, "Registrar entrega: carta de aviso", "Carta de aviso"],

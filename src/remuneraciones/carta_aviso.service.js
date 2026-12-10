@@ -360,7 +360,7 @@ async function documentoCarta(id, empresasPermitidas, usuarioId) {
     const persona = registro.Trabajador.Persona
     const nombre = `carta-aviso-${persona.apellido_paterno ?? ""}-${persona.nombres ?? ""}-${registro.fecha_carta}`
         .normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9-]+/g, "-").toLowerCase()
-    return { contenido: registro.contenido, nombre, anulada: registro.fecha_anulacion !== null }
+    return { contenido: registro.contenido, nombre, anulada: registro.fecha_anulacion !== null, empresaId: registro.Trabajador.empresa_id }
 }
 
 async function registrarEntrega(id, entrada, empresasPermitidas, usuarioId) {

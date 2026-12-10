@@ -430,7 +430,8 @@ async function documentoContrato(id, empresasPermitidas) {
         ? contrato.Jornada
         : original.jornada_id ? await Jornada.findByPk(Number(original.jornada_id)) : null
 
-    return armarContrato({
+    // Paquete BL: empresaId para dibujar su logo (no va en el texto del contrato).
+    return { ...armarContrato({
         contrato: original,
         persona: persona.toJSON(),
         empresa: empresa.toJSON(),
@@ -441,7 +442,7 @@ async function documentoContrato(id, empresasPermitidas) {
         isapre: persona.Isapre,
         // Calidad de cotizante (activo o pensionado) vigente al inicio del contrato.
         situacion: situacionDelMes(situaciones, contrato.fecha_inicio)
-    })
+    }), empresaId: empresa.id }
 }
 
 // Un contrato solo se corrige o anula mientras la firma está pendiente: todavía no produce efecto

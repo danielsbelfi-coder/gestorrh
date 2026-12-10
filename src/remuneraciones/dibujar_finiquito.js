@@ -1,3 +1,4 @@
+const { dibujarLogo } = require("../shared/logo_empresa.js")
 const { marcaBorrador } = require("./dibujar_liquidacion.js")
 
 const MARGEN = 40
@@ -82,8 +83,10 @@ function firmas(doc, f) {
     doc.text(`${f.empleador.nombre}\nRUT: ${f.empleador.rut}`, xEmpleador, y + 16, { width: anchoFirma, align: "center" })
 }
 
-function dibujarFiniquito(doc, d) {
-    doc.font("Helvetica-Bold").fontSize(14).text("FINIQUITO DE TRABAJADOR", MARGEN, MARGEN, { width: ANCHO, align: "center" })
+// Paquete BL: logo de la empresa arriba a la izquierda (opcional); el título va debajo.
+function dibujarFiniquito(doc, d, { logo = null } = {}) {
+    const altoLogo = dibujarLogo(doc, logo, { x: MARGEN, y: MARGEN, anchoMax: 130, altoMax: 45 })
+    doc.font("Helvetica-Bold").fontSize(14).text("FINIQUITO DE TRABAJADOR", MARGEN, altoLogo ? MARGEN + altoLogo + 10 : MARGEN, { width: ANCHO, align: "center" })
     doc.moveDown(1)
     doc.font("Helvetica").fontSize(9).text(d.lugarFecha, MARGEN, doc.y, { width: ANCHO, align: "right" })
     doc.moveDown(1)

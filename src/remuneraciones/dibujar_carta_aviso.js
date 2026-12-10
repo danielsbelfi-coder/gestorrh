@@ -1,3 +1,4 @@
+const { dibujarLogo } = require("../shared/logo_empresa.js")
 // Paquete BF: dibuja en PDF (pdfkit, tamaño carta) el contenido de armar_carta_aviso.js.
 const MARGEN = 60
 const ANCHO = 612 - MARGEN * 2
@@ -33,9 +34,14 @@ function tabla(doc, filas, total) {
     doc.moveDown(0.8)
 }
 
-function dibujarCartaAviso(doc, c) {
+// Paquete BL: logo de la empresa arriba a la derecha (opcional), junto al encabezado del empleador.
+function dibujarCartaAviso(doc, c, { logo = null } = {}) {
+    const anchoLogo = 140
+    const altoLogo = dibujarLogo(doc, logo, { x: MARGEN + ANCHO - anchoLogo, y: MARGEN, anchoMax: anchoLogo, altoMax: 50, alinear: "derecha" })
+    const anchoTexto = altoLogo ? ANCHO - anchoLogo - 10 : ANCHO
     doc.font("Helvetica-Bold").fontSize(10)
-    c.encabezado.forEach((linea, i) => doc.font(i === 0 ? "Helvetica-Bold" : "Helvetica").text(linea, MARGEN, i === 0 ? MARGEN : doc.y, { width: ANCHO }))
+    c.encabezado.forEach((linea, i) => doc.font(i === 0 ? "Helvetica-Bold" : "Helvetica").text(linea, MARGEN, i === 0 ? MARGEN : doc.y, { width: anchoTexto }))
+    if (altoLogo) doc.y = Math.max(doc.y, MARGEN + altoLogo)
     doc.moveDown(1.2)
     doc.font("Helvetica").fontSize(10).text(c.lugarFecha, MARGEN, doc.y, { width: ANCHO, align: "right" })
     doc.moveDown(1.2)

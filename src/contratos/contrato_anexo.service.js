@@ -343,7 +343,7 @@ async function documentoAnexo(contratoId, anexoId, empresasPermitidas) {
     const original = contratoOriginal(contrato.toJSON(), anexos.map((a) => a.toJSON()))
     const jornadaNueva = anexo.campo_modificado === "jornada_id" ? await Jornada.findByPk(Number(anexo.valor_nuevo)) : null
 
-    return armarAnexo({
+    return { ...armarAnexo({
         anexo: anexo.toJSON(),
         contrato: contrato.toJSON(),
         tipoOriginal: original.tipo_contrato,
@@ -351,7 +351,7 @@ async function documentoAnexo(contratoId, anexoId, empresasPermitidas) {
         empresa: empresa.toJSON(),
         cargo: contrato.Cargo?.nombre ?? "",
         jornadaNueva: jornadaNueva ? jornadaNueva.toJSON() : null
-    })
+    }), empresaId: empresa.id }
 }
 
 async function listarAnexos(contratoId, empresasPermitidas) {

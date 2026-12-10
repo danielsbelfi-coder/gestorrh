@@ -37,11 +37,12 @@ async function pagar(req, res) {
 
 async function documento(req, res) {
     const datos = await documentoFiniquito(req.params.id, req.empresasPermitidas)
+    const logo = await require("../shared/logo_empresa.js").logoDeEmpresa(datos.empresaId)
     const doc = new PDFDocument({ size: "LETTER", margin: 40 })
 
     res.attachment(`finiquito-${req.params.id}.pdf`)
     doc.pipe(res)
-    dibujarFiniquito(doc, datos)
+    dibujarFiniquito(doc, datos, { logo })
     doc.end()
 }
 

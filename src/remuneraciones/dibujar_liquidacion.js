@@ -1,3 +1,4 @@
+const { dibujarLogo } = require("../shared/logo_empresa.js")
 const { textoLicencia } = require("./presentacion_liquidacion.js")
 
 const TAMANO_PAGINA = "LETTER"
@@ -9,9 +10,15 @@ function pesos(monto) {
     return `$ ${monto.toLocaleString("es-CL")}`
 }
 
-function encabezado(doc, d) {
-    doc.font("Helvetica-Bold").fontSize(11).text(d.empresa.razonSocial, MARGEN, MARGEN)
-    doc.font("Helvetica").fontSize(9).text(`RUT ${d.empresa.rut}`).text(d.empresa.direccion)
+// Paquete BL: logo de la empresa arriba a la derecha (opcional), junto a los datos de la empresa.
+function encabezado(doc, d, logo) {
+    const anchoLogo = 130
+    const altoLogo = dibujarLogo(doc, logo, { x: MARGEN + ANCHO - anchoLogo, y: MARGEN, anchoMax: anchoLogo, altoMax: 42, alinear: "derecha" })
+    const anchoTexto = altoLogo ? ANCHO - anchoLogo - 10 : ANCHO
+    doc.font("Helvetica-Bold").fontSize(11).text(d.empresa.razonSocial, MARGEN, MARGEN, { width: anchoTexto })
+    doc.font("Helvetica").fontSize(9).text(`RUT ${d.empresa.rut}`, { width: anchoTexto }).text(d.empresa.direccion, { width: anchoTexto })
+    if (altoLogo) doc.y = Math.max(doc.y, MARGEN + altoLogo)
+    doc.x = MARGEN
     doc.moveDown(1)
     doc.font("Helvetica-Bold").fontSize(13).text("LIQUIDACIÓN DE REMUNERACIONES", { align: "center" })
     doc.font("Helvetica").fontSize(10).text(d.periodo.toUpperCase(), { align: "center" })
@@ -169,11 +176,11 @@ function marcaBorrador(doc) {
     doc.restore()
 }
 
-function dibujarLiquidacion(doc, d, { conAportes = false } = {}) {
+function dibujarLiquidacion(doc, d, { conAportes = false, logo = null } = {}) {
     const s = d.secciones
     const t = d.totales
 
-    encabezado(doc, d)
+    encabezado(doc, d, logo)
     datosTrabajador(doc, d)
 
     const xIzquierda = MARGEN

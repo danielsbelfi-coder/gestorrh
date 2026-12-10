@@ -1,3 +1,4 @@
+const { dibujarLogo } = require("../shared/logo_empresa.js")
 // Certificado N° 6 sobre sueldos y otras rentas similares (Res. Ex. SII N° 6509 de 1993), una página por persona.
 const { formatearRut } = require("../shared/rut.js")
 const { fechaEnTexto } = require("../shared/fechas.js")
@@ -35,17 +36,21 @@ function textoCelda(columna, mes) {
     return columna.factor ? valor.toFixed(3).replace(".", ",") : miles(valor)
 }
 
-function dibujarCertificado(doc, { empresa, anio, fila, fechaEmision }) {
-    doc.font("Helvetica-Bold").fontSize(10).text(empresa.razon_social, MARGEN, MARGEN)
+// Paquete BL: logo de la empresa arriba a la izquierda (opcional), sobre sus datos.
+function dibujarCertificado(doc, { empresa, anio, fila, fechaEmision, logo = null }) {
+    const altoLogo = dibujarLogo(doc, logo, { x: MARGEN, y: MARGEN, anchoMax: 130, altoMax: 40 })
+    doc.font("Helvetica-Bold").fontSize(10).text(empresa.razon_social, MARGEN, altoLogo ? MARGEN + altoLogo + 6 : MARGEN)
     doc.font("Helvetica").fontSize(8)
         .text(`RUT ${formatearRut(empresa.rut, empresa.dv)}`)
         .text(empresa.direccion ?? "")
     if (empresa.giro) {
         doc.text(`Giro: ${empresa.giro}`)
     }
+    const yEmpresa = doc.y
     doc.font("Helvetica-Bold").fontSize(9)
         .text(`CERTIFICADO N° ${fila.certificado}`, MARGEN, MARGEN, { width: ANCHO, align: "right" })
     doc.font("Helvetica").fontSize(8).text(`Fecha: ${fechaEnTexto(fechaEmision)}`, { width: ANCHO, align: "right" })
+    doc.y = Math.max(doc.y, yEmpresa)
 
     doc.moveDown(2.5)
     doc.font("Helvetica-Bold").fontSize(11).text("CERTIFICADO N° 6 SOBRE SUELDOS Y OTRAS RENTAS SIMILARES", MARGEN, doc.y, { width: ANCHO, align: "center" })

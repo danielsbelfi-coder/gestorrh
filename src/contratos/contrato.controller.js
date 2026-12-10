@@ -49,11 +49,12 @@ async function domingos(req, res) {
 
 async function documento(req, res) {
     const datos = await documentoContrato(req.params.id, req.empresasPermitidas)
+    const logo = await require("../shared/logo_empresa.js").logoDeEmpresa(datos.empresaId)
     const doc = new PDFDocument({ size: "LETTER", margin: 50 })
 
     res.attachment(`contrato-${req.params.id}.pdf`)
     doc.pipe(res)
-    dibujarContrato(doc, datos)
+    dibujarContrato(doc, datos, { logo })
     doc.end()
 }
 

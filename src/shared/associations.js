@@ -38,6 +38,7 @@ const { CargaFamiliar, TramoAsignacionPersona } = require("../trabajadores/carga
 const { AhorroVoluntario } = require("../trabajadores/ahorro_voluntario.model.js")
 const { Finiquito } = require("../remuneraciones/finiquito.model.js");
 const { CartaAviso } = require("../remuneraciones/carta_aviso.model.js")
+const { EmpresaLogo } = require("../empresas/empresa_logo.model.js")
 const { FiniquitoEliminado } = require("../remuneraciones/finiquito_eliminado.model.js")
 const { LiquidacionEliminada } = require("../remuneraciones/liquidacion_eliminada.model.js")
 const { FactorActualizacion } = require("../remuneraciones/factor_actualizacion.model.js")
@@ -465,6 +466,7 @@ module.exports = {
     AhorroVoluntario,
     Finiquito,
     CartaAviso,
+    EmpresaLogo,
     FiniquitoEliminado,
     LiquidacionEliminada,
     FactorActualizacion,

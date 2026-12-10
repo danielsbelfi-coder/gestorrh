@@ -113,6 +113,7 @@ async function cargarEmpresa() {
     await cargarTasasBaseMutual()
     formulario.hidden = false
     await cargarSucursales()
+    await cargarLogo()
 }
 
 formulario.addEventListener("submit", async function (evento) {
@@ -189,6 +190,58 @@ const tablaSucursales = crearTabla({
                 <button type="button" class="chico secundario" data-activo-sucursal="${s.id}">${s.activo ? "Desactivar" : "Reactivar"}</button>`
         }
     ]
+})
+
+// ---------- Paquete BL: logo ----------
+async function cargarLogo() {
+    document.getElementById("panelLogo").hidden = false
+    const imagen = document.getElementById("imagenLogo")
+    const respuesta = await fetch(`/api/empresas/${empresaId}/logo`, { credentials: "same-origin" })
+    const tiene = respuesta.ok
+    if (imagen.src.startsWith("blob:")) URL.revokeObjectURL(imagen.src)
+    if (tiene) imagen.src = URL.createObjectURL(await respuesta.blob())
+    imagen.hidden = !tiene
+    document.getElementById("sinLogo").hidden = tiene
+    document.getElementById("btnQuitarLogo").hidden = !tiene
+}
+
+document.getElementById("archivoLogo").addEventListener("change", async function () {
+    limpiarMensajes()
+    const archivo = this.files[0]
+    this.value = ""
+    if (!archivo) return
+    if (!["image/png", "image/jpeg"].includes(archivo.type)) {
+        mensaje("error", "El logo debe ser una imagen PNG o JPG")
+        return
+    }
+    if (archivo.size > 500 * 1024) {
+        mensaje("error", "La imagen pesa más de 500 KB: achícala o guárdala con menos calidad")
+        return
+    }
+    const imagen = await new Promise((resolver) => {
+        const lector = new FileReader()
+        lector.onload = () => resolver(lector.result)
+        lector.readAsDataURL(archivo)
+    })
+    const resultado = await llamarApi(`/api/empresas/${empresaId}/logo`, { method: "PUT", body: JSON.stringify({ imagen }) })
+    if (resultado.status !== 200) {
+        mensaje("error", resultado.datos?.error ?? "No se pudo guardar el logo")
+        return
+    }
+    mensaje("info", "Logo guardado. Ya sale en los documentos de la empresa.")
+    cargarLogo()
+})
+
+document.getElementById("btnQuitarLogo").addEventListener("click", async () => {
+    limpiarMensajes()
+    if (!confirm("¿Quitar el logo? Los documentos saldrán sin logo.")) return
+    const resultado = await llamarApi(`/api/empresas/${empresaId}/logo`, { method: "DELETE" })
+    if (resultado.status !== 200) {
+        mensaje("error", resultado.datos?.error ?? "No se pudo quitar el logo")
+        return
+    }
+    mensaje("info", "Logo quitado.")
+    cargarLogo()
 })
 
 async function cargarSucursales() {

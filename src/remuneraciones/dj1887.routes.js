@@ -22,6 +22,7 @@ router.get("/archivo", async (req, res) => {
 router.get("/certificados", async (req, res) => {
     const { empresa, anio, filas } = await certificadosDj1887(req.query ?? {}, req.empresasPermitidas, req.usuario.id)
     const fechaEmision = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" }).format(new Date())
+    const logo = await require("../shared/logo_empresa.js").logoDeEmpresa(empresa.id)
     const doc = new PDFDocument(OPCIONES_PDF)
     const sufijo = filas.length === 1 ? `-${filas[0].rut}` : ""
     res.attachment(`certificados-sueldos-${anio}${sufijo}.pdf`)
@@ -30,7 +31,7 @@ router.get("/certificados", async (req, res) => {
         if (indice > 0) {
             doc.addPage()
         }
-        dibujarCertificado(doc, { empresa, anio, fila, fechaEmision })
+        dibujarCertificado(doc, { empresa, anio, fila, fechaEmision, logo })
     })
     doc.end()
 })

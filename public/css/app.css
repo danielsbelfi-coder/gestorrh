@@ -2057,3 +2057,21 @@ body.rol-digitador [data-aprobar-descanso] {
 .tabla-ancha td {
     white-space: nowrap;
 }
+
+/* Paquete BL: vista del logo de la empresa. */
+.logo-empresa {
+    display: flex;
+    align-items: center;
+    min-height: 70px;
+    margin: 10px 0;
+    padding: 10px;
+    border: 1px dashed var(--borde, #d1d5db);
+    border-radius: var(--radio-chico);
+    background: #fff;
+}
+
+.logo-empresa img {
+    max-width: 260px;
+    max-height: 90px;
+    object-fit: contain;
+}

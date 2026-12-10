@@ -540,7 +540,7 @@ async function documentoFiniquito(id, empresasPermitidas) {
         throw new ConflictError("El documento no cuadra con el total guardado en el finiquito")
     }
 
-    return documento
+    return { ...documento, empresaId: empresa.id }
 }
 
 module.exports = {

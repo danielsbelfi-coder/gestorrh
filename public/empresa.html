@@ -102,6 +102,21 @@
             </div>
         </form>
 
+        <!-- Paquete BL: logo para los documentos -->
+        <section class="tarjeta" id="panelLogo" hidden>
+            <h2>Logo para los documentos</h2>
+            <p class="texto-suave">Sale en los contratos, anexos, liquidaciones, finiquitos, cartas de aviso (PDF y Word) y certificados de sueldos de esta empresa. Imagen PNG o JPG de hasta 500 KB; se ajusta sola sin deformarse (de preferencia horizontal y con fondo blanco o transparente).</p>
+            <div class="logo-empresa">
+                <img id="imagenLogo" alt="Logo de la empresa" hidden>
+                <span id="sinLogo" class="texto-suave">La empresa no tiene logo.</span>
+            </div>
+            <input type="file" id="archivoLogo" accept="image/png,image/jpeg" class="oculto-accesible">
+            <div class="acciones">
+                <label for="archivoLogo" class="boton secundario">Subir o cambiar logo</label>
+                <button type="button" class="secundario peligro" id="btnQuitarLogo" hidden>Quitar logo</button>
+            </div>
+        </section>
+
         <section class="tarjeta" id="panelSucursales" hidden>
             <h2>Sucursales</h2>
             <p class="texto-suave">Al hacer un contrato se elige la casa matriz o una sucursal, y el lugar y la comuna de prestación se llenan solos (la comuna llega al LRE). Si corriges la dirección de una sucursal, los contratos ya hechos conservan la anterior: para cambiarla en un contrato firmado, haz un anexo de sucursal.</p>

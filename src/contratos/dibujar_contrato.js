@@ -1,3 +1,4 @@
+const { dibujarLogo } = require("../shared/logo_empresa.js")
 const MARGEN = 50
 const ANCHO = 612 - MARGEN * 2
 
@@ -40,8 +41,10 @@ function firmas(doc, f) {
     doc.text(`${f.empleador.nombre}\npp. ${f.empleador.representante}\nRUT: ${f.empleador.rut}`, xEmpleador, y + 16, { width: anchoFirma, align: "center" })
 }
 
-function dibujarContrato(doc, d) {
-    doc.font("Helvetica-Bold").fontSize(13).text(d.titulo, MARGEN, MARGEN, { width: ANCHO, align: "center" })
+// Paquete BL: logo de la empresa arriba a la izquierda (opcional); el título va debajo.
+function dibujarContrato(doc, d, { logo = null } = {}) {
+    const altoLogo = dibujarLogo(doc, logo, { x: MARGEN, y: MARGEN, anchoMax: 130, altoMax: 45 })
+    doc.font("Helvetica-Bold").fontSize(13).text(d.titulo, MARGEN, altoLogo ? MARGEN + altoLogo + 10 : MARGEN, { width: ANCHO, align: "center" })
     doc.moveDown(1)
     doc.font("Helvetica").fontSize(9).text(d.lugarFecha, MARGEN, doc.y, { width: ANCHO, align: "right" })
     doc.moveDown(1)
