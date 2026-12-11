@@ -249,6 +249,8 @@ async function dibujarContratos() {
         return resultado.status === 200 ? resultado.datos : []
     }))
     anexosPorContrato = new Map(contratos.map((c, i) => [c.id, anexos[i]]))
+    // Paquete BP: anexos personalizados (anexos-personalizados.js).
+    await cargarPersonalizados(contratos)
 
     contenedor.innerHTML = contratos.map((c, i) => `
         <article class="contrato">
@@ -266,6 +268,7 @@ async function dibujarContratos() {
                     ${c.estado === "vigente" && c.estado_firma === "firmado" ? `<button type="button" class="chico secundario" data-nuevo-anexo="${c.id}">＋ Anexo</button>
                         <button type="button" class="chico peligro" data-anular-contrato="${c.id}" data-firmado="si">Anular (error)</button>
                         <a class="boton chico secundario" href="contratos.html?reemplazar=${c.id}" title="Anula este contrato y crea el correcto en su lugar; la asistencia se mantiene">Reemplazar (error)</a>` : ""}
+                    ${c.estado === "vigente" ? `<button type="button" class="chico secundario" data-nuevo-personalizado="${c.id}">＋ Anexo personalizado</button>` : ""}
                     <button type="button" class="chico secundario" data-pdf-contrato="${c.id}">PDF</button>
                 </div>
             </header>
@@ -298,6 +301,7 @@ async function dibujarContratos() {
                         </tr>`).join("")}
                     </tbody>
                 </table>`}
+            ${htmlPersonalizados(c)}
         </article>`).join("")
 }
 

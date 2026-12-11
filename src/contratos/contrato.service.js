@@ -142,10 +142,12 @@ async function crearContrato(datos, empresasPermitidas, usuarioId, { reemplazo =
     if (centroCostoId !== null || await require("../shared/acceso_centros.js").centrosPermitidos(usuarioId, trabajador.empresa_id)) {
         await centros.validarAsignacionInicial(trabajador.empresa_id, centroCostoId, datos.fecha_inicio, usuarioId)
     }
-    const asignarCentro = async (transaction) => {
+    // Paquete BP: también adjunta los anexos personalizados de las plantillas «adjuntar a todo contrato nuevo».
+    const asignarCentro = async (transaction, contrato) => {
         if (centroCostoId !== null) {
             await centros.asignarCentro(trabajador.id, { centro_costo_id: centroCostoId, vigente_desde: datos.fecha_inicio }, empresasPermitidas, usuarioId, { transaction, sinPermiso: true })
         }
+        await require("./anexo_personalizado.service.js").adjuntarPlantillas(contrato, trabajador.empresa_id, usuarioId, transaction)
     }
 
     const campos = [
@@ -180,7 +182,7 @@ async function crearContrato(datos, empresasPermitidas, usuarioId, { reemplazo =
         }
         return await sequelize.transaction(async (transaction) => {
             const contrato = await ContratoTrabajo.create(datos, { fields: campos, transaction })
-            await asignarCentro(transaction)
+            await asignarCentro(transaction, contrato)
             return contrato
         })
     }
@@ -203,7 +205,7 @@ async function crearContrato(datos, empresasPermitidas, usuarioId, { reemplazo =
     return await conLimiteTrabajadores(empresa.cuenta_id, meses, async (transaction) => {
         const contrato = await ContratoTrabajo.create(datos, { fields: campos, transaction })
         await trabajador.update({ estado: "activo", fecha_ingreso: datos.fecha_inicio }, { transaction })
-        await asignarCentro(transaction)
+        await asignarCentro(transaction, contrato)
         return contrato
     })
 }
@@ -246,10 +248,12 @@ async function crearReemplazo({ datos, campos, trabajador, reemplazo, asignarCen
             fecha_anulacion: new Date()
         }, { transaction })
         const contrato = await ContratoTrabajo.create({ ...datos, rol_privado: anterior.rol_privado }, { fields: campos, transaction })
+        // Paquete BP: los anexos personalizados pendientes pasan al contrato nuevo (los firmados quedan con el anulado).
+        await require("../shared/associations.js").AnexoPersonalizado.update({ contrato_id: contrato.id }, { where: { contrato_id: anterior.id, estado: "pendiente" }, transaction })
         if (otros === 0 && datos.fecha_inicio !== trabajador.fecha_ingreso) {
             await trabajador.update({ fecha_ingreso: datos.fecha_inicio }, { transaction })
         }
-        await asignarCentro(transaction)
+        await asignarCentro(transaction, contrato)
         return contrato
     })
 }

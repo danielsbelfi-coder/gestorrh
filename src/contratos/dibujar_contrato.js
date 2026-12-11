@@ -9,7 +9,23 @@ function seccion(doc, titulo, texto) {
     doc.moveDown(0.8)
 }
 
-function clausula(doc, { ordinal, texto }) {
+function clausula(doc, { ordinal, titulo, texto }) {
+    // Paquete BP: cláusula con título (anexos personalizados): «PRIMERO: TÍTULO» y el texto debajo, línea por línea.
+    if (titulo) {
+        doc.font("Helvetica-Bold").fontSize(9).text(`${ordinal}: ${titulo}`, MARGEN, doc.y, { width: ANCHO })
+        doc.moveDown(0.2)
+        for (const linea of texto.split("\n")) {
+            if (linea.trim() === "") {
+                doc.moveDown(0.3)
+                continue
+            }
+            const lista = /^\s*(\d+[.)]|[-•])\s/.test(linea)
+            doc.font("Helvetica").fontSize(9).text(linea.trim(), MARGEN + (lista ? 12 : 0), doc.y, { width: ANCHO - (lista ? 12 : 0), align: "justify" })
+            doc.moveDown(0.15)
+        }
+        doc.moveDown(0.55)
+        return
+    }
     const [primera, ...resto] = texto.split("\n")
     doc.font("Helvetica-Bold").fontSize(9).text(`${ordinal}: `, MARGEN, doc.y, { width: ANCHO, continued: true })
     doc.font("Helvetica").text(primera, { width: ANCHO, align: "justify" })

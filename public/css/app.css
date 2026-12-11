@@ -2075,3 +2075,25 @@ body.rol-digitador [data-aprobar-descanso] {
     max-height: 90px;
     object-fit: contain;
 }
+
+/* Paquete BP: editor de cláusulas de los anexos personalizados */
+.clausula-editor {
+    border: 1px solid var(--borde, #d9dee5);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    display: grid;
+    gap: 8px;
+}
+.clausula-cabecera {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+}
+.campos-anexo {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+}

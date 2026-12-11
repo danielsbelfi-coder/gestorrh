@@ -19,7 +19,8 @@ const TIPOS = {
     vacacion_por_terminar: "Vacaciones por terminar",
     finiquito_por_pagar: "Plazo del finiquito",
     carta_aviso: "Carta de aviso de término",
-    sin_programacion: "Turno sin programación"
+    sin_programacion: "Turno sin programación",
+    anexo_personalizado: "Anexo personalizado por firmar"
 }
 
 const TIPO_CONTRATO = { indefinido: "Indefinido", plazo_fijo: "Plazo fijo", obra_faena: "Obra o faena" }
@@ -82,6 +83,18 @@ function deAnexo(anexo) {
         fecha: anexo.fecha_vigencia,
         enlace: enlace("trabajador.html", { id: trabajador.id, empresa: trabajador.empresa_id }),
         accion: { texto: "Firmar", metodo: "PATCH", ruta: `/api/contratos/${anexo.contrato_id}/anexos/${anexo.id}/firmar`, cuerpo: {} },
+        permiso: "FIRMAR_ANEXO"
+    })
+}
+
+// Paquete BP: anexo personalizado pendiente de firma (se abre en la ficha para revisarlo antes de firmar).
+function deAnexoPersonalizado(anexo) {
+    const trabajador = anexo.ContratoTrabajo.Trabajador
+    return base("anexo_personalizado", anexo.id, trabajador, {
+        detalle: `«${anexo.titulo}» del ${fechaCorta(anexo.fecha)}: revísalo en la ficha antes de firmarlo`,
+        fecha: anexo.fecha,
+        enlace: enlace("trabajador.html", { id: trabajador.id, empresa: trabajador.empresa_id }),
+        accion: { texto: "Firmar", metodo: "PATCH", ruta: `/api/anexos-personalizados/${anexo.id}/firmar`, cuerpo: {} },
         permiso: "FIRMAR_ANEXO"
     })
 }
@@ -317,4 +330,4 @@ function ordenar(items) {
     return [...items].sort((a, b) => String(a.fecha ?? "").localeCompare(String(b.fecha ?? "")) || a.clave.localeCompare(b.clave))
 }
 
-module.exports = { TIPOS, MOTIVO_SALDO, deContrato, deAnexo, deMarca, deCorreccion, deVariable, deResumen, deSaldo, deRelacion, deFiniquitoSaldo, dePlazoVencido, deVacacion, dePlazoPorVencer, deLicenciaPorTerminar, deVacacionPorTerminar, deFiniquitoPorPagar, deCartaAviso, deSinProgramacion, puedeActuar, ordenar, nombrePersona, fechaCorta }
+module.exports = { TIPOS, MOTIVO_SALDO, deContrato, deAnexo, deMarca, deCorreccion, deVariable, deResumen, deSaldo, deRelacion, deFiniquitoSaldo, dePlazoVencido, deVacacion, dePlazoPorVencer, deLicenciaPorTerminar, deVacacionPorTerminar, deFiniquitoPorPagar, deCartaAviso, deSinProgramacion, deAnexoPersonalizado, puedeActuar, ordenar, nombrePersona, fechaCorta }

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GestorRH - Plantillas de anexo</title>
+    <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="css/app.css">
+</head>
+
+<body>
+    <main class="contenido" data-empresa data-titulo="Plantillas de anexo">
+        <div class="encabezado-pagina">
+            <div>
+                <h1>Plantillas de anexo</h1>
+                <p>Cláusulas propias de cada empresa (funciones, obligaciones, prohibiciones, correos, etc.) que se agregan como anexo al contrato del sistema, que queda igual. Los campos como {trabajador} o {cargo} se reemplazan por los datos de cada trabajador. Una plantilla marcada «adjuntar a todo contrato nuevo» crea su anexo pendiente cada vez que se crea un contrato.</p>
+            </div>
+            <button type="button" id="nuevaPlantilla">＋ Nueva plantilla</button>
+        </div>
+
+        <p id="mensajeError" role="alert"></p>
+        <p id="mensajeInfo" role="status"></p>
+
+        <section class="tarjeta">
+            <div id="tablaPlantillas"></div>
+        </section>
+
+        <section class="tarjeta" id="panelPlantilla" hidden>
+            <div class="encabezado-seccion">
+                <h2 id="tituloPanelPlantilla">Nueva plantilla</h2>
+                <button type="button" class="secundario chico" id="cancelarPlantilla">Cancelar</button>
+            </div>
+            <form id="formPlantilla" class="campos">
+                <label>Nombre (interno)<input type="text" id="nombrePlantilla" maxlength="120" required placeholder="Ej.: Conductores - obligaciones"></label>
+                <label class="campo-ancho">Título del documento<input type="text" id="tituloPlantilla" class="anexo-titulo" maxlength="160" value="ANEXO DE CONTRATO DE TRABAJO"></label>
+                <label class="casilla"><input type="checkbox" id="adjuntarPlantilla"> Adjuntar a todo contrato nuevo de la empresa</label>
+                <label class="casilla"><input type="checkbox" id="activaPlantilla" checked> Activa</label>
+                <div class="campo-ancho" id="ayudaCamposPlantilla"></div>
+                <div class="campo-ancho" id="clausulasPlantilla"></div>
+                <div class="acciones campo-ancho"><button type="submit" id="botonPlantilla">Crear plantilla</button></div>
+            </form>
+            <p class="texto-suave">El anexo agrega, antes de estas cláusulas, una que recuerda el contrato que complementa y, al final, que en lo no modificado rige el contrato y que se firma en dos ejemplares. Si tus cláusulas son una lista, escribe cada punto en su línea («1. …», «2. …»).</p>
+        </section>
+    </main>
+
+    <script src="js/api.js"></script>
+    <script src="js/layout.js"></script>
+    <script src="js/avisos.js"></script>
+    <script src="js/componentes.js"></script>
+    <script src="js/editor-clausulas.js"></script>
+    <script src="js/plantillas-anexo.js"></script>
+</body>
+
+</html>

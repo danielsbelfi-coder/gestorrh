@@ -206,7 +206,7 @@ async function listarPendientes(usuario, empresasPermitidas) {
         return { items: [], total: 0, accionables: 0 }
     }
 
-    const [contratos, anexos, marcas, correcciones, variables, resumenes, cerrados, roles, saldos, finiquitos, vencidos, vacaciones, avisos, turnosSinProgramacion] = await Promise.all([
+    const [contratos, anexos, marcas, correcciones, variables, resumenes, cerrados, roles, saldos, finiquitos, vencidos, vacaciones, avisos, turnosSinProgramacion, personalizados] = await Promise.all([
         ContratoTrabajo.findAll({ where: { estado_firma: "pendiente", estado: "vigente" }, include: [trabajadorDe(empresas)] }),
         ContratoAnexo.findAll({
             where: { estado_firma: "pendiente" },
@@ -229,7 +229,11 @@ async function listarPendientes(usuario, empresasPermitidas) {
         plazosVencidos(empresas),
         Vacacion.findAll({ where: { estado: "pendiente" }, include: [trabajadorDe(empresas)] }),
         avisosDePlazos(empresas),
-        sinProgramacion(empresas)
+        sinProgramacion(empresas),
+        require("../shared/associations.js").AnexoPersonalizado.findAll({
+            where: { estado: "pendiente" },
+            include: [{ model: ContratoTrabajo, attributes: ["id"], where: { estado: "vigente" }, required: true, include: [trabajadorDe(empresas)] }]
+        })
     ])
 
     const marcasAbiertas = marcas.filter((marca) => !cerrados.has(`${marca.Trabajador.empresa_id}-${String(marca.fecha).slice(0, 7)}`))
@@ -246,7 +250,8 @@ async function listarPendientes(usuario, empresasPermitidas) {
         ...vencidos.map(armar.dePlazoVencido),
         ...vacaciones.map(armar.deVacacion),
         ...avisos,
-        ...turnosSinProgramacion
+        ...turnosSinProgramacion,
+        ...personalizados.map(armar.deAnexoPersonalizado)
     ]).map((item) => ({ ...item, puede_actuar: armar.puedeActuar(item, roles, PERMISOS) }))
 
     return { items, total: items.length, accionables: items.filter((item) => item.puede_actuar).length, avisos: items.filter((item) => item.aviso).length }

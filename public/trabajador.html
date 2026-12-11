@@ -112,6 +112,24 @@
             </form>
             <p class="texto-suave">El anexo queda pendiente; el cambio se aplica al contrato cuando se firma. Mientras esté pendiente se puede corregir o descartar.</p>
         </section>
+
+        <!-- Paquete BP: anexo personalizado -->
+        <section class="tarjeta" id="panelPersonalizado" hidden>
+            <div class="encabezado-seccion">
+                <h2 id="tituloPersonalizado">Nuevo anexo personalizado</h2>
+                <button type="button" class="secundario chico" id="cancelarPersonalizado">Cancelar</button>
+            </div>
+            <p class="texto-suave">Cláusulas propias de la empresa que complementan el contrato del sistema (funciones, obligaciones, prohibiciones, etc.). No cambian ningún dato del contrato ni los cálculos. Las plantillas se administran en <a href="plantillas-anexo.html">Plantillas de anexo</a>.</p>
+            <form id="formPersonalizado" class="campos">
+                <label id="campoPlantillaPersonalizado">Plantilla<select id="plantillaPersonalizado"></select></label>
+                <label>Fecha del anexo<input type="date" id="fechaPersonalizado" required></label>
+                <label class="campo-ancho">Título del documento<input type="text" id="tituloDocumentoPersonalizado" class="anexo-titulo" maxlength="160" required></label>
+                <div class="campo-ancho" id="avisoFaltan"></div>
+                <div class="campo-ancho" id="ayudaCamposPersonalizado"></div>
+                <div class="campo-ancho" id="clausulasPersonalizado"></div>
+                <div class="acciones campo-ancho"><button type="submit" id="botonPersonalizado">Crear anexo</button></div>
+            </form>
+        </section>
     </main>
 
     <script src="js/api.js"></script>
@@ -120,6 +138,8 @@
     <script src="js/componentes.js"></script>
     <script src="js/comunas.js"></script>
     <script src="js/trabajador.js"></script>
+    <script src="js/editor-clausulas.js"></script>
+    <script src="js/anexos-personalizados.js"></script>
 </body>
 
 </html>
