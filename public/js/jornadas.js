@@ -133,6 +133,12 @@ function aplicarTipo() {
     document.querySelectorAll("[data-festivos]").forEach((el) => { el.hidden = tipo === "art25" })
     document.querySelectorAll("[data-colacion]").forEach((el) => { el.hidden = tipo === "art25" })
     aplicarFestivos()
+    // Los campos de las secciones ocultas no se validan (un valor fuera de rango en un campo oculto bloqueaba el guardado
+    // sin mostrar nada).
+    document.querySelectorAll("[data-ciclo], [data-art25], [data-excepcional], [data-festivos], [data-colacion]").forEach((el) => {
+        const controles = el.matches("input, select, textarea") ? [el] : el.querySelectorAll("input, select, textarea")
+        controles.forEach((c) => { c.disabled = el.hidden })
+    })
     const ciclo = document.getElementById("cicloDias")
     if (tipo === "promedio" || tipo === "rotativa") {
         ciclo.min = 14
@@ -383,7 +389,9 @@ document.getElementById("tablaJornadas").addEventListener("click", async functio
         document.getElementById("resolucionVigencia").value = jornadaEnEdicion.resolucion_vigencia_hasta ?? ""
         document.getElementById("diasAdicionales").value = jornadaEnEdicion.dias_adicionales_feriado ? String(Number(jornadaEnEdicion.dias_adicionales_feriado)).replace(".", ",") : ""
         document.getElementById("horasMensuales").value = Number(jornadaEnEdicion.horas_mensuales ?? 180)
-        document.getElementById("diasReferencia").value = Number(jornadaEnEdicion.dias_trabajados ?? 6)
+        // Solo el art. 25 usa este campo; en un 7x7 los días promedio (3,5) lo dejaban inválido y el navegador no
+        // enviaba el formulario.
+        document.getElementById("diasReferencia").value = jornadaEnEdicion.tipo === "art25" ? Math.round(Number(jornadaEnEdicion.dias_trabajados ?? 6)) : 6
         document.getElementById("festivos").value = jornadaEnEdicion.festivos ?? "descanso"
         document.getElementById("festivoCompensacion").value = jornadaEnEdicion.festivo_compensacion ?? "descanso"
         document.getElementById("colacionImputable").checked = (jornadaEnEdicion.dias ?? []).some((d) => d.colacion_imputable === true)
