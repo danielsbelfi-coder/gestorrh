@@ -3,7 +3,6 @@
 // Trabajo acepta pactar varias distribuciones si el trabajador las conoce y las acepta de antemano.
 const { Op } = require("sequelize")
 const { ValidationError, NotFoundError, ConflictError } = require("../shared/errors.js")
-const { clausulaDistribucion } = require("./jornada_legal.js")
 
 const MAX_ALTERNATIVAS = 6
 const LETRAS = "abcdefghij"
@@ -52,15 +51,20 @@ async function jornadasPactadas(contrato, fecha, { transaction } = {}) {
     return { principal, ids: [...ids] }
 }
 
-// Texto del contrato para las alternativas (después de la cláusula de la jornada principal).
-function clausulaAlternativas(jornadas, horasSemanales, diasAviso) {
+// Paquete BS: texto breve de una o más jornadas alternativas (anexo que agrega una).
+function clausulaAlternativas(jornadas) {
     if (!jornadas?.length) return null
-    const detalle = jornadas.map((j, i) => {
-        const texto = clausulaDistribucion(j, horasSemanales)
-        return `${LETRAS[i]}) «${j.nombre}»: ${texto.charAt(0).toLowerCase()}${texto.slice(1).replace(/\.$/, "")}`
-    }).join("; ")
-    const aviso = Number(diasAviso) > 0 ? `, con a lo menos ${diasAviso} día${Number(diasAviso) === 1 ? "" : "s"} de anticipación` : ""
-    return `Asimismo, las partes acuerdan las siguientes distribuciones alternativas de la jornada ordinaria, de igual duración semanal, en cualquiera de las cuales podrá desempeñarse el TRABAJADOR según la programación de turnos que el EMPLEADOR le informe por escrito${aviso}: ${detalle}.`
+    const { lineasTurno, lineaColacion } = require("./jornada_legal.js")
+    const lineas = []
+    for (const j of jornadas) {
+        const resolucion = j.tipo === "excepcional" ? " (sistema excepcional, art. 38 del Código del Trabajo)" : ""
+        lineas.push(`Turno «${j.nombre}»${resolucion}${j.tipo && j.tipo !== "semanal" && j.tipo !== "rotativa" ? `, ciclo de ${Number(j.ciclo_dias)} días` : ""}:`)
+        lineas.push(...lineasTurno(j).map((l) => `• ${l}`))
+        const colacion = lineaColacion(j.dias)
+        if (colacion) lineas.push(`• ${colacion}`)
+    }
+    lineas.push("El turno que rige y su día 1 se informan por escrito en la programación de turnos.")
+    return lineas.join("\n")
 }
 
 module.exports = { MAX_ALTERNATIVAS, normalizarAlternativas, validarAlternativas, jornadasPactadas, clausulaAlternativas }

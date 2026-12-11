@@ -399,37 +399,118 @@ function numeroTexto(valor) {
     return String(Number(valor)).replace(".", ",")
 }
 
-// Cláusula de la jornada con su distribución, según el tipo legal. horas: horas semanales (promedio) del contrato.
-// Termina en punto. La semanal mantiene el texto de siempre.
+// Paquete BS: texto breve de la jornada en los contratos y anexos: una línea por tramo del turno («Días 1 a 7: 7:00 a
+// 19:00 horas»), la colación en una línea y lo mínimo del tipo legal (resolución del sistema excepcional, art. 22 bis,
+// art. 39). Reemplaza los párrafos largos.
+const fechaCortaTexto = (fecha) => String(fecha).slice(0, 10).split("-").reverse().join("-")
+
+// Líneas del turno: «Lunes a viernes: 8:00 a 17:00 horas», «Días 8 a 14: descanso». Si la colación no es igual todos
+// los días, va en cada línea («…, colación 60 minutos» / «…, sin colación»).
+const colacionMixta = (dias) => new Set(dias.filter((d) => d.trabaja).map((d) => Number(d.colacion ?? 0))).size > 1
+function lineasTurno(jornada) {
+    const tipo = jornada.tipo ?? "semanal"
+    if (tipo === "rotativa") {
+        const lineas = []
+        for (let n = 0; n < Number(jornada.ciclo_dias) / 7; n++) {
+            const semana = jornada.dias.slice(n * 7, n * 7 + 7).map((d, i) => ({ ...d, dia: i + 1 }))
+            lineas.push(...lineasTurno({ tipo: "semanal", dias: semana }).map((l) => `Semana ${n + 1}, ${l.charAt(0).toLowerCase()}${l.slice(1)}`))
+        }
+        return lineas
+    }
+    const semanal = tipo === "semanal"
+    const grupos = []
+    for (const d of jornada.dias.filter((x) => x.trabaja || !semanal)) {
+        const ultimo = grupos[grupos.length - 1]
+        if (ultimo && ultimo.hasta === d.dia - 1 && ultimo.trabaja === d.trabaja && (!d.trabaja || (ultimo.entrada === d.entrada && ultimo.salida === d.salida && ultimo.colacion === Number(d.colacion ?? 0)))) {
+            ultimo.hasta = d.dia
+        } else {
+            grupos.push({ desde: d.dia, hasta: d.dia, trabaja: d.trabaja, entrada: d.entrada, salida: d.salida, colacion: Number(d.colacion ?? 0) })
+        }
+    }
+    const nombre = (g) => semanal
+        ? (g.desde === g.hasta ? NOMBRES_DIA[g.desde - 1] : `${NOMBRES_DIA[g.desde - 1]} a ${NOMBRES_DIA[g.hasta - 1]}`)
+        : (g.desde === g.hasta ? `día ${g.desde}` : `días ${g.desde} ${g.hasta === g.desde + 1 ? "y" : "a"} ${g.hasta}`)
+    const mixta = colacionMixta(jornada.dias)
+    return grupos.map((g) => {
+        const texto = g.trabaja
+            ? `${nombre(g)}: ${horaCorta(g.entrada)} a ${horaCorta(g.salida)} horas${cruzaMedianoche(g) ? " del día siguiente" : ""}${mixta ? (g.colacion > 0 ? `, colación ${g.colacion} minutos` : ", sin colación") : ""}`
+            : `${nombre(g)}: descanso`
+        return texto.charAt(0).toUpperCase() + texto.slice(1)
+    })
+}
+
+// «Colación: 60 minutos diarios, imputable a la jornada.» ("" si no hay colación).
+function lineaColacion(dias) {
+    const trabajo = dias.filter((d) => d.trabaja)
+    const minutos = [...new Set(trabajo.map((d) => Number(d.colacion ?? 0)))]
+    if (minutos.every((m) => m === 0)) return ""
+    const imputable = dias.some((d) => d.colacion_imputable === true)
+    return minutos.length === 1
+        ? `Colación: ${minutos[0]} minutos diarios, ${imputable ? "imputable a la jornada" : "no imputable a la jornada"}.`
+        : `La colación ${imputable ? "se imputa" : "no se imputa"} a la jornada.`
+}
+
+// Identificación breve del tipo legal (sin la distribución).
+function tipoBreve(jornada) {
+    const tipo = jornada.tipo ?? "semanal"
+    // Sin número ni vigencia de la resolución (dato interno; se prorroga o renueva y no debe leerse como plazo del contrato).
+    if (tipo === "excepcional") return "sistema excepcional, art. 38 del Código del Trabajo"
+    if (tipo === "promedio") return "art. 22 bis del Código del Trabajo"
+    if (tipo === "bisemanal") return "bisemanal, art. 39 del Código del Trabajo"
+    if (tipo === "rotativa") return `turno rotativo de ${Number(jornada.ciclo_dias) / 7} semanas`
+    return null
+}
+
+const conCiclo = (jornada) => (jornada.tipo ?? "semanal") !== "semanal"
+
+// Líneas finales propias del tipo (días adicionales del D.S. 48, descanso del art. 39).
+function notasTipo(jornada) {
+    const notas = []
+    if (jornada.tipo === "bisemanal") notas.push("Al término de cada período de trabajo: descanso por los domingos y festivos ocurridos en él, más un día.")
+    if (jornada.tipo === "excepcional" && Number(jornada.dias_adicionales_feriado) > 0) {
+        notas.push(`${numeroTexto(Number(jornada.dias_adicionales_feriado))} días adicionales de descanso al año (D.S. N° 48 de 2023).`)
+    }
+    return notas
+}
+
+// Cláusula de una jornada. horas: horas semanales (promedio) del contrato.
 function clausulaDistribucion(jornada, horas) {
     const tipo = jornada.tipo ?? "semanal"
     if (tipo === "art25") {
         return `La jornada ordinaria de trabajo será de ${numeroTexto(jornada.horas_mensuales ?? HORAS_MENSUALES_ART25)} horas mensuales, conforme al artículo 25 del Código del Trabajo, y se distribuirá según la programación de los servicios. El tiempo de los descansos a bordo o en tierra y de las esperas que corresponda cumplir entre turnos sin realizar labor no se imputará a la jornada, y su retribución o compensación se ajustará al acuerdo de las partes. El TRABAJADOR tendrá un descanso mínimo ininterrumpido de ocho horas dentro de cada veinticuatro horas y no manejará más de cinco horas continuas, después de las cuales tendrá un descanso de al menos dos horas.`
     }
-    const distribucion = textoDistribucion(jornada.dias, tipo)
-    const ciclo = Number(jornada.ciclo_dias)
-    const inicio = jornada.inicio_ciclo ? fechaEnTextoSimple(jornada.inicio_ciclo) : ""
-    // Paquete BO: sin fecha en la jornada, el día 1 de cada trabajador lo fija su programación de turnos.
-    const desde = inicio ? `contados desde el ${inicio}` : "cuyo día 1 se fija en la programación de turnos que la empresa informa al TRABAJADOR"
-    if (tipo === "promedio") {
-        return `La jornada ordinaria de trabajo será de ${numeroTexto(horas)} horas semanales en promedio, distribuidas en ciclos de ${ciclo / 7} semanas conforme al artículo 22 bis del Código del Trabajo, ${desde}, según el siguiente calendario: ${distribucion}.`
-    }
-    if (tipo === "rotativa") {
-        // Cada semana del turno se describe como una semana de lunes a domingo.
-        const semanas = []
-        for (let n = 0; n < ciclo / 7; n++) {
-            const semana = jornada.dias.slice(n * 7, n * 7 + 7).map((d, i) => ({ ...d, dia: i + 1 }))
-            semanas.push(`semana ${n + 1}: ${textoDistribucion(semana, "semanal").replace(/^./, (c) => c.toLowerCase())}`)
-        }
-        return `La jornada ordinaria de trabajo será de ${numeroTexto(horas)} horas semanales, distribuidas en un turno rotativo de ${ciclo / 7} semanas que se repite, ${inicio ? `contado desde el lunes ${inicio}` : "cuya semana 1 se fija en la programación de turnos que la empresa informa al TRABAJADOR"}: ${semanas.join("; ")}.`
-    }
-    if (tipo === "bisemanal") {
-        return `La jornada ordinaria de trabajo será bisemanal, conforme al artículo 39 del Código del Trabajo, en ciclos de ${ciclo} días ${desde}, con un promedio de ${numeroTexto(horas)} horas semanales: ${distribucion}. Al término de cada período de trabajo se otorgarán los días de descanso compensatorio de los domingos y festivos ocurridos en él, aumentados en uno.`
-    }
-    if (tipo === "excepcional") {
-        return `La jornada ordinaria de trabajo se regirá por el sistema excepcional de distribución de jornada de trabajo y descansos autorizado por la Dirección del Trabajo mediante Resolución N° ${jornada.resolucion_numero}, de ${fechaEnTextoSimple(jornada.resolucion_fecha)}, vigente hasta el ${fechaEnTextoSimple(jornada.resolucion_vigencia_hasta)}, conforme al inciso séptimo del artículo 38 del Código del Trabajo, en ciclos de ${ciclo} días ${desde}, con un promedio de ${numeroTexto(horas)} horas semanales: ${distribucion}.${Number(jornada.dias_adicionales_feriado) > 0 ? ` Conforme a la misma resolución y al Decreto Supremo N° 48 de 2023, el TRABAJADOR tendrá ${numeroTexto(Number(jornada.dias_adicionales_feriado))} días adicionales de descanso al año, que se ganan en proporción al tiempo en este sistema y, si quedan pendientes al término del contrato, se compensan conforme al artículo 73 del Código del Trabajo.` : ""}`
-    }
-    return `La jornada ordinaria de trabajo será de ${numeroTexto(horas)} horas semanales, distribuidas de la siguiente manera: ${distribucion}.`
+    const ciclo = conCiclo(jornada)
+    const promedio = ciclo ? " en promedio" : ""
+    const tipoTexto = tipoBreve(jornada)
+    const cicloTexto = ciclo && tipo !== "rotativa" ? `, en ciclos de ${Number(jornada.ciclo_dias)} días` : ""
+    const desde = ciclo && jornada.inicio_ciclo ? `, desde el ${fechaCortaTexto(jornada.inicio_ciclo)}` : ""
+    const lineas = [
+        `La jornada ordinaria será de ${numeroTexto(horas)} horas semanales${promedio}${tipoTexto ? ` (${tipoTexto})` : ""}${cicloTexto}${desde}:`,
+        ...lineasTurno(jornada).map((l) => `• ${l}`),
+        lineaColacion(jornada.dias),
+        ...notasTipo(jornada),
+        ciclo && !jornada.inicio_ciclo ? `El día 1 del ${tipo === "rotativa" ? "turno" : "ciclo"} se informa por escrito en la programación de turnos.` : ""
+    ]
+    return lineas.filter(Boolean).join("\n")
+}
+
+// Paquete BQ/BS: varias jornadas pactadas (principal y alternativas) en una sola cláusula breve. Sin plazo de aviso: la
+// programación puede informarse con menos anticipación por necesidades de la empresa.
+function clausulaTurnos(jornadas, horas) {
+    if (jornadas.length === 1) return clausulaDistribucion(jornadas[0], horas)
+    const colaciones = [...new Set(jornadas.map((j) => lineaColacion(j.dias)))]
+    const unaColacion = colaciones.length === 1
+    const lineas = [`La jornada ordinaria será de ${numeroTexto(horas)} horas semanales en promedio, en los siguientes turnos pactados:`]
+    jornadas.forEach((j, i) => {
+        const datos = [tipoBreve(j), conCiclo(j) && j.tipo !== "rotativa" ? `ciclo de ${Number(j.ciclo_dias)} días` : null].filter(Boolean).join("; ")
+        lineas.push(`Turno «${j.nombre}»${i === 0 ? ", principal" : ""}${datos ? ` (${datos})` : ""}:`)
+        lineas.push(...lineasTurno(j).map((l) => `• ${l}`))
+        if (!unaColacion && lineaColacion(j.dias)) lineas.push(`• ${lineaColacion(j.dias)}`)
+        lineas.push(...notasTipo(j).map((n) => `• ${n}`))
+    })
+    if (unaColacion && colaciones[0]) lineas.push(colaciones[0])
+    lineas.push("El turno que rige y su día 1 se informan por escrito en la programación de turnos.")
+    return lineas.join("\n")
 }
 
 module.exports = {
@@ -444,6 +525,9 @@ module.exports = {
     validarJornada,
     textoDistribucion,
     clausulaDistribucion,
+    clausulaTurnos,
+    lineasTurno,
+    lineaColacion,
     numeroDelCiclo,
     diaDelCiclo
 }

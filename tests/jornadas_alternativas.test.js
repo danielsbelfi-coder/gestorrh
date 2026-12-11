@@ -45,15 +45,24 @@ test("normalizar y cláusula del contrato con las alternativas", () => {
     assert.deepEqual(normalizarAlternativas(null), [])
     assert.throws(() => normalizarAlternativas("3"), /lista/)
     assert.throws(() => normalizarAlternativas([0]), /no válida/)
-    const texto = clausulaAlternativas([{ ...T_SEMANA }, { ...T_CICLO, ...RES }], 42, 7)
-    assert.match(texto, /^Asimismo, las partes acuerdan las siguientes distribuciones alternativas de la jornada ordinaria, de igual duración semanal, en cualquiera de las cuales podrá desempeñarse el TRABAJADOR según la programación de turnos que el EMPLEADOR le informe por escrito, con a lo menos 7 días de anticipación: a\) «Lunes a sábado»: /)
-    assert.match(texto, /; b\) «7x7»: la jornada ordinaria de trabajo se regirá por el sistema excepcional .* cuyo día 1 se fija en la programación de turnos/)
-    assert.doesNotMatch(clausulaAlternativas([T_SEMANA], 42, 0), /anticipación/)
+    const texto = clausulaAlternativas([{ ...T_SEMANA }, { ...T_CICLO, ...RES }])
+    assert.equal(texto, [
+        "Turno «Lunes a sábado»:", "• Lunes a sábado: 7:00 a 14:00 horas",
+        "Turno «7x7» (sistema excepcional, art. 38 del Código del Trabajo), ciclo de 14 días:", "• Días 1 a 7: 8:00 a 20:00 horas", "• Días 8 a 14: descanso", "• Colación: 60 minutos diarios, no imputable a la jornada.",
+        "El turno que rige y su día 1 se informan por escrito en la programación de turnos."
+    ].join("\n"))
+    // Contrato con principal y alternativa: una sola cláusula breve.
+    const { clausulaTurnos } = require("../src/contratos/jornada_legal.js")
+    const contrato = clausulaTurnos([{ ...T_SEMANA }, { ...T_CICLO, ...RES }], 42)
+    assert.match(contrato, /^La jornada ordinaria será de 42 horas semanales en promedio, en los siguientes turnos pactados:\nTurno «Lunes a sábado», principal:\n• Lunes a sábado: 7:00 a 14:00 horas\nTurno «7x7» \(sistema excepcional, art. 38 del Código del Trabajo; ciclo de 14 días\):\n/)
+    assert.match(contrato, /\nEl turno que rige y su día 1 se informan por escrito en la programación de turnos\.$/)
+    assert.doesNotMatch(contrato, /anticipación|1234|2029/)
     assert.equal(clausulaAlternativas([], 42, 7), null)
 })
 
 test("texto del anexo que agrega una jornada alternativa", () => {
     const texto = textoModificacion({ campo_modificado: "jornada_alternativa", fecha_vigencia: "2027-03-01", valor_nuevo: "2" }, { ...T_CICLO, ...RES, horas_semanales: 42 }, { dias_aviso_turnos: 10 })
-    assert.match(texto, /^Las partes acuerdan que, a contar del 1 de marzo de 2027, además de la distribución vigente, se pacta la siguiente distribución alternativa de la jornada ordinaria, de igual duración semanal, .*con a lo menos 10 días de anticipación: «7x7»: la jornada ordinaria/)
-    assert.match(texto, /Se mantienen la duración de la jornada y las demás condiciones del contrato\.$/)
+    assert.match(texto, /^Las partes acuerdan que, a contar del 1 de marzo de 2027, además de la jornada vigente y con la misma duración semanal, el TRABAJADOR podrá desempeñarse en el siguiente turno:\nTurno «7x7» \(sistema excepcional/)
+    assert.match(texto, /\nEl turno que rige y su día 1 se informan por escrito en la programación de turnos\.$/)
+    assert.doesNotMatch(texto, /anticipación|1234/)
 })

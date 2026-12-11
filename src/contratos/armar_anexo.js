@@ -46,17 +46,16 @@ function textoModificacion(anexo, jornadaNueva, empresa = null) {
                 const clausula = clausulaDistribucion(jornadaNueva, jornadaNueva.horas_semanales)
                 return `Las partes acuerdan que, ${desde}, ${clausula.charAt(0).toLowerCase()}${clausula.slice(1)}`
             }
-            return jornadaNueva?.dias
-                ? `Las partes acuerdan que, ${desde}, la jornada ordinaria se distribuirá de la siguiente manera: ${textoDistribucion(jornadaNueva.dias)}.`
-                : `Las partes acuerdan modificar, ${desde}, la distribución de la jornada ordinaria de trabajo.`
+            if (jornadaNueva?.dias) {
+                const clausula = clausulaDistribucion(jornadaNueva, jornadaNueva.horas_semanales)
+                return `Las partes acuerdan que, ${desde}, ${clausula.charAt(0).toLowerCase()}${clausula.slice(1)}`
+            }
+            return `Las partes acuerdan modificar, ${desde}, la distribución de la jornada ordinaria de trabajo.`
         case "jornada_alternativa": {
-            // Paquete BQ: agrega una distribución alternativa de igual duración; la programación de turnos dice cuál rige.
+            // Paquete BQ/BS: agrega un turno alternativo de igual duración; la programación de turnos dice cuál rige.
             if (!jornadaNueva?.dias) return `Las partes acuerdan, ${desde}, una distribución alternativa de la jornada ordinaria de trabajo.`
-            const texto = require("./jornadas_alternativas.js").clausulaAlternativas([jornadaNueva], jornadaNueva.horas_semanales, empresa?.dias_aviso_turnos ?? 7)
-                .replace("Asimismo, las partes acuerdan las siguientes distribuciones alternativas", `Las partes acuerdan que, ${desde}, además de la distribución vigente, se pacta la siguiente distribución alternativa`)
-                .replace(": a) ", ": ")
-                .replace("en cualquiera de las cuales podrá desempeñarse", "en la que podrá desempeñarse")
-            return `${texto} Se mantienen la duración de la jornada y las demás condiciones del contrato.`
+            const texto = require("./jornadas_alternativas.js").clausulaAlternativas([jornadaNueva])
+            return `Las partes acuerdan que, ${desde}, además de la jornada vigente y con la misma duración semanal, el TRABAJADOR podrá desempeñarse en el siguiente turno:\n${texto}`
         }
         case "funciones":
             return `Las partes acuerdan que, ${desde}, las funciones del TRABAJADOR serán: ${nuevo}.`

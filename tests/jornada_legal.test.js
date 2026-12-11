@@ -144,10 +144,13 @@ test("jornada bisemanal (art. 39): hasta 14 días seguidos y aviso del descanso"
 test("texto y cláusula de una jornada por ciclo", () => {
     const jornada = { tipo: "excepcional", ciclo_dias: 14, inicio_ciclo: "2026-12-07", dias: ciclo(14, rango(1, 7), DOCE_HORAS), ...RESOLUCION }
     assert.strictEqual(textoDistribucion(jornada.dias, "excepcional"), "Días 1 a 7 de 8:00 a 20:00 horas; días 8 a 14 de descanso, con 60 minutos de colación diaria")
+    // Paquete BS: texto breve, una línea por tramo del turno.
     assert.strictEqual(clausulaDistribucion(jornada, 38.5),
-        "La jornada ordinaria de trabajo se regirá por el sistema excepcional de distribución de jornada de trabajo y descansos autorizado por la Dirección del Trabajo mediante Resolución N° 1234, de 1 de junio de 2026, vigente hasta el 31 de mayo de 2029, conforme al inciso séptimo del artículo 38 del Código del Trabajo, en ciclos de 14 días contados desde el 7 de diciembre de 2026, con un promedio de 38,5 horas semanales: Días 1 a 7 de 8:00 a 20:00 horas; días 8 a 14 de descanso, con 60 minutos de colación diaria.")
+        "La jornada ordinaria será de 38,5 horas semanales en promedio (sistema excepcional, art. 38 del Código del Trabajo), en ciclos de 14 días, desde el 07-12-2026:\n• Días 1 a 7: 8:00 a 20:00 horas\n• Días 8 a 14: descanso\nColación: 60 minutos diarios, no imputable a la jornada.")
     assert.strictEqual(clausulaDistribucion({ tipo: "semanal", dias: semana(OCHO_A_SEIS, OCHO_A_CINCO) }, 44),
-        "La jornada ordinaria de trabajo será de 44 horas semanales, distribuidas de la siguiente manera: Lunes a jueves de 8:00 a 18:00 horas; viernes de 8:00 a 17:00 horas, con 60 minutos de colación diaria.")
+        "La jornada ordinaria será de 44 horas semanales:\n• Lunes a jueves: 8:00 a 18:00 horas\n• Viernes: 8:00 a 17:00 horas\nColación: 60 minutos diarios, no imputable a la jornada.")
+    // Sin número ni vigencia de la resolución.
+    assert.doesNotMatch(clausulaDistribucion(jornada, 38.5), /1234|2029|Res\./)
 })
 
 test("turno de noche que cruza la medianoche (paquete U): horas, validación y texto", () => {
@@ -186,7 +189,7 @@ test("paquete AK: colación imputable (resolución 14x14, 06:00 a 18:00, 1 h imp
     assert.strictEqual(con.horasSemanales, 42)
     assert.ok(con.dias.filter((d) => d.trabaja).every((d) => d.colacion_imputable === true && d.colacion === 60))
     assert.strictEqual(horasDelDia(con.dias[0]), 12)
-    assert.match(clausulaDistribucion({ ...opciones, dias: con.dias }, 42), /60 minutos de colación diaria, imputable a la jornada de trabajo/)
+    assert.match(clausulaDistribucion({ ...opciones, dias: con.dias }, 42), /Colación: 60 minutos diarios, imputable a la jornada\./)
 
     // Sin la opción, la marca se mantiene si ya viene en los días (editar por API sin tocarla); con false se quita.
     assert.strictEqual(validarJornada(con.dias, "2026-11-30", opciones).horasSemanales, 42)

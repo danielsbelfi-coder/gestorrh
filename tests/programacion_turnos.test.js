@@ -25,8 +25,9 @@ test("la jornada por ciclo se puede crear sin fecha del día 1", () => {
 
 test("sin fecha en la jornada, el contrato solo lleva la distribución por día del ciclo", () => {
     const texto = clausulaDistribucion({ tipo: "excepcional", ciclo_dias: 14, inicio_ciclo: null, dias: DIAS, ...RESOLUCION }, 38.5)
-    assert.doesNotMatch(texto, /contados desde el/)
-    assert.match(texto, /en ciclos de 14 días cuyo día 1 se fija en la programación de turnos que la empresa informa al TRABAJADOR, con un promedio de 38,5 horas semanales: Días 1 a 7 de 8:00 a 20:00 horas/)
+    assert.doesNotMatch(texto, /desde el/)
+    assert.match(texto, /en ciclos de 14 días:\n• Días 1 a 7: 8:00 a 20:00 horas\n• Días 8 a 14: descanso\n/)
+    assert.match(texto, /\nEl día 1 del ciclo se informa por escrito en la programación de turnos\.$/)
 })
 
 test("aplicarProgramacion: parte los tramos en cada cambio y les da el día 1 del trabajador", () => {

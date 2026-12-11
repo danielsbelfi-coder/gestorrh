@@ -37,19 +37,17 @@ function textoDuracion(contrato) {
     return "El presente contrato es de duración indefinida, pudiendo cualquiera de las partes ponerle término en las condiciones y por las causales establecidas en la ley."
 }
 
-function textoJornada(contrato, jornada) {
+function textoJornada(contrato, jornada, alternativas = [], diasAvisoTurnos = 0) {
     if (contrato.tipo_jornada === "excluido_limitacion") {
         return "El TRABAJADOR queda excluido de la limitación de jornada de trabajo, de conformidad con el inciso segundo del artículo 22 del Código del Trabajo."
     }
-    const parcial = contrato.tipo_jornada === "parcial" ? " Se trata de una jornada parcial, regida por los artículos 40 bis y siguientes del Código del Trabajo." : ""
-    // Con jornada asignada se imprime la distribución diaria (art. 10 N° 5 del Código del Trabajo).
+    const parcial = contrato.tipo_jornada === "parcial" ? " Jornada parcial (art. 40 bis y siguientes del Código del Trabajo)." : ""
+    // Con jornada asignada se imprime la distribución diaria (art. 10 N° 5 del Código del Trabajo). Paquete BS: texto
+    // breve, con la colación y las jornadas alternativas en la misma cláusula.
     if (jornada?.dias) {
-        // Paquete AK: colación imputable a la jornada (resolución del sistema excepcional o acuerdo de las partes).
-        const imputable = jornada.dias.some((d) => d.colacion_imputable === true)
-        const colacion = imputable
-            ? ` El tiempo de colación se considerará trabajado y se imputará a la jornada${jornada.tipo === "excepcional" && jornada.resolucion_numero ? `, conforme a la Resolución N° ${jornada.resolucion_numero} de la Dirección del Trabajo` : ""}.`
-            : " El tiempo de colación no se considerará trabajado para computar la duración de la jornada, conforme al artículo 34 del Código del Trabajo."
-        return `${clausulaDistribucion(jornada, contrato.horas_semanales)}${parcial}${colacion}`
+        const { clausulaTurnos } = require("./jornada_legal.js")
+        const texto = alternativas.length ? clausulaTurnos([jornada, ...alternativas], contrato.horas_semanales) : clausulaDistribucion(jornada, contrato.horas_semanales)
+        return `${texto}${parcial ? `\n${parcial.trim()}` : ""}`
     }
     return `La jornada ordinaria de trabajo será de ${Number(contrato.horas_semanales)} horas semanales, distribuidas en ${contrato.dias_trabajados} días a la semana.${parcial} La jornada diaria se interrumpirá por el tiempo destinado a colación, que no se considerará trabajado para computar la duración de la jornada, conforme al artículo 34 del Código del Trabajo.`
 }
@@ -78,8 +76,7 @@ function armarContrato({ contrato, persona, empresa, cargo, trabajador, afp, isa
     const cuerpo = [
         `El TRABAJADOR se compromete a desempeñar las funciones de ${cargo.toUpperCase()}${contrato.funciones ? ` (${contrato.funciones})` : ""} y labores complementarias.`,
         `El TRABAJADOR prestará sus servicios en ${contrato.lugar_prestacion_servicios}${comunaPrestacion ? `, comuna de ${comunaPrestacion}` : ""}. Declara conocer las funciones que desempeñará y poseer salud compatible con ellas, y se obliga a cumplir las normas, procedimientos y políticas de la empresa.`,
-        textoJornada(contrato, jornada) + (alternativas.length && contrato.tipo_jornada !== "excluido_limitacion"
-            ? ` ${require("./jornadas_alternativas.js").clausulaAlternativas(alternativas, contrato.horas_semanales, diasAvisoTurnos)}` : ""),
+        textoJornada(contrato, jornada, alternativas, diasAvisoTurnos),
         [
             `El EMPLEADOR pagará al TRABAJADOR las siguientes remuneraciones:`,
             `a) Sueldo base ${SISTEMAS[contrato.sistema_remuneracion] ?? contrato.sistema_remuneracion}: $${miles(contrato.sueldo_base)} (${pesosEnPalabras(Math.round(Number(contrato.sueldo_base)))}).`,
