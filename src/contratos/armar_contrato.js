@@ -54,7 +54,8 @@ function textoJornada(contrato, jornada) {
     return `La jornada ordinaria de trabajo será de ${Number(contrato.horas_semanales)} horas semanales, distribuidas en ${contrato.dias_trabajados} días a la semana.${parcial} La jornada diaria se interrumpirá por el tiempo destinado a colación, que no se considerará trabajado para computar la duración de la jornada, conforme al artículo 34 del Código del Trabajo.`
 }
 
-function armarContrato({ contrato, persona, empresa, cargo, trabajador, afp, isapre, situacion, jornada = null }) {
+// Paquete BQ: alternativas = jornadas alternativas pactadas en el contrato; diasAvisoTurnos = anticipación del aviso.
+function armarContrato({ contrato, persona, empresa, cargo, trabajador, afp, isapre, situacion, jornada = null, alternativas = [], diasAvisoTurnos = 0 }) {
     const nombre = [persona.nombres, persona.apellido_paterno, persona.apellido_materno].filter(Boolean).join(" ")
     const rutTrabajador = formatearRut(persona.rut, persona.dv)
     const rutEmpresa = formatearRut(empresa.rut, empresa.dv)
@@ -77,7 +78,8 @@ function armarContrato({ contrato, persona, empresa, cargo, trabajador, afp, isa
     const cuerpo = [
         `El TRABAJADOR se compromete a desempeñar las funciones de ${cargo.toUpperCase()}${contrato.funciones ? ` (${contrato.funciones})` : ""} y labores complementarias.`,
         `El TRABAJADOR prestará sus servicios en ${contrato.lugar_prestacion_servicios}${comunaPrestacion ? `, comuna de ${comunaPrestacion}` : ""}. Declara conocer las funciones que desempeñará y poseer salud compatible con ellas, y se obliga a cumplir las normas, procedimientos y políticas de la empresa.`,
-        textoJornada(contrato, jornada),
+        textoJornada(contrato, jornada) + (alternativas.length && contrato.tipo_jornada !== "excluido_limitacion"
+            ? ` ${require("./jornadas_alternativas.js").clausulaAlternativas(alternativas, contrato.horas_semanales, diasAvisoTurnos)}` : ""),
         [
             `El EMPLEADOR pagará al TRABAJADOR las siguientes remuneraciones:`,
             `a) Sueldo base ${SISTEMAS[contrato.sistema_remuneracion] ?? contrato.sistema_remuneracion}: $${miles(contrato.sueldo_base)} (${pesosEnPalabras(Math.round(Number(contrato.sueldo_base)))}).`,

@@ -34,6 +34,12 @@ const ContratoTrabajo = sequelize.define("ContratoTrabajo", {
         type: DataTypes.INTEGER,
         allowNull: true
     },
+    // Paquete BQ: ids de jornadas alternativas pactadas (misma duración semanal); la programación de turnos elige.
+    jornadas_alternativas: {
+        type: DataTypes.JSONB,
+        allowNull: false,
+        defaultValue: []
+    },
     // Opcional: si está vacío, el contrato indica solo el cargo.
     funciones: {
         type: DataTypes.TEXT,

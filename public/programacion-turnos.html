@@ -14,7 +14,7 @@
         <div class="encabezado-pagina">
             <div>
                 <h1>Programación de turnos</h1>
-                <p>En las jornadas por turnos (excepcionales, bisemanales, en promedio y rotativas) el contrato solo dice la distribución por día del ciclo. Aquí se fija cuándo cada trabajador está en su día 1, desde qué fecha, y se cambia cuando la empresa lo reprograma. Marca a los que van juntos (mismo grupo) y regístrales la misma programación.</p>
+                <p>En las jornadas por turnos (excepcionales, bisemanales, en promedio y rotativas) el contrato solo dice la distribución por día del ciclo. Si el contrato tiene jornadas alternativas pactadas, aquí también se cambia de una a otra. Aquí se fija cuándo cada trabajador está en su día 1, desde qué fecha, y se cambia cuando la empresa lo reprograma. Marca a los que van juntos (mismo grupo) y regístrales la misma programación.</p>
             </div>
         </div>
 
@@ -32,11 +32,12 @@
             <h2>Programar a los marcados</h2>
             <form id="formVarios" class="campos">
                 <label>Rige desde<input type="date" id="variosDesde" required></label>
-                <label>Su día 1 del ciclo es el<input type="date" id="variosInicio" required></label>
+                <label>Jornada<select id="variosJornada"><option value="">Siguen su jornada actual (solo cambia el día 1)</option></select></label>
+                <label>Su día 1 del ciclo es el<input type="date" id="variosInicio"></label>
                 <label class="campo-ancho">Observación<input type="text" id="variosObservacion" maxlength="200" placeholder="Ej.: grupo A"></label>
                 <div class="acciones campo-ancho"><button type="submit" id="btnVarios">Registrar a los marcados (0)</button></div>
             </form>
-            <p class="texto-suave">Si un mes ya está cerrado, la programación debe regir desde un mes posterior. En las jornadas en promedio y rotativas el día 1 debe ser un lunes.</p>
+            <p class="texto-suave">Si un mes ya está cerrado, la programación debe regir desde un mes posterior. En las jornadas en promedio y rotativas el día 1 debe ser un lunes. Para pasar a otra jornada, esta debe estar pactada en el contrato de cada marcado (principal o alternativa); el día 1 se deja vacío si la jornada es semanal. Si el cambio rige antes de los días de aviso de la empresa, se registra igual con una advertencia.</p>
         </section>
     </main>
 

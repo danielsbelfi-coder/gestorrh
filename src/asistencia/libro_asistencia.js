@@ -53,18 +53,32 @@ const TIPOS_CON_CICLO = ["rotativa", "promedio", "bisemanal", "excepcional"]
 
 // Aplica la programación de turnos del trabajador (día 1 del ciclo desde una fecha) a los tramos de jornada: los tramos
 // se parten en cada cambio de programación y, si la jornada es por ciclo, toman su inicio_ciclo (sin programación, el de
-// la jornada, que puede ser null). programaciones: [{ vigente_desde, inicio_ciclo }].
+// la jornada, que puede ser null). programaciones: [{ vigente_desde, inicio_ciclo, tramo? }].
+// Paquete BQ: una programación con `tramo` cambia de jornada (una alternativa pactada) desde su fecha, hasta el próximo
+// cambio programado o el próximo anexo de jornada, lo que sea más reciente. El día 1 de una programación solo vale
+// desde que rige la jornada vigente (un cambio de jornada no hereda la fase de la anterior).
 function aplicarProgramacion(tramos, programaciones) {
     if (!programaciones?.length) return tramos
-    const ultimoHasta = (lista, campo, fecha) => lista.filter((x) => String(x[campo]).slice(0, 10) <= fecha).sort((a, b) => String(a[campo]).localeCompare(String(b[campo]))).pop() ?? null
-    const fechas = [...new Set([...tramos.map((t) => t.desde), ...programaciones.map((p) => String(p.vigente_desde).slice(0, 10))])].sort()
+    const fechaDe = (p) => String(p.vigente_desde).slice(0, 10)
+    const ultimoHasta = (lista, fecha, desde = "0000-01-01") => lista.filter((x) => x.fecha <= fecha && x.fecha >= desde).sort((a, b) => a.fecha.localeCompare(b.fecha)).pop() ?? null
+    const bases = tramos.map((t) => ({ ...t, fecha: t.desde }))
+    const progs = programaciones.map((p) => ({ ...p, fecha: fechaDe(p) }))
+    // Paquete BQ: programaciones que cambian de jornada (traen su tramo armado en p.tramo).
+    const cambios = progs.filter((p) => p.tramo)
+    const fechas = [...new Set([...bases.map((t) => t.fecha), ...progs.map((p) => p.fecha)])].sort()
     const resultado = []
     for (const fecha of fechas) {
-        const base = ultimoHasta(tramos, "desde", fecha)
+        const base = ultimoHasta(bases, fecha)
         if (!base) continue
-        const programacion = ultimoHasta(programaciones, "vigente_desde", fecha)
-        const conCiclo = TIPOS_CON_CICLO.includes(base.tipo)
-        resultado.push({ ...base, desde: fecha, inicio_ciclo: conCiclo && programacion ? String(programacion.inicio_ciclo).slice(0, 10) : base.inicio_ciclo })
+        // Rige lo más reciente: el último anexo de jornada (base) o el último cambio de jornada programado.
+        const cambio = ultimoHasta(cambios, fecha, base.fecha)
+        const jornada = cambio ? { ...cambio.tramo } : { ...base }
+        delete jornada.fecha
+        const desdeJornada = cambio ? cambio.fecha : base.fecha
+        // El día 1: el de la última programación desde que rige esa jornada; si no hay, el de la jornada.
+        const fase = ultimoHasta(progs.filter((p) => p.inicio_ciclo), fecha, desdeJornada)
+        const conCiclo = TIPOS_CON_CICLO.includes(jornada.tipo)
+        resultado.push({ ...jornada, desde: fecha, inicio_ciclo: conCiclo && fase ? String(fase.inicio_ciclo).slice(0, 10) : jornada.inicio_ciclo ?? null })
     }
     return resultado
 }

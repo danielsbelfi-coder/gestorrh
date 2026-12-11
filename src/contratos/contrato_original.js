@@ -10,7 +10,8 @@ function ordenFirma(a, b) {
 function contratoOriginal(contrato, anexos) {
     const original = { ...contrato }
     // El anexo de sucursal se mira como tres anexos (sucursal, lugar y comuna).
-    const firmados = expandirAnexos(anexos.filter((anexo) => anexo.estado_firma === "firmado")).sort(ordenFirma)
+    // Paquete BQ: la jornada alternativa no es un campo del contrato.
+    const firmados = expandirAnexos(anexos.filter((anexo) => anexo.estado_firma === "firmado" && anexo.campo_modificado !== "jornada_alternativa")).sort(ordenFirma)
     const vistos = new Set()
     for (const anexo of firmados) {
         if (!vistos.has(anexo.campo_modificado)) {

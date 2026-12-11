@@ -31,6 +31,23 @@ async function validarJornadaDelAnexo(valorNuevo, contrato) {
     }
 }
 
+// Paquete BQ: jornada alternativa por anexo: de la empresa, activa, con las horas del contrato y no pactada todavía.
+async function validarAlternativaDelAnexo(datos, contrato, { alFirmar = false } = {}) {
+    const alternativas = require("./jornadas_alternativas.js")
+    const id = Number(datos.valor_nuevo)
+    if (!Number.isInteger(id) || id < 1) throw new ValidationError("Elige la jornada alternativa")
+    const { principal, ids } = await alternativas.jornadasPactadas(contrato, "9999-12-31")
+    await alternativas.validarAlternativas([id], {
+        empresaId: contrato.Trabajador.empresa_id, jornadaPrincipalId: principal, horasSemanales: contrato.horas_semanales, tipoJornada: contrato.tipo_jornada
+    })
+    if (ids.includes(id)) throw new ConflictError("Esa jornada ya está pactada en el contrato")
+    if (!alFirmar) {
+        const pendiente = await ContratoAnexo.count({ where: { contrato_id: contrato.id, campo_modificado: "jornada_alternativa", valor_nuevo: String(id), estado_firma: "pendiente", ...(datos.id ? { id: { [Op.ne]: datos.id } } : {}) } })
+        if (pendiente > 0) throw new ConflictError("Ya hay un anexo pendiente que agrega esa jornada")
+    }
+    datos.valor_nuevo = String(id)
+}
+
 // Código 8 (Previred): paso de plazo fijo u obra o faena a indefinido. Ver «Código 8» en el SPEC.
 async function validarConversion(datos, contrato) {
     if (datos.valor_nuevo !== "indefinido") {
@@ -85,7 +102,9 @@ const CAMPOS_MODIFICABLES = [
     "comuna_prestacion",
     "jornada_id",
     "tipo_contrato",
-    CAMPO_SUCURSAL
+    CAMPO_SUCURSAL,
+    // Paquete BQ: agrega una jornada alternativa pactada (no cambia la jornada del contrato).
+    "jornada_alternativa"
 ]
 
 // Contrato del anexo, con la relación, si es de una empresa permitida y el usuario puede crear anexos en ella.
@@ -139,6 +158,10 @@ async function validarAnexo(datos, contrato) {
         await validarConversion(datos, contrato)
     }
 
+    if (datos.campo_modificado === "jornada_alternativa") {
+        await validarAlternativaDelAnexo(datos, contrato)
+    }
+
     if (datos.campo_modificado === "fecha_termino" && contrato.tipo_contrato === "indefinido") {
         throw new ConflictError("Un contrato indefinido no tiene fecha de término; el fin de la relación se registra como término en la ficha del trabajador")
     }
@@ -161,7 +184,7 @@ async function validarAnexo(datos, contrato) {
     }
 }
 
-const valorAnteriorDe = (campo, contrato) => campo === CAMPO_SUCURSAL ? valorLugar(contrato) : contrato[campo]
+const valorAnteriorDe = (campo, contrato) => campo === CAMPO_SUCURSAL ? valorLugar(contrato) : campo === "jornada_alternativa" ? null : contrato[campo]
 
 async function crearAnexo(datos, empresasPermitidas, usuarioId) {
     const contrato = await contratoParaAnexo(datos.contrato_id, empresasPermitidas, usuarioId)
@@ -203,6 +226,7 @@ async function anexoPendiente(contratoId, anexoId, empresasPermitidas, usuarioId
 async function corregirAnexo(contratoId, anexoId, datos, empresasPermitidas, usuarioId) {
     const { contrato, anexo } = await anexoPendiente(contratoId, anexoId, empresasPermitidas, usuarioId)
     const finales = {
+        id: anexo.id,
         campo_modificado: anexo.campo_modificado,
         fecha_vigencia: datos.fecha_vigencia ?? anexo.fecha_vigencia,
         valor_nuevo: datos.valor_nuevo ?? anexo.valor_nuevo,
@@ -283,6 +307,9 @@ async function firmarAnexo(id, empresasPermitidas, usuarioId, fechaFirma) {
     if (anexo.campo_modificado === "jornada_id") {
         await validarJornadaDelAnexo(anexo.valor_nuevo, contrato)
     }
+    if (anexo.campo_modificado === "jornada_alternativa") {
+        await validarAlternativaDelAnexo({ valor_nuevo: anexo.valor_nuevo }, contrato, { alFirmar: true })
+    }
     if (anexo.campo_modificado === "tipo_contrato" && contrato.tipo_contrato === "indefinido") {
         throw new ConflictError("El contrato ya es indefinido")
     }
@@ -292,8 +319,9 @@ async function firmarAnexo(id, empresasPermitidas, usuarioId, fechaFirma) {
 
     await sequelize.transaction(async (t) => {
         const esSucursal = anexo.campo_modificado === CAMPO_SUCURSAL
+        const alternativa = anexo.campo_modificado === "jornada_alternativa"
         await anexo.update({
-            valor_anterior: esSucursal ? valorLugar(contrato) : contrato[anexo.campo_modificado],
+            valor_anterior: esSucursal ? valorLugar(contrato) : alternativa ? null : contrato[anexo.campo_modificado],
             estado_firma: "firmado",
             fecha_firma: fechaFirma,
             usuario_firmo_id: usuarioId
@@ -307,7 +335,8 @@ async function firmarAnexo(id, empresasPermitidas, usuarioId, fechaFirma) {
         // (fechaTerminoVigente), pero se conserva para el documento original.
         // El anexo de sucursal cambia tres campos a la vez: sucursal, lugar y comuna de prestación.
         const lugar = esSucursal ? leerValorLugar(anexo.valor_nuevo) : null
-        await contrato.update(esSucursal ? {
+        // Paquete BQ: la jornada alternativa no cambia ningún campo del contrato (se lee de los anexos firmados).
+        if (!alternativa) await contrato.update(esSucursal ? {
             sucursal_id: lugar.sucursal_id,
             lugar_prestacion_servicios: lugar.lugar_prestacion_servicios,
             comuna_prestacion: lugar.comuna_prestacion
@@ -341,7 +370,7 @@ async function documentoAnexo(contratoId, anexoId, empresasPermitidas) {
     const empresa = await Empresa.findByPk(contrato.Trabajador.empresa_id)
     const anexos = await ContratoAnexo.findAll({ where: { contrato_id: contrato.id } })
     const original = contratoOriginal(contrato.toJSON(), anexos.map((a) => a.toJSON()))
-    const jornadaNueva = anexo.campo_modificado === "jornada_id" ? await Jornada.findByPk(Number(anexo.valor_nuevo)) : null
+    const jornadaNueva = ["jornada_id", "jornada_alternativa"].includes(anexo.campo_modificado) ? await Jornada.findByPk(Number(anexo.valor_nuevo)) : null
 
     return { ...armarAnexo({
         anexo: anexo.toJSON(),
@@ -415,7 +444,13 @@ async function anularAnexo(contratoId, anexoId, motivo, empresasPermitidas, usua
     }
 
     const campo = anexo.campo_modificado
-    const posterior = await ContratoAnexo.findOne({
+    // Paquete BQ: una jornada alternativa no se anula si la programación de turnos la usa.
+    if (campo === "jornada_alternativa") {
+        const { ProgramacionTurno } = require("../shared/associations.js")
+        const usada = await ProgramacionTurno.findOne({ where: { trabajador_id: contrato.trabajador_id, jornada_id: Number(anexo.valor_nuevo), vigente_desde: { [Op.gte]: contrato.fecha_inicio } } })
+        if (usada) throw new ConflictError(`La programación de turnos usa esa jornada desde el ${String(usada.vigente_desde).split("-").reverse().join("-")}: elimina o cambia esa programación primero`)
+    }
+    const posterior = campo === "jornada_alternativa" ? null : await ContratoAnexo.findOne({
         where: {
             contrato_id: contrato.id,
             campo_modificado: campo,
@@ -424,7 +459,7 @@ async function anularAnexo(contratoId, anexoId, motivo, empresasPermitidas, usua
             [Op.or]: [{ fecha_vigencia: { [Op.gt]: anexo.fecha_vigencia } }, { fecha_vigencia: anexo.fecha_vigencia, id: { [Op.gt]: anexo.id } }]
         }
     })
-    if (posterior || !rigeEnElContrato(anexo, contrato)) {
+    if (posterior || (campo !== "jornada_alternativa" && !rigeEnElContrato(anexo, contrato))) {
         throw new ConflictError(`Hay un anexo posterior que cambia el mismo dato${posterior ? ` (#${posterior.id}, rige desde ${String(posterior.fecha_vigencia).split("-").reverse().join("-")})` : ""}: anúlalo primero, o corrige con un anexo nuevo`)
     }
 
@@ -455,7 +490,7 @@ async function anularAnexo(contratoId, anexoId, motivo, empresasPermitidas, usua
                 lugar_prestacion_servicios: lugar.lugar_prestacion_servicios ?? contrato.lugar_prestacion_servicios,
                 comuna_prestacion: lugar.comuna_prestacion ?? null
             }, { transaction })
-        } else {
+        } else if (campo !== "jornada_alternativa") {
             await contrato.update({ [campo]: anexo.valor_anterior }, { transaction })
         }
     })

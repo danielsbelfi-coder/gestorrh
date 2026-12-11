@@ -21,7 +21,8 @@ function contratoDelMes({ contrato, anexos, anio, mes }) {
     const primerDia = `${anio}-${mm}-01`
     const ultimoDia = `${anio}-${mm}-${new Date(Date.UTC(anio, mes, 0)).getUTCDate()}`
     // El anexo de sucursal se mira como tres anexos (sucursal, lugar y comuna).
-    const firmados = expandirAnexos(anexos.filter((anexo) => anexo.estado_firma === "firmado"))
+    // Paquete BQ: la jornada alternativa no es un campo del contrato.
+    const firmados = expandirAnexos(anexos.filter((anexo) => anexo.estado_firma === "firmado" && anexo.campo_modificado !== "jornada_alternativa"))
 
     const delMes = { ...contrato }
     for (const campo of new Set(firmados.map((anexo) => anexo.campo_modificado))) {

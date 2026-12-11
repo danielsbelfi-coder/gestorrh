@@ -531,6 +531,8 @@ const CAMPOS_ANEXO = {
     obra_faena_descripcion: { texto: "Obra, faena o hito de término (obra o faena)", tipo: "texto" },
     comuna_prestacion: { texto: "Comuna de prestación", tipo: "comuna" },
     jornada_id: { texto: "Jornada (horario)", tipo: "jornada" },
+    // Paquete BQ: agrega una jornada alternativa pactada (la programación de turnos dice cuál rige).
+    jornada_alternativa: { texto: "Agregar jornada alternativa", tipo: "jornada_alternativa" },
     // Código 8 en Previred: solo plazo fijo u obra o faena → indefinido.
     tipo_contrato: { texto: "Tipo de contrato (pasar a indefinido)", tipo: "lista", opciones: { indefinido: "Indefinido" }, textos: TEXTOS_CONTRATO.tipoContrato }
 }
@@ -564,7 +566,7 @@ function valorContrato(campo, valor) {
     if (definicion?.tipo === "lista") {
         return (definicion.textos ?? definicion.opciones)[valor] ?? valor
     }
-    if (definicion?.tipo === "jornada") {
+    if (definicion?.tipo === "jornada" || definicion?.tipo === "jornada_alternativa") {
         return jornadasConocidas.get(Number(valor))?.nombre ?? `Jornada #${valor}`
     }
     if (definicion?.tipo === "comuna") {

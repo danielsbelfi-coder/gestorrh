@@ -277,6 +277,7 @@ async function dibujarContratos() {
                 ${dato("Sueldo base", escaparHtml(pesos(c.sueldo_base)))}
                 ${dato("Jornada", escaparHtml(`${valorContrato("tipo_jornada", c.tipo_jornada)} · ${Number(c.horas_semanales)} h · ${c.dias_trabajados} días`))}
                 ${dato("Horario", escaparHtml(jornadaPorId.get(c.jornada_id) ? `${jornadaPorId.get(c.jornada_id).nombre}: ${textoDistribucion(jornadaPorId.get(c.jornada_id).dias)}` : "Sin plantilla de jornada"))}
+                ${alternativasDe(c, anexos[i]).length ? dato("Jornadas alternativas", escaparHtml(alternativasDe(c, anexos[i]).map((id) => jornadaPorId.get(id)?.nombre ?? `#${id}`).join(", "))) : ""}
                 ${dato("Sistema / pago", escaparHtml(`${valorContrato("sistema_remuneracion", c.sistema_remuneracion)} · ${valorContrato("periodicidad_pago", c.periodicidad_pago)}`))}
                 ${dato("Comuna de prestación", escaparHtml(valorContrato("comuna_prestacion", c.comuna_prestacion)))}
                 ${dato("Lugar", escaparHtml(c.lugar_prestacion_servicios ?? "—"))}
@@ -307,6 +308,12 @@ async function dibujarContratos() {
 
 // ---------- Anexos ----------
 
+// Paquete BQ: jornadas alternativas pactadas en el contrato y por anexo firmado (no anulado).
+function alternativasDe(contrato, anexosDelContrato) {
+    return [...new Set([...(contrato.jornadas_alternativas ?? []).map(Number),
+        ...anexosDelContrato.filter((a) => a.campo_modificado === "jornada_alternativa" && a.estado_firma === "firmado" && !a.fecha_anulacion).map((a) => Number(a.valor_nuevo))])]
+}
+
 // Anexo firmado que pasó el contrato a indefinido (el contrato original sigue siendo plazo fijo u obra o faena).
 function conversionDe(anexosDelContrato) {
     return anexosDelContrato.find((a) => a.campo_modificado === "tipo_contrato" && a.estado_firma === "firmado" && !a.fecha_anulacion) ?? null
@@ -328,6 +335,15 @@ function prepararCampoValor() {
         control = opciones.length > 0
             ? `<select id="valorAnexo" required>${opciones.map((j) => `<option value="${j.id}">${escaparHtml(`${j.nombre} · ${textoDistribucion(j.dias)}`)}</option>`).join("")}</select>`
             : `<select id="valorAnexo" required disabled><option value="">No hay otra jornada de ${Number(actual?.horas_semanales ?? 0)} h en ${actual?.dias_trabajados ?? "?"} días</option></select>`
+    } else if (definicion.tipo === "jornada_alternativa") {
+        // Paquete BQ: jornadas activas con las mismas horas semanales que aún no están pactadas en el contrato.
+        const actual = contratoParaAnexo
+        const pactadas = new Set([actual?.jornada_id, ...(actual?.jornadas_alternativas ?? []).map(Number),
+            ...(anexosPorContrato.get(actual?.id) ?? []).filter((a) => a.campo_modificado === "jornada_alternativa" && a.estado_firma !== "rechazado" && !a.fecha_anulacion).map((a) => Number(a.valor_nuevo))])
+        const opciones = [...jornadaPorId.values()].filter((j) => j.activo && !pactadas.has(j.id) && Number(j.horas_semanales) === Number(actual?.horas_semanales))
+        control = opciones.length > 0
+            ? `<select id="valorAnexo" required>${opciones.map((j) => `<option value="${j.id}">${escaparHtml(`${j.nombre} · ${textoDistribucion(j.dias)}`)}</option>`).join("")}</select>`
+            : `<select id="valorAnexo" required disabled><option value="">No hay otra jornada de ${Number(actual?.horas_semanales ?? 0)} h sin pactar</option></select>`
     } else if (definicion.tipo === "sucursal") {
         // Casa matriz (si tiene comuna) y sucursales activas, menos el lugar que ya tiene el contrato.
         const actual = contratoParaAnexo
@@ -716,22 +732,41 @@ async function cargarProgramacion() {
     const datos = resultado.datos
     seccion.hidden = !datos.por_turnos && datos.historial.length === 0
     if (seccion.hidden) return
+    programacionDatos = datos
     const j = datos.jornada
     const hoy = datos.hoy
+    const porCiclo = j && TIPOS_JORNADA_TEXTO[j.tipo]
+    const alternativas = datos.jornadas_disponibles.length > 1
+        ? ` Jornadas pactadas: ${datos.jornadas_disponibles.map((x) => `${escaparHtml(x.nombre)}${x.principal ? " (principal)" : ""}`).join(", ")}.` : ""
     document.getElementById("estadoProgramacion").innerHTML = !datos.por_turnos
         ? '<span class="insignia">Su jornada actual no es por turnos</span>'
-        : hoy.dia
-            ? `Jornada <strong>${escaparHtml(j.nombre)}</strong> (${escaparHtml(TIPOS_JORNADA_TEXTO[j.tipo] ?? j.tipo)}, ciclo de ${j.ciclo_dias} días). El ${escaparHtml(fechaCorta(hoy.fecha))} está en el <strong>día ${hoy.dia}</strong> de su ciclo: <span class="insignia ${hoy.trabaja ? "exito" : "info"}">${hoy.trabaja ? "trabaja" : "descanso"}</span>${datos.historial.length === 0 ? " (según la fecha de referencia de la jornada)" : ""}`
-            : `Jornada <strong>${escaparHtml(j.nombre)}</strong>: <span class="insignia peligro">sin programación</span> Registra su día 1 del ciclo para que el libro de asistencia sepa qué días trabaja.`
+        : !porCiclo
+            ? `Rige la jornada <strong>${escaparHtml(j?.nombre ?? "—")}</strong> (semanal).${alternativas}`
+            : hoy.dia
+                ? `Jornada <strong>${escaparHtml(j.nombre)}</strong> (${escaparHtml(TIPOS_JORNADA_TEXTO[j.tipo] ?? j.tipo)}, ciclo de ${j.ciclo_dias} días). El ${escaparHtml(fechaCorta(hoy.fecha))} está en el <strong>día ${hoy.dia}</strong> de su ciclo: <span class="insignia ${hoy.trabaja ? "exito" : "info"}">${hoy.trabaja ? "trabaja" : "descanso"}</span>${datos.historial.length === 0 ? " (según la fecha de referencia de la jornada)" : ""}.${alternativas}`
+                : `Jornada <strong>${escaparHtml(j.nombre)}</strong>: <span class="insignia peligro">sin programación</span> Registra su día 1 del ciclo para que el libro de asistencia sepa qué días trabaja.${alternativas}`
     document.getElementById("formProgramacion").hidden = !datos.por_turnos
+    document.getElementById("campoProgramacionJornada").hidden = datos.jornadas_disponibles.length < 2
+    document.getElementById("programacionJornada").innerHTML = '<option value="">Sigue la jornada actual (solo cambia el día 1)</option>'
+        + datos.jornadas_disponibles.map((x) => `<option value="${x.id}">Pasa a: ${escaparHtml(x.nombre)}${x.principal ? " (principal)" : ""}</option>`).join("")
+    aplicarJornadaProgramacion()
     if (!document.getElementById("programacionDesde").value) {
         document.getElementById("programacionDesde").value = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" }).format(new Date())
     }
     document.getElementById("tablaProgramacion").innerHTML = datos.historial.length === 0 ? "" : `<table>
-        <thead><tr><th>Rige desde</th><th>Día 1 del ciclo</th><th>Observación</th><th></th></tr></thead>
-        <tbody>${datos.historial.map((p) => `<tr><td>${escaparHtml(fechaCorta(p.vigente_desde))}</td><td>${escaparHtml(fechaCorta(p.inicio_ciclo))}</td><td>${escaparHtml(p.observacion ?? "")}</td>
+        <thead><tr><th>Rige desde</th><th>Jornada</th><th>Día 1 del ciclo</th><th>Observación</th><th></th></tr></thead>
+        <tbody>${datos.historial.map((p) => `<tr><td>${escaparHtml(fechaCorta(p.vigente_desde))}</td><td>${p.jornada ? `Pasa a ${escaparHtml(p.jornada)}` : '<span class="texto-suave">sin cambio</span>'}</td><td>${p.inicio_ciclo ? escaparHtml(fechaCorta(p.inicio_ciclo)) : "—"}</td><td>${escaparHtml(p.observacion ?? "")}</td>
             <td><button type="button" class="chico secundario" data-eliminar-programacion="${p.id}">Eliminar</button></td></tr>`).join("")}</tbody></table>`
 }
+
+// Paquete BQ: el día 1 solo se pide si la jornada elegida (o la actual) es por ciclo.
+let programacionDatos = null
+function aplicarJornadaProgramacion() {
+    const elegida = programacionDatos?.jornadas_disponibles.find((x) => String(x.id) === document.getElementById("programacionJornada").value)
+    const tipo = elegida ? elegida.tipo : programacionDatos?.jornada?.tipo
+    document.getElementById("campoProgramacionInicio").hidden = !TIPOS_JORNADA_TEXTO[tipo]
+}
+document.getElementById("programacionJornada").addEventListener("change", aplicarJornadaProgramacion)
 
 document.getElementById("formProgramacion").addEventListener("submit", async (evento) => {
     evento.preventDefault()
@@ -740,7 +775,8 @@ document.getElementById("formProgramacion").addEventListener("submit", async (ev
         method: "POST",
         body: JSON.stringify({
             vigente_desde: document.getElementById("programacionDesde").value,
-            inicio_ciclo: document.getElementById("programacionInicio").value,
+            jornada_id: document.getElementById("campoProgramacionJornada").hidden ? null : document.getElementById("programacionJornada").value || null,
+            inicio_ciclo: document.getElementById("campoProgramacionInicio").hidden ? null : document.getElementById("programacionInicio").value || null,
             observacion: document.getElementById("programacionObservacion").value
         })
     })
@@ -749,7 +785,7 @@ document.getElementById("formProgramacion").addEventListener("submit", async (ev
         return
     }
     document.getElementById("programacionObservacion").value = ""
-    mensaje("info", "Programación registrada.")
+    mensaje("info", resultado.datos.advertencia ? `Programación registrada. Ojo: ${resultado.datos.advertencia}.` : "Programación registrada.")
     cargarProgramacion()
 })
 

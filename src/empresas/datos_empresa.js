@@ -20,7 +20,7 @@ const CAMPOS_EMPRESA = [
     "giro", "codigo_actividad", "direccion", "comuna", "telefono", "email",
     "representante_legal_nombre", "representante_legal_rut", "representante_legal_email",
     "mutualidad_id", "tasa_adicional_mutual", "ccaf", "ccaf_agencia", "ccaf_numero_socio", "es_agricola",
-    "regla_fecha_pago", "dia_pago", "dias_aviso_plazos"
+    "regla_fecha_pago", "dia_pago", "dias_aviso_plazos", "dias_aviso_turnos"
 ]
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -108,6 +108,10 @@ function validarDatosEmpresa(entrada) {
 
     if ("dias_aviso_plazos" in datos && !(Number.isInteger(datos.dias_aviso_plazos) && datos.dias_aviso_plazos >= 1 && datos.dias_aviso_plazos <= 30)) {
         errores.push("Los días de aviso de los plazos deben ser un número entero entre 1 y 30")
+    }
+    // Paquete BQ: anticipación para informar cambios de turno o jornada (0 = sin advertencia).
+    if ("dias_aviso_turnos" in datos && !(Number.isInteger(datos.dias_aviso_turnos) && datos.dias_aviso_turnos >= 0 && datos.dias_aviso_turnos <= 60)) {
+        errores.push("Los días de aviso de cambios de turno deben ser un número entero entre 0 y 60")
     }
 
     if (datos.ccaf !== undefined && datos.ccaf !== null && CCAF[datos.ccaf] === undefined) {

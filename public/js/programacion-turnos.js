@@ -19,6 +19,12 @@ async function cargarProgramacionEmpresa() {
         return
     }
     const filas = resultado.datos.filas
+    // Paquete BQ: jornadas pactadas que aparecen en la lista (para pasar a los marcados a una de ellas).
+    const selector = document.getElementById("variosJornada")
+    const elegida = selector.value
+    selector.innerHTML = '<option value="">Siguen su jornada actual (solo cambia el día 1)</option>'
+        + (resultado.datos.jornadas ?? []).map((j) => `<option value="${j.id}">Pasan a: ${escaparHtml(j.nombre)}</option>`).join("")
+    selector.value = elegida
     marcadosProgramacion.forEach((id) => { if (!filas.some((f) => f.trabajador_id === id)) marcadosProgramacion.delete(id) })
     actualizarBotonVarios()
     if (filas.length === 0) {
@@ -30,8 +36,8 @@ async function cargarProgramacionEmpresa() {
         <tbody>${filas.map((f) => `<tr>
             <td><input type="checkbox" data-trabajador="${f.trabajador_id}" ${marcadosProgramacion.has(f.trabajador_id) ? "checked" : ""} aria-label="Marcar ${escaparHtml(f.nombre)}"></td>
             <td><a href="trabajador.html?id=${f.trabajador_id}">${escaparHtml(f.nombre)}</a><br><span class="texto-suave">${escaparHtml(f.rut)}</span></td>
-            <td>${escaparHtml(f.jornada)}<br><span class="texto-suave">ciclo de ${f.ciclo_dias} días</span></td>
-            <td>${f.inicio_ciclo ? escaparHtml(fechaCorta(f.inicio_ciclo)) : f.de_la_jornada ? '<span class="texto-suave">la de la jornada</span>' : '<span class="insignia peligro">sin programación</span>'}</td>
+            <td>${escaparHtml(f.jornada)}<br><span class="texto-suave">${f.por_ciclo ? `ciclo de ${f.ciclo_dias} días` : "semanal"}${f.jornadas_disponibles.length > 1 ? ` · ${f.jornadas_disponibles.length} pactadas` : ""}</span></td>
+            <td>${!f.por_ciclo ? '<span class="texto-suave">—</span>' : f.inicio_ciclo ? escaparHtml(fechaCorta(f.inicio_ciclo)) : f.de_la_jornada ? '<span class="texto-suave">la de la jornada</span>' : '<span class="insignia peligro">sin programación</span>'}</td>
             <td>${f.vigente_desde ? escaparHtml(fechaCorta(f.vigente_desde)) : ""}</td>
             <td>${f.dia ? `día ${f.dia} · <span class="insignia ${f.trabaja ? "exito" : "info"}">${f.trabaja ? "trabaja" : "descanso"}</span>` : ""}</td>
         </tr>`).join("")}</tbody></table>`
@@ -66,7 +72,8 @@ document.getElementById("formVarios").addEventListener("submit", async (evento) 
             empresa_id: empresaActual(),
             trabajador_ids: [...marcadosProgramacion],
             vigente_desde: document.getElementById("variosDesde").value,
-            inicio_ciclo: document.getElementById("variosInicio").value,
+            jornada_id: document.getElementById("variosJornada").value || null,
+            inicio_ciclo: document.getElementById("variosInicio").value || null,
             observacion: document.getElementById("variosObservacion").value
         })
     })
@@ -74,7 +81,7 @@ document.getElementById("formVarios").addEventListener("submit", async (evento) 
         mensaje("error", resultado.datos?.error ?? "No se pudo registrar la programación")
         return
     }
-    mensaje("info", `Programación registrada para ${resultado.datos.registrados} trabajador(es).`)
+    mensaje("info", `Programación registrada para ${resultado.datos.registrados} trabajador(es).${resultado.datos.advertencia ? ` Ojo: ${resultado.datos.advertencia}.` : ""}`)
     marcadosProgramacion.clear()
     cargarProgramacionEmpresa()
 })

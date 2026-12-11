@@ -53,6 +53,12 @@
                     </select>
                 </label>
                 <label class="campo-ancho">Jornada (horario)<select id="jornadaId"></select></label>
+                <!-- Paquete BQ: jornadas alternativas pactadas -->
+                <fieldset class="campo-ancho" id="campoAlternativas" hidden>
+                    <legend>Jornadas alternativas pactadas (opcional)</legend>
+                    <p class="texto-suave">Otras distribuciones con las mismas horas semanales, en las que podrá trabajar según la programación de turnos (por ejemplo, lunes a sábado y 7x7). Todas quedan escritas en el contrato.</p>
+                    <div id="listaAlternativas"></div>
+                </fieldset>
                 <label>Horas semanales<input type="number" id="horasSemanales" min="1" step="0.5" required></label>
                 <label>Días trabajados por semana<input type="number" id="diasTrabajados" min="1" max="7" step="0.01" required></label>
                 <label>Sistema de remuneración

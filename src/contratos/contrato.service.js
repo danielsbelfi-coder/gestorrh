@@ -43,7 +43,7 @@ async function resolverLugar(datos, empresaId, sucursalYaAsignada) {
     delete datos.en_casa_matriz
 }
 
-async function validarDatosContrato(datos, empresaId, jornadaYaAsignada = null, sucursalYaAsignada = null) {
+async function validarDatosContrato(datos, empresaId, jornadaYaAsignada = null, sucursalYaAsignada = null, alternativasYaAsignadas = []) {
     // Fechas dentro de rangos razonables (un año mal digitado deja un contrato imposible de liquidar).
     const erroresFechas = erroresFechasContrato(datos, hoyEnChile())
     if (erroresFechas.length > 0) {
@@ -91,6 +91,14 @@ async function validarDatosContrato(datos, empresaId, jornadaYaAsignada = null, 
         // Promedio semanal del ciclo; los días pueden ser fraccionarios (un 7x7 trabaja 3,5 días por semana).
         datos.horas_semanales = jornada.horas_semanales
         datos.dias_trabajados = String(Number(jornada.dias_trabajados))
+    }
+
+    // Paquete BQ: jornadas alternativas pactadas (misma duración semanal que el contrato).
+    if (datos.jornadas_alternativas !== undefined) {
+        const alternativas = require("./jornadas_alternativas.js")
+        datos.jornadas_alternativas = await alternativas.validarAlternativas(alternativas.normalizarAlternativas(datos.jornadas_alternativas), {
+            empresaId, jornadaPrincipalId: datos.jornada_id, horasSemanales: datos.horas_semanales, tipoJornada: datos.tipo_jornada, yaAsignadas: alternativasYaAsignadas
+        })
     }
 }
 
@@ -164,6 +172,7 @@ async function crearContrato(datos, empresasPermitidas, usuarioId, { reemplazo =
         "horas_semanales",
         "dias_trabajados",
         "jornada_id",
+        "jornadas_alternativas",
         "sistema_remuneracion",
         "sueldo_base",
         "periodicidad_pago",
@@ -441,6 +450,12 @@ async function documentoContrato(id, empresasPermitidas) {
         empresa: empresa.toJSON(),
         cargo: contrato.Cargo?.nombre ?? "",
         jornada: jornada ? jornada.toJSON() : null,
+        // Paquete BQ: jornadas alternativas pactadas en el contrato.
+        alternativas: (contrato.jornadas_alternativas ?? []).length
+            ? (await Jornada.findAll({ where: { id: contrato.jornadas_alternativas.map(Number) } })).map((j) => j.toJSON())
+                .sort((a, b) => contrato.jornadas_alternativas.map(Number).indexOf(a.id) - contrato.jornadas_alternativas.map(Number).indexOf(b.id))
+            : [],
+        diasAvisoTurnos: empresa.dias_aviso_turnos ?? 7,
         trabajador: contrato.Trabajador,
         afp: persona.Afp,
         isapre: persona.Isapre,
@@ -476,7 +491,7 @@ async function corregirContrato(id, datos, empresasPermitidas, usuarioId) {
     if (datos.tipo_jornada === "excluido_limitacion" && datos.jornada_id === undefined) {
         finales.jornada_id = null
     }
-    await validarDatosContrato(finales, contrato.Trabajador.empresa_id, contrato.jornada_id, contrato.sucursal_id)
+    await validarDatosContrato(finales, contrato.Trabajador.empresa_id, contrato.jornada_id, contrato.sucursal_id, contrato.jornadas_alternativas ?? [])
 
     if (finales.fecha_termino && finales.fecha_termino < finales.fecha_inicio) {
         throw new ValidationError("La fecha de término no puede ser anterior a la de inicio")
@@ -495,6 +510,7 @@ async function corregirContrato(id, datos, empresasPermitidas, usuarioId) {
         "horas_semanales",
         "dias_trabajados",
         "jornada_id",
+        "jornadas_alternativas",
         "sistema_remuneracion",
         "sueldo_base",
         "periodicidad_pago",

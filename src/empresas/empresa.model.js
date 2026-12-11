@@ -126,6 +126,12 @@ const Empresa = sequelize.define("Empresa", {
     allowNull: false,
     defaultValue: 5
   },
+  // Paquete BQ: anticipación con que se informa un cambio de turno o de jornada (advertencia en la programación).
+  dias_aviso_turnos: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+    defaultValue: 7
+  },
 }, {
   tableName: "empresas"
 })

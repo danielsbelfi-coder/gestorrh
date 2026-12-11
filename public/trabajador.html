@@ -45,11 +45,12 @@
                 <h2>Programación de turnos</h2>
                 <a class="boton chico secundario" href="programacion-turnos.html">Programación de todos</a>
             </div>
-            <p class="texto-suave">En una jornada por turnos, el contrato solo dice la distribución por día del ciclo (día 1, día 2…). Aquí se indica cuándo este trabajador está en su día 1, desde qué fecha rige, y se cambia cuando la empresa reprograma su turno. El libro de asistencia, la liquidación y las vacaciones usan esta programación.</p>
+            <p class="texto-suave">En una jornada por turnos, el contrato solo dice la distribución por día del ciclo (día 1, día 2…). Aquí se indica cuándo este trabajador está en su día 1, desde qué fecha rige, y se cambia cuando la empresa reprograma su turno. Si su contrato tiene jornadas alternativas pactadas, aquí también se indica a cuál pasa y desde cuándo. El libro de asistencia, la liquidación y las vacaciones usan esta programación.</p>
             <p id="estadoProgramacion"></p>
             <form id="formProgramacion" class="campos">
                 <label>Rige desde<input type="date" id="programacionDesde" required></label>
-                <label>Su día 1 del ciclo es el<input type="date" id="programacionInicio" required></label>
+                <label id="campoProgramacionJornada">Jornada<select id="programacionJornada"></select></label>
+                <label id="campoProgramacionInicio">Su día 1 del ciclo es el<input type="date" id="programacionInicio"></label>
                 <label class="campo-ancho">Observación<input type="text" id="programacionObservacion" maxlength="200" placeholder="Ej.: pasa al grupo B"></label>
                 <div class="acciones campo-ancho"><button type="submit">Registrar programación</button></div>
             </form>

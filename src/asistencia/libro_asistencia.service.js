@@ -40,30 +40,42 @@ async function tramosDeJornada(contrato, transaction) {
         : [{ desde: "0000-01-01", jornadaId: anexos[0].valor_anterior },
             ...anexos.map((a) => ({ desde: a.fecha_vigencia, jornadaId: a.valor_nuevo }))]
 
-    const ids = [...new Set(tramos.map((t) => Number(t.jornadaId)).filter((id) => id > 0))]
+    // Paquete BO: programación de turnos del trabajador (su día 1 del ciclo desde cada fecha). Paquete BQ: también la
+    // jornada alternativa que rige desde cada fecha; un cambio de jornada solo cuenta dentro de este contrato (las
+    // alternativas son de cada contrato).
+    const { ProgramacionTurno } = require("./programacion_turno.model.js")
+    const programaciones = (await ProgramacionTurno.findAll({
+        where: { trabajador_id: contrato.trabajador_id },
+        attributes: ["vigente_desde", "inicio_ciclo", "jornada_id"], transaction
+    })).map((p) => ({ vigente_desde: String(p.vigente_desde).slice(0, 10), inicio_ciclo: p.inicio_ciclo, jornada_id: String(p.vigente_desde).slice(0, 10) >= String(contrato.fecha_inicio).slice(0, 10) ? p.jornada_id : null }))
+
+    const ids = [...new Set([...tramos.map((t) => Number(t.jornadaId)), ...programaciones.map((p) => Number(p.jornada_id))].filter((id) => id > 0))]
     const jornadas = ids.length === 0 ? [] : await Jornada.findAll({ where: { id: ids }, transaction })
     const porId = new Map(jornadas.map((j) => [j.id, j]))
-    // Paquete BO: programación de turnos del trabajador (su día 1 del ciclo desde cada fecha).
-    const { ProgramacionTurno } = require("./programacion_turno.model.js")
-    const programaciones = await ProgramacionTurno.findAll({ where: { trabajador_id: contrato.trabajador_id }, attributes: ["vigente_desde", "inicio_ciclo"], transaction })
 
-    return aplicarProgramacion(tramos.map((t) => {
-        const jornada = porId.get(Number(t.jornadaId)) ?? null
-        return {
-            desde: t.desde,
-            dias: jornada ? jornada.dias : null,
-            tipo: jornada?.tipo ?? "semanal",
-            ciclo_dias: jornada?.ciclo_dias ?? 7,
-            inicio_ciclo: jornada?.inicio_ciclo ?? null,
-            dias_trabajados: jornada ? Number(jornada.dias_trabajados) : null,
-            horas_mensuales: jornada?.horas_mensuales ? Number(jornada.horas_mensuales) : null,
-            jornada_id: jornada?.id ?? null,
-            nombre: jornada?.nombre ?? null,
-            festivos: jornada?.festivos ?? "descanso",
-            festivo_compensacion: jornada?.festivo_compensacion ?? "descanso",
-            dias_adicionales_feriado: jornada?.dias_adicionales_feriado ? Number(jornada.dias_adicionales_feriado) : 0
-        }
-    }), programaciones.map((p) => p.toJSON()))
+    return aplicarProgramacion(tramos.map((t) => tramoDeJornada(porId.get(Number(t.jornadaId)) ?? null, t.desde)), programaciones.map((p) => ({
+        vigente_desde: p.vigente_desde,
+        inicio_ciclo: p.inicio_ciclo,
+        ...(p.jornada_id && porId.get(Number(p.jornada_id)) ? { tramo: tramoDeJornada(porId.get(Number(p.jornada_id)), p.vigente_desde) } : {})
+    })))
+}
+
+// Datos de una jornada que usan el libro, la liquidación y las vacaciones.
+function tramoDeJornada(jornada, desde) {
+    return {
+        desde,
+        dias: jornada ? jornada.dias : null,
+        tipo: jornada?.tipo ?? "semanal",
+        ciclo_dias: jornada?.ciclo_dias ?? 7,
+        inicio_ciclo: jornada?.inicio_ciclo ?? null,
+        dias_trabajados: jornada ? Number(jornada.dias_trabajados) : null,
+        horas_mensuales: jornada?.horas_mensuales ? Number(jornada.horas_mensuales) : null,
+        jornada_id: jornada?.id ?? null,
+        nombre: jornada?.nombre ?? null,
+        festivos: jornada?.festivos ?? "descanso",
+        festivo_compensacion: jornada?.festivo_compensacion ?? "descanso",
+        dias_adicionales_feriado: jornada?.dias_adicionales_feriado ? Number(jornada.dias_adicionales_feriado) : 0
+    }
 }
 
 // Libro del mes de un trabajador (sin revisar permisos: lo usan obtenerLibro y la generación del resumen).
@@ -163,4 +175,4 @@ async function obtenerLibro({ trabajador_id, anio, mes }, empresasPermitidas) {
 
 module.exports = {
     rangoDelMes,
-    contratoDelMes, tramosDeJornada, obtenerLibro, libroDelTrabajador }
+    contratoDelMes, tramosDeJornada, tramoDeJornada, obtenerLibro, libroDelTrabajador }

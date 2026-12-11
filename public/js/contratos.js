@@ -156,7 +156,7 @@ let jornadas = []
 
 async function cargarJornadas() {
     const resultado = await llamarApi(`/api/jornadas?empresa_id=${empresaActual()}`)
-    jornadas = resultado.status === 200 ? resultado.datos.filter((j) => j.activo || j.id === contratoEnCorreccion?.jornada_id) : []
+    jornadas = resultado.status === 200 ? resultado.datos.filter((j) => j.activo || j.id === contratoEnCorreccion?.jornada_id || (contratoEnCorreccion?.jornadas_alternativas ?? []).includes(j.id)) : []
     llenarSelect(document.getElementById("jornadaId"),
         jornadas.map((j) => ({ id: j.id, texto: `${j.nombre} (${Number(j.horas_semanales)} h)` })),
         "Sin plantilla: indicar horas y días a mano")
@@ -179,6 +179,18 @@ function aplicarJornada() {
         horas.value = Number(jornada.horas_semanales)
         dias.value = Number(jornada.dias_trabajados)
     }
+    dibujarAlternativas(jornada)
+}
+
+// Paquete BQ: alternativas posibles = otras jornadas con las mismas horas semanales que la principal.
+function dibujarAlternativas(principal, marcadas = alternativasMarcadas()) {
+    const posibles = principal ? jornadas.filter((j) => j.id !== principal.id && Number(j.horas_semanales) === Number(principal.horas_semanales)) : []
+    document.getElementById("campoAlternativas").hidden = posibles.length === 0
+    document.getElementById("listaAlternativas").innerHTML = posibles.map((j) => `<label class="casilla"><input type="checkbox" value="${j.id}" ${marcadas.includes(j.id) ? "checked" : ""}> ${escaparHtml(j.nombre)}</label>`).join("")
+}
+
+function alternativasMarcadas() {
+    return [...document.querySelectorAll("#listaAlternativas input:checked")].map((c) => Number(c.value))
 }
 
 // ---------- Duración: el plazo fijo lleva fecha de término; la obra o faena, la obra, faena o hito que le pone término ----------
@@ -293,6 +305,7 @@ formulario.addEventListener("submit", async function (evento) {
         lugar_prestacion_servicios: document.getElementById("lugarPrestacionServicios").value.trim(),
         tipo_jornada: document.getElementById("tipoJornada").value,
         jornada_id: document.getElementById("jornadaId").value ? Number(document.getElementById("jornadaId").value) : null,
+        jornadas_alternativas: document.getElementById("jornadaId").value && document.getElementById("tipoJornada").value !== "excluido_limitacion" ? alternativasMarcadas() : [],
         horas_semanales: document.getElementById("horasSemanales").value,
         dias_trabajados: document.getElementById("diasTrabajados").value,
         sistema_remuneracion: document.getElementById("sistemaRemuneracion").value,
@@ -389,6 +402,7 @@ function abrirCorreccion(id, { reemplazo = false } = {}) {
     cargarJornadas().then(() => {
         document.getElementById("jornadaId").value = c.jornada_id ? String(c.jornada_id) : ""
         aplicarJornada()
+        dibujarAlternativas(jornadas.find((j) => j.id === c.jornada_id), (c.jornadas_alternativas ?? []).map(Number))
     })
 
     // Lugar: su sucursal (aunque esté inactiva), la casa matriz si el texto coincide, o lo escrito a mano.

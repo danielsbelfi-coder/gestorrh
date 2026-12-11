@@ -15,7 +15,7 @@ const nombreComuna = (codigo) => (codigo && COMUNAS[codigo] ? COMUNAS[codigo].no
 const miles = (monto) => Math.round(Number(monto)).toLocaleString("es-CL")
 
 // Cláusula de la modificación según el campo.
-function textoModificacion(anexo, jornadaNueva) {
+function textoModificacion(anexo, jornadaNueva, empresa = null) {
     const desde = `a contar del ${fechaEnTexto(anexo.fecha_vigencia)}`
     const nuevo = anexo.valor_nuevo
     switch (anexo.campo_modificado) {
@@ -49,6 +49,15 @@ function textoModificacion(anexo, jornadaNueva) {
             return jornadaNueva?.dias
                 ? `Las partes acuerdan que, ${desde}, la jornada ordinaria se distribuirá de la siguiente manera: ${textoDistribucion(jornadaNueva.dias)}.`
                 : `Las partes acuerdan modificar, ${desde}, la distribución de la jornada ordinaria de trabajo.`
+        case "jornada_alternativa": {
+            // Paquete BQ: agrega una distribución alternativa de igual duración; la programación de turnos dice cuál rige.
+            if (!jornadaNueva?.dias) return `Las partes acuerdan, ${desde}, una distribución alternativa de la jornada ordinaria de trabajo.`
+            const texto = require("./jornadas_alternativas.js").clausulaAlternativas([jornadaNueva], jornadaNueva.horas_semanales, empresa?.dias_aviso_turnos ?? 7)
+                .replace("Asimismo, las partes acuerdan las siguientes distribuciones alternativas", `Las partes acuerdan que, ${desde}, además de la distribución vigente, se pacta la siguiente distribución alternativa`)
+                .replace(": a) ", ": ")
+                .replace("en cualquiera de las cuales podrá desempeñarse", "en la que podrá desempeñarse")
+            return `${texto} Se mantienen la duración de la jornada y las demás condiciones del contrato.`
+        }
         case "funciones":
             return `Las partes acuerdan que, ${desde}, las funciones del TRABAJADOR serán: ${nuevo}.`
         case "lugar_prestacion_servicios":
@@ -83,7 +92,7 @@ function armarAnexo({ anexo, contrato, tipoOriginal, persona, empresa, cargo, jo
 
     const clausulas = [
         `Las partes celebraron con fecha ${fechaEnTexto(contrato.fecha_inicio)} un contrato de trabajo ${TIPOS[tipoOriginal] ?? ""}, en virtud del cual el TRABAJADOR se desempeña como ${cargo.toUpperCase()}.`.replace("  ", " "),
-        textoModificacion(anexo, jornadaNueva),
+        textoModificacion(anexo, jornadaNueva, empresa),
         "En todo lo no modificado por el presente anexo, rige íntegramente el contrato de trabajo individual y sus anexos anteriores, los que se entienden formar un solo todo con este instrumento.",
         "El presente anexo se firma en dos ejemplares de igual tenor y fecha, quedando uno en poder de cada parte."
     ]

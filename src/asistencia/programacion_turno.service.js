@@ -3,7 +3,8 @@
 // las vacaciones y el promedio del ciclo la usan a través de tramosDeJornada (libro_asistencia.service.js).
 const { Op } = require("sequelize")
 const { sequelize } = require("../shared/database.js")
-const { ProgramacionTurno, Trabajador, Persona, ContratoTrabajo, PeriodoRemuneracion } = require("../shared/associations.js")
+const { ProgramacionTurno, Trabajador, Persona, ContratoTrabajo, PeriodoRemuneracion, Jornada, Empresa } = require("../shared/associations.js")
+const { jornadasPactadas } = require("../contratos/jornadas_alternativas.js")
 const { NotFoundError, ValidationError, ConflictError } = require("../shared/errors.js")
 const { exigirRol, PERMISOS } = require("../shared/permisos.js")
 const { esFechaValida } = require("../shared/fechas.js")
@@ -43,22 +44,54 @@ async function jornadaDelTrabajador(trabajador, fecha, transaction) {
     return jornadaEn(await tramosDeJornada(contrato, transaction), fecha)
 }
 
-// Revisa una programación para un trabajador; devuelve el texto del error o null.
-async function revisar(trabajador, { vigente_desde, inicio_ciclo }, transaction) {
-    if (trabajador.fecha_termino && trabajador.fecha_termino < vigente_desde) return `${nombreDe(trabajador.Persona)}: su relación termina antes del ${fechaCorta(vigente_desde)}`
-    const jornada = await jornadaDelTrabajador(trabajador, vigente_desde, transaction)
-    if (!jornada || !TIPOS_CON_CICLO.includes(jornada.tipo)) return `${nombreDe(trabajador.Persona)}: su jornada al ${fechaCorta(vigente_desde)} no es por turnos (ciclo)`
-    if (["promedio", "rotativa"].includes(jornada.tipo) && !esLunes(inicio_ciclo)) return `${nombreDe(trabajador.Persona)}: su jornada «${jornada.nombre}» se cuenta por semanas: el día 1 del ciclo debe ser un lunes`
-    return null
+// Revisa una programación para un trabajador; devuelve { error } o { datos } (los datos ajustados a su jornada).
+// Paquete BQ: con jornada_id, cambia a esa jornada (una de las pactadas en su contrato a esa fecha); sin ella, solo
+// fija el día 1 del ciclo de la jornada que ya rige.
+async function revisar(trabajador, datos, transaction) {
+    const { vigente_desde, inicio_ciclo, jornada_id } = datos
+    const nombre = nombreDe(trabajador.Persona)
+    if (trabajador.fecha_termino && trabajador.fecha_termino < vigente_desde) return { error: `${nombre}: su relación termina antes del ${fechaCorta(vigente_desde)}` }
+    let jornada
+    if (jornada_id) {
+        const contrato = await contratoDeLaRelacion(ContratoTrabajo, trabajador.id, { transaction })
+        if (!contrato || vigente_desde < contrato.fecha_inicio) return { error: `${nombre}: no tiene un contrato vigente al ${fechaCorta(vigente_desde)}` }
+        const { ids } = await jornadasPactadas(contrato, vigente_desde, { transaction })
+        if (!ids.includes(Number(jornada_id))) return { error: `${nombre}: esa jornada no está pactada en su contrato (agrégala como alternativa en el contrato o por anexo)` }
+        jornada = await Jornada.findByPk(jornada_id, { transaction })
+    } else {
+        jornada = await jornadaDelTrabajador(trabajador, vigente_desde, transaction)
+        if (!jornada || !TIPOS_CON_CICLO.includes(jornada.tipo)) return { error: `${nombre}: su jornada al ${fechaCorta(vigente_desde)} no es por turnos (ciclo); para cambiarlo de jornada, elige la jornada` }
+    }
+    const conCiclo = TIPOS_CON_CICLO.includes(jornada.tipo)
+    if (!conCiclo) return { datos: { ...datos, inicio_ciclo: null } }
+    if (!inicio_ciclo && !(jornada_id && jornada.inicio_ciclo)) return { error: `${nombre}: la jornada «${jornada.nombre}» es por turnos: indica su día 1 del ciclo` }
+    if (inicio_ciclo && ["promedio", "rotativa"].includes(jornada.tipo) && !esLunes(inicio_ciclo)) return { error: `${nombre}: su jornada «${jornada.nombre}» se cuenta por semanas: el día 1 del ciclo debe ser un lunes` }
+    return { datos }
 }
 
 function validarEntrada(entrada) {
     const vigenteDesde = entrada?.vigente_desde
-    const inicioCiclo = entrada?.inicio_ciclo
+    const inicioCiclo = entrada?.inicio_ciclo || null
+    const jornadaId = entrada?.jornada_id ? Number(entrada.jornada_id) : null
     if (typeof vigenteDesde !== "string" || !esFechaValida(vigenteDesde)) throw new ValidationError("Indica desde qué fecha rige la programación")
-    if (typeof inicioCiclo !== "string" || !esFechaValida(inicioCiclo)) throw new ValidationError("Indica la fecha en que el trabajador está en el día 1 de su ciclo")
+    if (inicioCiclo !== null && (typeof inicioCiclo !== "string" || !esFechaValida(inicioCiclo))) throw new ValidationError("La fecha del día 1 del ciclo no es válida")
+    if (jornadaId !== null && (!Number.isInteger(jornadaId) || jornadaId < 1)) throw new ValidationError("Jornada no válida")
+    if (jornadaId === null && inicioCiclo === null) throw new ValidationError("Indica el día 1 del ciclo o la jornada que pasa a regir")
     const observacion = String(entrada?.observacion ?? "").trim().slice(0, 200) || null
-    return { vigente_desde: vigenteDesde, inicio_ciclo: inicioCiclo, observacion }
+    return { vigente_desde: vigenteDesde, inicio_ciclo: inicioCiclo, jornada_id: jornadaId, observacion }
+}
+
+// Paquete BQ: advertencia si el cambio rige antes de los días de aviso de la empresa (no bloquea).
+async function advertenciaAviso(empresaId, vigenteDesde) {
+    const empresa = await Empresa.findByPk(empresaId, { attributes: ["dias_aviso_turnos"] })
+    const dias = Number(empresa?.dias_aviso_turnos ?? 7)
+    if (dias <= 0) return null
+    const limite = new Date(`${hoyChile()}T00:00:00Z`)
+    limite.setUTCDate(limite.getUTCDate() + dias)
+    const minimo = limite.toISOString().slice(0, 10)
+    return vigenteDesde < minimo
+        ? `El cambio rige el ${fechaCorta(vigenteDesde)}, con menos de ${dias} día${dias === 1 ? "" : "s"} de anticipación: asegúrate de haberlo informado al trabajador por escrito`
+        : null
 }
 
 async function guardar(trabajadorId, datos, usuarioId, transaction) {
@@ -73,6 +106,16 @@ function estadoEn(jornada, fecha) {
     return { dia: numeroDelCiclo(jornada, fecha), trabaja: Boolean(diaDelCiclo(jornada, fecha)?.trabaja) }
 }
 
+// Jornadas pactadas en el contrato vigente del trabajador a una fecha: [{ id, nombre, tipo, ciclo_dias, principal }].
+async function jornadasDisponibles(trabajador, fecha) {
+    const contrato = await contratoDeLaRelacion(ContratoTrabajo, trabajador.id)
+    if (!contrato) return []
+    const { principal, ids } = await jornadasPactadas(contrato, fecha > contrato.fecha_inicio ? fecha : contrato.fecha_inicio)
+    const jornadas = ids.length ? await Jornada.findAll({ where: { id: ids } }) : []
+    return jornadas.map((j) => ({ id: j.id, nombre: j.nombre, tipo: j.tipo, ciclo_dias: j.ciclo_dias, principal: j.id === principal }))
+        .sort((a, b) => Number(b.principal) - Number(a.principal) || a.nombre.localeCompare(b.nombre))
+}
+
 async function historialTrabajador(trabajadorId, empresasPermitidas, usuarioId) {
     const trabajador = await trabajadorPermitido(trabajadorId, empresasPermitidas)
     await exigirRol(usuarioId, trabajador.empresa_id, PERMISOS.GESTIONAR_FICHAS)
@@ -81,11 +124,15 @@ async function historialTrabajador(trabajadorId, empresasPermitidas, usuarioId) 
     const fecha = trabajador.fecha_termino && trabajador.fecha_termino < hoy ? trabajador.fecha_termino : trabajador.fecha_ingreso > hoy ? trabajador.fecha_ingreso : hoy
     const jornada = await jornadaDelTrabajador(trabajador, fecha)
     const historial = await ProgramacionTurno.findAll({ where: { trabajador_id: trabajador.id }, order: [["vigente_desde", "DESC"]] })
+    // Paquete BQ: jornadas pactadas en su contrato (principal y alternativas), para elegir a cuál pasa.
+    const disponibles = await jornadasDisponibles(trabajador, fecha)
+    const nombres = new Map((await Jornada.findAll({ where: { id: [...new Set([...disponibles.map((j) => j.id), ...historial.map((p) => p.jornada_id).filter(Boolean)])] }, attributes: ["id", "nombre"] })).map((j) => [j.id, j.nombre]))
     return {
-        por_turnos: Boolean(jornada && TIPOS_CON_CICLO.includes(jornada.tipo)),
-        jornada: jornada ? { nombre: jornada.nombre, tipo: jornada.tipo, ciclo_dias: jornada.ciclo_dias, inicio_ciclo: jornada.inicio_ciclo } : null,
+        por_turnos: Boolean(jornada && TIPOS_CON_CICLO.includes(jornada.tipo)) || disponibles.length > 1,
+        jornada: jornada ? { id: jornada.jornada_id, nombre: jornada.nombre, tipo: jornada.tipo, ciclo_dias: jornada.ciclo_dias, inicio_ciclo: jornada.inicio_ciclo } : null,
+        jornadas_disponibles: disponibles,
         hoy: { fecha, ...(estadoEn(jornada, fecha) ?? {}) },
-        historial: historial.map((p) => ({ id: p.id, vigente_desde: p.vigente_desde, inicio_ciclo: p.inicio_ciclo, observacion: p.observacion }))
+        historial: historial.map((p) => ({ id: p.id, vigente_desde: p.vigente_desde, inicio_ciclo: p.inicio_ciclo, jornada_id: p.jornada_id, jornada: p.jornada_id ? nombres.get(p.jornada_id) ?? null : null, observacion: p.observacion }))
     }
 }
 
@@ -94,10 +141,10 @@ async function registrarTrabajador(trabajadorId, entrada, empresasPermitidas, us
     await exigirRol(usuarioId, trabajador.empresa_id, PERMISOS.GESTIONAR_FICHAS)
     const datos = validarEntrada(entrada)
     await exigirMesAbierto(trabajador.empresa_id, datos.vigente_desde)
-    const error = await revisar(trabajador, datos)
+    const { error, datos: finales } = await revisar(trabajador, datos)
     if (error) throw new ConflictError(error)
-    const fila = await guardar(trabajador.id, datos, usuarioId)
-    return { id: fila.id, ...datos }
+    const fila = await guardar(trabajador.id, finales, usuarioId)
+    return { id: fila.id, ...finales, advertencia: await advertenciaAviso(trabajador.empresa_id, finales.vigente_desde) }
 }
 
 async function eliminarProgramacion(id, empresasPermitidas, usuarioId) {
@@ -125,18 +172,26 @@ async function listarEmpresa({ empresa_id, fecha }, empresasPermitidas, usuarioI
     const filas = []
     for (const t of trabajadores) {
         const jornada = await jornadaDelTrabajador(t, dia)
-        if (!jornada || !TIPOS_CON_CICLO.includes(jornada.tipo)) continue
+        if (!jornada) continue
+        // Paquete BQ: también quienes tienen jornadas alternativas pactadas (aunque hoy estén en una semanal).
+        const disponibles = await jornadasDisponibles(t, dia)
+        if (!TIPOS_CON_CICLO.includes(jornada.tipo) && disponibles.length < 2) continue
         const vigente = programaciones.find((p) => p.trabajador_id === t.id) ?? null
         const estado = estadoEn(jornada, dia)
         filas.push({
             trabajador_id: t.id, nombre: nombreDe(t.Persona), rut: `${t.Persona.rut}-${String(t.Persona.dv).toUpperCase()}`,
-            jornada: jornada.nombre, tipo: jornada.tipo, ciclo_dias: jornada.ciclo_dias,
+            jornada: jornada.nombre, jornada_id: jornada.jornada_id, tipo: jornada.tipo, ciclo_dias: jornada.ciclo_dias,
+            jornadas_disponibles: disponibles.map((j) => j.id),
             inicio_ciclo: vigente?.inicio_ciclo ?? null, vigente_desde: vigente?.vigente_desde ?? null,
-            de_la_jornada: !vigente && Boolean(jornada.inicio_ciclo), dia: estado?.dia ?? null, trabaja: estado?.trabaja ?? null
+            de_la_jornada: !vigente && Boolean(jornada.inicio_ciclo), por_ciclo: TIPOS_CON_CICLO.includes(jornada.tipo),
+            dia: estado?.dia ?? null, trabaja: estado?.trabaja ?? null
         })
     }
     filas.sort((a, b) => a.jornada.localeCompare(b.jornada) || a.nombre.localeCompare(b.nombre))
-    return { fecha: dia, filas }
+    // Jornadas que aparecen como pactadas en la lista, para el selector de la programación masiva.
+    const ids = [...new Set(filas.flatMap((f) => f.jornadas_disponibles))]
+    const jornadas = ids.length ? (await Jornada.findAll({ where: { id: ids }, attributes: ["id", "nombre", "tipo", "ciclo_dias"] })).map((j) => j.toJSON()) : []
+    return { fecha: dia, filas, jornadas }
 }
 
 // La misma programación para varios trabajadores (todo o nada).
@@ -151,15 +206,17 @@ async function registrarVarios(entrada, empresasPermitidas, usuarioId) {
     const trabajadores = await Trabajador.findAll({ where: { id: ids, empresa_id: empresaId }, include: [Persona] })
     if (trabajadores.length !== ids.length) throw new NotFoundError("Uno o más trabajadores no se encontraron en la empresa")
     const errores = []
+    const porTrabajador = []
     for (const t of trabajadores) {
-        const error = await revisar(t, datos)
+        const { error, datos: finales } = await revisar(t, datos)
         if (error) errores.push(error)
+        else porTrabajador.push([t, finales])
     }
     if (errores.length) throw new ConflictError(`No se registró nada. ${errores.slice(0, 5).join("; ")}${errores.length > 5 ? `; y ${errores.length - 5} más` : ""}`)
     await sequelize.transaction(async (transaction) => {
-        for (const t of trabajadores) await guardar(t.id, datos, usuarioId, transaction)
+        for (const [t, finales] of porTrabajador) await guardar(t.id, finales, usuarioId, transaction)
     })
-    return { registrados: trabajadores.length, ...datos }
+    return { registrados: trabajadores.length, ...datos, advertencia: await advertenciaAviso(empresaId, datos.vigente_desde) }
 }
 
 module.exports = { historialTrabajador, registrarTrabajador, eliminarProgramacion, listarEmpresa, registrarVarios }
