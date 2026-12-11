@@ -918,6 +918,13 @@ async function prepararCalculo(periodo, trabajador) {
     if (domingos38bisTermino.variable !== null) {
         datos.variables = [...datos.variables, domingos38bisTermino.variable]
     }
+    // Paquete BR: descansos del ciclo (sistema excepcional) ganados y no gozados al término (Ord. DT 2316/39), al mismo
+    // valor día, como remuneración.
+    const { variableDescansosCicloAlTermino } = require("../asistencia/descansos_ciclo.service.js")
+    const descansosCicloTermino = await variableDescansosCicloAlTermino(trabajador, contrato, periodo, valorDia)
+    if (descansosCicloTermino.variable !== null) {
+        datos.variables = [...datos.variables, descansosCicloTermino.variable]
+    }
     // Paquete AN: días adicionales del D.S. 48 pagados en dinero en este periodo (no imponible, LRE 2313).
     const { PagoDiasAdicionales } = require("../shared/associations.js")
     const pagoAdicionales = await PagoDiasAdicionales.findOne({ where: { trabajador_id: trabajador.id, periodo_id: periodo.id } })
@@ -1043,7 +1050,7 @@ async function prepararCalculo(periodo, trabajador) {
         }
         return [...avisosLibroDesincronizado({ horasLibro, aprobadas, resumen, totales: libro.totales }), ...promedio.avisos]
     })()
-    const avisos = [...avisosPactado, ...porDias.avisos, ...avisosLibro, ...saldoCompensatorio.avisos, ...festivosTermino.avisos, ...domingos38bisTermino.avisos, ...(resultado.nuevoSaldoPendiente > 0
+    const avisos = [...avisosPactado, ...porDias.avisos, ...avisosLibro, ...saldoCompensatorio.avisos, ...festivosTermino.avisos, ...domingos38bisTermino.avisos, ...descansosCicloTermino.avisos, ...(resultado.nuevoSaldoPendiente > 0
         ? [`Los descuentos superan los haberes: queda un saldo de $${resultado.nuevoSaldoPendiente.toLocaleString("es-CL")} que se descontará el mes siguiente. Revise los descuentos voluntarios (CCAF, APV, anticipos)`]
         : [])]
     // Art. 58: descuentos voluntarios sobre el 15 % de los haberes imponibles. Solo se avisa.
@@ -1099,6 +1106,7 @@ async function prepararCalculo(periodo, trabajador) {
         ...(saldoCompensatorio.detalle ? { saldoCompensatorio: saldoCompensatorio.detalle } : {}),
         ...(festivosTermino.detalle ? { festivosCompensatorios: festivosTermino.detalle } : {}),
         ...(domingos38bisTermino.detalle ? { domingos38bis: domingos38bisTermino.detalle } : {}),
+        ...(descansosCicloTermino.detalle ? { descansosCiclo: descansosCicloTermino.detalle } : {}),
         ...(detallePagoAdicionales ? { pagoAdicionalesDs48: detallePagoAdicionales } : {}),
         ...(recargoDomingo ? { recargoDomingo } : {}),
         ...(detallePactado ? { sueldoPactado: detallePactado } : {}),
