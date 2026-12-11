@@ -116,6 +116,38 @@ async function crearJornada(datos, empresasPermitidas, usuarioId) {
     }
 }
 
+// Paquete BU: campos que definen la distribución (los de la resolución no: se renuevan sin cambiar el horario).
+const CAMPOS_DISTRIBUCION = ["tipo", "ciclo_dias", "inicio_ciclo", "horas_mensuales", "festivos", "festivo_compensacion"]
+const normalizarDias = (dias) => JSON.stringify((dias ?? []).map((d) => ({
+    dia: Number(d.dia), trabaja: Boolean(d.trabaja), entrada: d.trabaja ? String(d.entrada ?? "").slice(0, 5) : null, salida: d.trabaja ? String(d.salida ?? "").slice(0, 5) : null,
+    colacion: d.trabaja ? Number(d.colacion ?? 0) : 0, colacion_imputable: d.trabaja ? d.colacion_imputable === true : false
+})))
+const valorCampo = (v) => (v === null || v === undefined || v === "" ? null : String(v).slice(0, 10))
+function cambiaDistribucion(actual, nuevos) {
+    if ("dias" in nuevos && normalizarDias(actual.dias) !== normalizarDias(nuevos.dias)) return true
+    return CAMPOS_DISTRIBUCION.some((campo) => campo in nuevos && (campo === "horas_mensuales" ? Number(actual[campo] ?? 0) !== Number(nuevos[campo] ?? 0) : valorCampo(actual[campo]) !== valorCampo(nuevos[campo])))
+}
+
+// Contratos vigentes o terminados (no anulados) que tienen la jornada: como principal, alternativa, por anexo (firmado o
+// pendiente) o en la programación de turnos. Devuelve los nombres de los trabajadores.
+async function usosDeJornada(jornadaId) {
+    const { Op } = require("sequelize")
+    const { ContratoAnexo, ProgramacionTurno, Trabajador, Persona } = require("../shared/associations.js")
+    const id = Number(jornadaId)
+    const porAnexo = (await ContratoAnexo.findAll({ where: { campo_modificado: ["jornada_id", "jornada_alternativa"], valor_nuevo: String(id), estado_firma: { [Op.ne]: "rechazado" } }, attributes: ["contrato_id"] })).map((a) => a.contrato_id)
+    const contratos = await ContratoTrabajo.findAll({
+        where: { estado: { [Op.ne]: "anulado" }, [Op.or]: [{ jornada_id: id }, { jornadas_alternativas: { [Op.contains]: [id] } }, { id: porAnexo }] },
+        attributes: ["id", "trabajador_id"]
+    })
+    // Programaciones de trabajadores con algún contrato no anulado.
+    const conProgramacion = (await ProgramacionTurno.findAll({ where: { jornada_id: id }, attributes: ["trabajador_id"] })).map((p) => p.trabajador_id)
+    const programados = conProgramacion.length === 0 ? [] : (await ContratoTrabajo.findAll({ where: { trabajador_id: conProgramacion, estado: { [Op.ne]: "anulado" } }, attributes: ["trabajador_id"] })).map((c) => c.trabajador_id)
+    const ids = [...new Set([...contratos.map((c) => c.trabajador_id), ...programados])]
+    if (ids.length === 0) return []
+    const trabajadores = await Trabajador.findAll({ where: { id: ids }, include: [Persona] })
+    return trabajadores.map((t) => [t.Persona.nombres, t.Persona.apellido_paterno].filter(Boolean).join(" "))
+}
+
 // Si la jornada ya está asignada a contratos, sus días no se cambian: cambiar el horario de un contrato
 // requiere un anexo, así que se crea otra jornada y se asigna con anexo. El nombre sí se puede cambiar.
 async function actualizarJornada(id, datos, empresasPermitidas, usuarioId) {
@@ -135,16 +167,21 @@ async function actualizarJornada(id, datos, empresasPermitidas, usuarioId) {
     // Cambiar los días o cualquier dato del ciclo cambia la distribución: se valida todo junto, completando con lo
     // que ya tiene la jornada.
     if (datos?.dias !== undefined || CAMPOS_CICLO.some((campo) => datos?.[campo] !== undefined)) {
-        const enUso = await ContratoTrabajo.count({ where: { jornada_id: jornada.id } })
-        if (enUso > 0) {
-            throw new ConflictError(`La jornada está asignada a ${enUso} contrato(s): su horario no se puede cambiar. Crea una jornada nueva y asígnala con un anexo.`)
-        }
         const actual = jornada.toJSON()
         const completos = { dias: actual.dias }
         for (const campo of CAMPOS_CICLO) {
             completos[campo] = actual[campo]
         }
         const resultado = camposDeDias({ ...completos, ...datos })
+        // Paquete BU: solo se bloquea si cambia la distribución (la pantalla siempre reenvía los días) y la usan contratos
+        // vigentes o terminados (no los anulados). Los datos de la resolución (número, fechas) se pueden actualizar.
+        if (cambiaDistribucion(actual, resultado.campos)) {
+            const usos = await usosDeJornada(jornada.id)
+            if (usos.length > 0) {
+                const nombres = usos.slice(0, 3).join(", ") + (usos.length > 3 ? ` y ${usos.length - 3} más` : "")
+                throw new ConflictError(`La jornada está en contratos vigentes o terminados de ${nombres}: su horario no se puede cambiar (los contratos anulados no cuentan). Crea una jornada nueva y asígnala con un anexo. El nombre y los datos de la resolución sí se pueden cambiar.`)
+            }
+        }
         Object.assign(cambios, resultado.campos)
         advertencias = resultado.advertencias
     }
@@ -169,6 +206,7 @@ async function cambiarEstadoJornada(id, activo, empresasPermitidas, usuarioId) {
 }
 
 module.exports = {
+    cambiaDistribucion,
     listarJornadas,
     obtenerJornadaPermitida,
     crearJornada,
