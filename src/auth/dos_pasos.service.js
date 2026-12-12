@@ -39,7 +39,7 @@ async function nuevosCodigos(usuarioId, transaction) {
 // y 400 si el código no sirve; con el quinto fallo el error lleva bloqueado = true.
 // Devuelve { tipo: "app" | "recuperacion", codigosRestantes }.
 async function consumirCodigo(usuario, codigo, { aceptaRecuperacion = true } = {}) {
-    limite2fa.exigirPermitido(usuario.id)
+    await limite2fa.exigirPermitido(usuario.id)
 
     const resultado = await sequelize.transaction(async (transaction) => {
         // Se bloquea la fila del usuario: dos peticiones con el mismo código no pueden pasar las dos.
@@ -71,7 +71,7 @@ async function consumirCodigo(usuario, codigo, { aceptaRecuperacion = true } = {
     })
 
     if (resultado === null) {
-        const bloqueado = limite2fa.registrarFallo(usuario.id)
+        const bloqueado = await limite2fa.registrarFallo(usuario.id)
         const error = new ValidationError(bloqueado
             ? "Demasiados códigos incorrectos. Vuelve a iniciar sesión en 15 minutos"
             : "El código no es correcto")
@@ -79,7 +79,7 @@ async function consumirCodigo(usuario, codigo, { aceptaRecuperacion = true } = {
         throw error
     }
 
-    limite2fa.registrarExito(usuario.id)
+    await limite2fa.registrarExito(usuario.id)
     return resultado
 }
 
@@ -108,7 +108,7 @@ async function iniciarInscripcion(usuarioId) {
 
 // Paso 2: el primer código de la app confirma que quedó bien inscrita. Devuelve los códigos de recuperación.
 async function confirmarInscripcion(usuarioId, codigo) {
-    limite2fa.exigirPermitido(usuarioId)
+    await limite2fa.exigirPermitido(usuarioId)
 
     const resultado = await sequelize.transaction(async (transaction) => {
         const usuario = await Usuario.unscoped().findByPk(usuarioId, { transaction, lock: transaction.LOCK.UPDATE })
@@ -130,11 +130,11 @@ async function confirmarInscripcion(usuarioId, codigo) {
     })
 
     if (resultado === null) {
-        limite2fa.registrarFallo(usuarioId)
+        await limite2fa.registrarFallo(usuarioId)
         throw new ValidationError("El código no es correcto. Revisa que la hora del celular esté al día")
     }
 
-    limite2fa.registrarExito(usuarioId)
+    await limite2fa.registrarExito(usuarioId)
     return resultado
 }
 
@@ -152,9 +152,9 @@ async function desactivar(usuarioId, password, codigo) {
         throw new ConflictError("La verificación en dos pasos no está activa")
     }
     // La contraseña equivocada cuenta como intento fallido: esta ruta no debe servir para adivinarla.
-    limite2fa.exigirPermitido(usuario.id)
+    await limite2fa.exigirPermitido(usuario.id)
     if (typeof password !== "string" || !(await bcrypt.compare(password, usuario.password_hash))) {
-        limite2fa.registrarFallo(usuario.id)
+        await limite2fa.registrarFallo(usuario.id)
         throw new ValidationError("La contraseña no es correcta")
     }
 

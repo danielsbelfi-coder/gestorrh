@@ -4,6 +4,7 @@ const { Trabajador, Persona, ContratoTrabajo, Jornada, PeriodoRemuneracion, Tipo
 const { NotFoundError, ConflictError, ValidationError } = require("../shared/errors.js")
 const { exigirRol, PERMISOS } = require("../shared/permisos.js")
 const { esFechaValida } = require("../shared/fechas.js")
+const { enteroPositivo } = require("../shared/ids.js")
 const { libroDelTrabajador, rangoDelMes } = require("./libro_asistencia.service.js")
 const { calcularTurno, resumenTurnos, topeDelMes, minutosDe } = require("./calculo_turnos.js")
 
@@ -357,7 +358,7 @@ async function calcularMes(trabajador, anio, mes) {
 
 // Turnos del mes de un trabajador con su cálculo y el resumen (para la pantalla y, en el paquete W, la liquidación).
 async function turnosDelMes({ trabajador_id, anio, mes }, empresasPermitidas) {
-    const trabajador = await trabajadorPermitido(Number(trabajador_id), empresasPermitidas)
+    const trabajador = await trabajadorPermitido(enteroPositivo(trabajador_id, "el trabajador"), empresasPermitidas)
     const a = Number(anio)
     const m = Number(mes)
     if (!Number.isInteger(a) || !Number.isInteger(m) || m < 1 || m > 12) {

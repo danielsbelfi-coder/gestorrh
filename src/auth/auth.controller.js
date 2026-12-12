@@ -25,19 +25,19 @@ async function login(req, res) {
 
     const { email, password } = req.body ?? {}
 
-    limiteLogin.exigirPermitido(req.ip, email)
+    await limiteLogin.exigirPermitido(req.ip, email)
 
     let resultado
     try {
         resultado = await autenticarUsuario(email, password)
     } catch (error) {
         if (error instanceof AuthenticationError) {
-            limiteLogin.registrarFallo(req.ip, email)
+            await limiteLogin.registrarFallo(req.ip, email)
         }
         throw error
     }
 
-    limiteLogin.registrarExito(email)
+    await limiteLogin.registrarExito(email)
 
     // Si el navegador ya tenía una sesión, se cierra: no quedan sesiones huérfanas.
     await sesiones.buscarYCerrarPorToken(leerCookie(req.headers.cookie, NOMBRE_COOKIE))
