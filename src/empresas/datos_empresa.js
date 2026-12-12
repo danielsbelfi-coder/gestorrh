@@ -20,7 +20,7 @@ const CAMPOS_EMPRESA = [
     "giro", "codigo_actividad", "direccion", "comuna", "telefono", "email",
     "representante_legal_nombre", "representante_legal_rut", "representante_legal_email",
     "mutualidad_id", "tasa_adicional_mutual", "ccaf", "ccaf_agencia", "ccaf_numero_socio", "es_agricola",
-    "regla_fecha_pago", "dia_pago", "dias_aviso_plazos", "dias_aviso_turnos"
+    "regla_fecha_pago", "dia_pago", "dias_aviso_plazos", "dias_aviso_turnos", "dia_corte_anticipo"
 ]
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -108,6 +108,10 @@ function validarDatosEmpresa(entrada) {
 
     if ("dias_aviso_plazos" in datos && !(Number.isInteger(datos.dias_aviso_plazos) && datos.dias_aviso_plazos >= 1 && datos.dias_aviso_plazos <= 30)) {
         errores.push("Los días de aviso de los plazos deben ser un número entero entre 1 y 30")
+    }
+    // Paquete BV: día de corte de anticipos (null = la empresa no usa anticipos).
+    if ("dia_corte_anticipo" in datos && datos.dia_corte_anticipo !== null && !(Number.isInteger(datos.dia_corte_anticipo) && datos.dia_corte_anticipo >= 1 && datos.dia_corte_anticipo <= 31)) {
+        errores.push("El día de corte de anticipos debe ser un número entre 1 y 31")
     }
     // Paquete BQ: anticipación para informar cambios de turno o jornada (0 = sin advertencia).
     if ("dias_aviso_turnos" in datos && !(Number.isInteger(datos.dias_aviso_turnos) && datos.dias_aviso_turnos >= 0 && datos.dias_aviso_turnos <= 60)) {

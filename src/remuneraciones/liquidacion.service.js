@@ -960,6 +960,17 @@ async function prepararCalculo(periodo, trabajador) {
         detallePactado = { tipo: pactado.tipo, pactado: pactado.monto, objetivo: completado.objetivo, alcanzado: completado.alcanzado, concepto: pactado.concepto.codigo, completador: completado.monto, diasPagados }
     }
 
+    // Paquete BV: anticipo registrado del mes (descuento ANTICIPO), después del pactado (no lo afecta).
+    const { variableAnticipo } = require("./anticipo.service.js")
+    const anticipoMes = await variableAnticipo(trabajador.id, periodo)
+    const avisosAnticipo = []
+    if (anticipoMes !== null) {
+        if (datos.variables.some((v) => v.concepto?.codigo === "ANTICIPO")) {
+            avisosAnticipo.push(`Hay un anticipo registrado en Anticipos ($${anticipoMes.anticipo.monto.toLocaleString("es-CL")}) y además un anticipo cargado como variable del mes: se descuentan ambos; revisa que no esté duplicado`)
+        }
+        datos.variables = [...datos.variables, anticipoMes.variable]
+    }
+
     let resultado
     try {
         resultado = calcularLiquidacionPorLineas(datos)
@@ -1050,7 +1061,7 @@ async function prepararCalculo(periodo, trabajador) {
         }
         return [...avisosLibroDesincronizado({ horasLibro, aprobadas, resumen, totales: libro.totales }), ...promedio.avisos]
     })()
-    const avisos = [...avisosPactado, ...porDias.avisos, ...avisosLibro, ...saldoCompensatorio.avisos, ...festivosTermino.avisos, ...domingos38bisTermino.avisos, ...descansosCicloTermino.avisos, ...(resultado.nuevoSaldoPendiente > 0
+    const avisos = [...avisosPactado, ...porDias.avisos, ...avisosLibro, ...saldoCompensatorio.avisos, ...festivosTermino.avisos, ...domingos38bisTermino.avisos, ...descansosCicloTermino.avisos, ...avisosAnticipo, ...(resultado.nuevoSaldoPendiente > 0
         ? [`Los descuentos superan los haberes: queda un saldo de $${resultado.nuevoSaldoPendiente.toLocaleString("es-CL")} que se descontará el mes siguiente. Revise los descuentos voluntarios (CCAF, APV, anticipos)`]
         : [])]
     // Art. 58: descuentos voluntarios sobre el 15 % de los haberes imponibles. Solo se avisa.

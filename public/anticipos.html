@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GestorRH - Anticipos</title>
+    <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="css/app.css">
+</head>
+
+<body>
+    <main class="contenido" data-empresa data-titulo="Anticipos">
+        <div class="encabezado-pagina">
+            <div>
+                <h1>Anticipos</h1>
+                <p>Anticipo del mes = monto mensual ÷ días hasta el corte × días trabajados hasta el corte. Se descuentan las inasistencias, los permisos sin goce, las licencias médicas y los días antes del ingreso o después del término. El monto mensual queda guardado para los meses siguientes; el anticipo de un mes se puede cambiar a mano. Lo registrado se descuenta solo en la liquidación del mes.</p>
+            </div>
+            <label>Mes<input type="month" id="mes"></label>
+        </div>
+        <p id="mensajeError" role="alert"></p>
+        <p id="mensajeInfo" role="status"></p>
+        <ul id="listaProblemas"></ul>
+
+        <section class="tarjeta">
+            <p id="resumenAnticipos"></p>
+            <div class="tabla-ancha" id="tablaAnticipos"></div>
+            <div class="acciones">
+                <button type="button" id="btnRegistrar">Registrar anticipos</button>
+                <button type="button" class="secundario" id="btnNomina">Nómina bancaria (CSV)</button>
+                <button type="button" class="secundario" id="btnInforme">Informe Excel</button>
+            </div>
+            <p class="texto-suave">«Monto mensual»: el anticipo fijo del trabajador (vacío = sin fijo). «Anticipo del mes»: vacío usa el calculado; si escribes otro monto queda como ingresado a mano; 0 quita el anticipo del mes. Se puede registrar de nuevo mientras el periodo de remuneraciones del mes no esté cerrado.</p>
+        </section>
+    </main>
+
+    <script src="js/api.js"></script>
+    <script src="js/layout.js"></script>
+    <script src="js/avisos.js"></script>
+    <script src="js/componentes.js"></script>
+    <script src="js/anticipos.js"></script>
+</body>
+
+</html>

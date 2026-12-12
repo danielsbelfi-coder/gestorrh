@@ -41,6 +41,7 @@ const { CartaAviso } = require("../remuneraciones/carta_aviso.model.js")
 const { EmpresaLogo } = require("../empresas/empresa_logo.model.js")
 const { ProgramacionTurno } = require("../asistencia/programacion_turno.model.js")
 const { PlantillaAnexo, AnexoPersonalizado } = require("../contratos/anexo_personalizado.model.js")
+const { Anticipo } = require("../remuneraciones/anticipo.model.js")
 const { FiniquitoEliminado } = require("../remuneraciones/finiquito_eliminado.model.js")
 const { LiquidacionEliminada } = require("../remuneraciones/liquidacion_eliminada.model.js")
 const { FactorActualizacion } = require("../remuneraciones/factor_actualizacion.model.js")
@@ -142,6 +143,10 @@ ContratoTrabajo.belongsTo(Jornada, {
 Jornada.hasMany(ContratoTrabajo, {
     foreignKey: "jornada_id"
 })
+// Paquete BV: anticipos.
+Anticipo.belongsTo(Trabajador, { foreignKey: "trabajador_id" })
+Trabajador.hasMany(Anticipo, { foreignKey: "trabajador_id" })
+
 // Paquete BP: anexos personalizados del contrato.
 AnexoPersonalizado.belongsTo(ContratoTrabajo, { foreignKey: "contrato_id" })
 ContratoTrabajo.hasMany(AnexoPersonalizado, { foreignKey: "contrato_id" })
@@ -476,6 +481,7 @@ module.exports = {
     ProgramacionTurno,
     PlantillaAnexo,
     AnexoPersonalizado,
+    Anticipo,
     FiniquitoEliminado,
     LiquidacionEliminada,
     FactorActualizacion,

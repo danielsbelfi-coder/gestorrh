@@ -31,6 +31,7 @@ const importacionCondicionesRoutes = require("./remuneraciones/importacion_condi
 const cartaAvisoRoutes = require("./remuneraciones/carta_aviso.routes.js")
 const programacionTurnoRoutes = require("./asistencia/programacion_turno.routes.js")
 const anexoPersonalizadoRoutes = require("./contratos/anexo_personalizado.routes.js")
+const anticipoRoutes = require("./remuneraciones/anticipo.routes.js")
 const resumenAsistenciaRoutes = require("./asistencia/resumen_asistencia.routes.js")
 const licenciaMedicaRoutes = require("./asistencia/licencia_medica.routes.js")
 const finiquitoRoutes = require("./remuneraciones/finiquito.routes.js")
@@ -113,6 +114,7 @@ app.use("/api/importar-condiciones", verificarSesion, importacionCondicionesRout
 app.use("/api/cartas-aviso", verificarSesion, cartaAvisoRoutes)
 app.use("/api/programacion-turnos", verificarSesion, programacionTurnoRoutes)
 app.use("/api/anexos-personalizados", verificarSesion, anexoPersonalizadoRoutes)
+app.use("/api/anticipos", verificarSesion, anticipoRoutes)
 // Catálogo de bancos para la ficha de la persona y la nómina bancaria.
 app.get("/api/bancos", verificarSesion, (req, res) => {
     const { BANCOS } = require("./shared/bancos.js")

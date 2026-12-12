@@ -14,6 +14,11 @@ const Trabajador = sequelize.define("Trabajador", {
         type: DataTypes.DATEONLY,
         allowNull: false
     },
+    // Paquete BV: monto mensual de anticipo fijo (opcional); se prorratea por los días trabajados hasta el corte.
+    anticipo_mensual: {
+        type: DataTypes.INTEGER,
+        allowNull: true
+    },
     fecha_termino: {
         type: DataTypes.DATEONLY,
         allowNull: true

@@ -62,6 +62,7 @@ function mostrarEmpresa(empresa) {
     document.getElementById("es_agricola").checked = empresa.es_agricola === true
     document.getElementById("dias_aviso_plazos").value = empresa.dias_aviso_plazos ?? 5
     document.getElementById("dias_aviso_turnos").value = empresa.dias_aviso_turnos ?? 7
+    document.getElementById("dia_corte_anticipo").value = empresa.dia_corte_anticipo ?? ""
     campoComuna.value = OPCIONES_COMUNA.find((opcion) => opcion.id === empresa.comuna)?.texto ?? ""
     mostrarSegunTipo()
 }
@@ -152,6 +153,7 @@ formulario.addEventListener("submit", async function (evento) {
         es_agricola: document.getElementById("es_agricola").checked,
         dias_aviso_plazos: Number(valor("dias_aviso_plazos")),
         dias_aviso_turnos: Number(valor("dias_aviso_turnos")),
+        dia_corte_anticipo: valor("dia_corte_anticipo") === "" ? null : Number(valor("dia_corte_anticipo")),
         regla_fecha_pago: valor("regla_fecha_pago") || null,
         dia_pago: valor("regla_fecha_pago") === "dia_mes_siguiente" && valor("dia_pago") !== "" ? Number(valor("dia_pago")) : null
     }

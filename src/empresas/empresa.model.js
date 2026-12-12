@@ -43,6 +43,11 @@ const Empresa = sequelize.define("Empresa", {
     type: DataTypes.SMALLINT,
     allowNull: true
   },
+  // Paquete BV: día del mes hasta el que se cuentan los días trabajados para el anticipo (null = sin anticipos).
+  dia_corte_anticipo: {
+    type: DataTypes.SMALLINT,
+    allowNull: true
+  },
   tipo_empleador:
   {
     type: DataTypes.ENUM("juridica", "natural"),
