@@ -113,6 +113,11 @@ async function libroDelTrabajador(trabajador, anio, mes, transaction, { conSeman
         marcas: marcas.map((m) => m.toJSON())
     })
 
+    // Paquete CG: choferes del art. 25: días de trabajo y descanso programados y avisos contra los turnos registrados.
+    if (tramos.some((t) => t.tipo === "art25")) {
+        await marcarProgramacionArt25(libro, trabajador.id, primerDia, ultimoDia, transaction)
+    }
+
     // Paquete AE: descanso dominical de los exceptuados del art. 38 (dos domingos libres al mes).
     const { reglasDomingo, avisoDosDomingos } = require("./domingos_art38.js")
     const reglas = reglasDomingo(contrato)
@@ -139,6 +144,29 @@ async function libroDelTrabajador(trabajador, anio, mes, transaction, { conSeman
         ...libro,
         contrato: { id: contrato.id, comuna_prestacion: contrato.comuna_prestacion, tipo_jornada: contrato.tipo_jornada },
         tramos: tramos.map(({ desde, jornada_id, nombre, tipo, ciclo_dias, inicio_ciclo, dias_trabajados, horas_mensuales, festivos, festivo_compensacion }) => ({ desde, jornada_id, nombre, tipo, ciclo_dias, inicio_ciclo, dias_trabajados, horas_mensuales, festivos, festivo_compensacion }))
+    }
+}
+
+// Paquete CG: en los días del art. 25 (esperado «turnos»), lo programado (trabaja / descansa) y su aviso.
+async function marcarProgramacionArt25(libro, trabajadorId, primerDia, ultimoDia, transaction) {
+    const { ProgramacionDia } = require("./programacion_dia.model.js")
+    const { TurnoConduccion } = require("../shared/associations.js")
+    const { avisoDelDia } = require("./programacion_dias.js")
+    const { hoyEnChile } = require("../contratos/fechas_contrato.js")
+    const programados = new Map((await ProgramacionDia.findAll({ where: { trabajador_id: trabajadorId, fecha: { [Op.between]: [primerDia, ultimoDia] } }, transaction }))
+        .map((p) => [String(p.fecha).slice(0, 10), p.trabaja]))
+    const turnos = new Map()
+    for (const t of await TurnoConduccion.findAll({ where: { trabajador_id: trabajadorId, fecha: { [Op.between]: [primerDia, ultimoDia] } }, attributes: ["fecha"], transaction })) {
+        const f = String(t.fecha).slice(0, 10)
+        turnos.set(f, (turnos.get(f) ?? 0) + 1)
+    }
+    const hoy = hoyEnChile()
+    for (const dia of libro.dias) {
+        if (dia.esperado?.tipo !== "turnos") continue
+        const programado = programados.has(dia.fecha) ? programados.get(dia.fecha) : null
+        dia.esperado = { ...dia.esperado, programado }
+        const aviso = avisoDelDia({ fecha: dia.fecha, programado, turnos: turnos.get(dia.fecha) ?? 0, hoy, justificado: Boolean(dia.marca) })
+        if (aviso) dia.advertencias.push(aviso)
     }
 }
 

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GestorRH - Días de choferes (art. 25)</title>
+    <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="css/app.css">
+</head>
+
+<body>
+    <main class="contenido" data-empresa data-titulo="Días de choferes (art. 25)">
+        <div class="encabezado-pagina">
+            <div>
+                <h1>Días de choferes (art. 25)</h1>
+                <p>Los choferes del art. 25 no tienen horario fijo: sus horas se registran en Turnos de conducción. Aquí se programa solo qué días vienen y qué días descansan. Se ve en el libro de asistencia y avisa las diferencias (día de trabajo sin turno registrado, o turno en un día de descanso). No cambia el sueldo.</p>
+            </div>
+            <label>Mes<input type="month" id="mes"></label>
+        </div>
+        <p id="mensajeError" role="alert"></p>
+        <p id="mensajeInfo" role="status"></p>
+
+        <section class="tarjeta">
+            <p id="resumenProgramacion" class="texto-suave"></p>
+            <div class="tabla-ancha grilla-dias-contenedor" id="grillaDias"></div>
+            <p class="texto-suave">Haz clic en un día para cambiarlo: vacío → <strong>T</strong> (trabaja) → <strong>D</strong> (descansa) → vacío. «—»: ese día no tiene jornada del art. 25 o está fuera del contrato. Un día con borde rojo tiene un aviso (pasa el mouse para verlo).</p>
+            <div class="acciones">
+                <button type="button" id="btnGuardar" disabled>Guardar cambios</button>
+                <button type="button" class="secundario" id="btnDescartar" disabled>Descartar cambios</button>
+                <button type="button" class="secundario" id="btnExcel">Excel del mes</button>
+            </div>
+        </section>
+
+        <details class="tarjeta plegable" id="panelPatron">
+            <summary>Aplicar un patrón a los choferes marcados (6x1, 5x2…)</summary>
+            <form id="formPatron">
+                <div class="campos">
+                    <label>Desde<input type="date" id="patronDesde" required></label>
+                    <label>Hasta<input type="date" id="patronHasta" required></label>
+                    <label>Días de trabajo<input type="number" id="patronTrabaja" min="1" max="30" value="6" required></label>
+                    <label>Días de descanso<input type="number" id="patronDescansa" min="1" max="30" value="1" required></label>
+                    <label>Empieza con
+                        <select id="patronEmpieza">
+                            <option value="trabajo">Trabajo</option>
+                            <option value="descanso">Descanso</option>
+                        </select>
+                    </label>
+                </div>
+                <p class="texto-suave" id="patronElegidos">Marca a los choferes en la grilla (casilla junto al nombre).</p>
+                <p class="texto-suave">Reemplaza lo programado en esas fechas. Solo se llenan los días con jornada del art. 25 dentro del contrato; después puedes ajustar día por día. Hasta 366 días.</p>
+                <button type="submit">Aplicar patrón</button>
+            </form>
+        </details>
+
+        <details class="tarjeta plegable" id="panelPlanilla">
+            <summary>Cargar la programación del mes desde una planilla (CSV)</summary>
+            <p class="texto-suave">1) Descarga la planilla con los choferes del mes y lo programado. 2) En cada día escribe <strong>T</strong> (trabaja), <strong>D</strong> (descansa) o déjalo vacío (sin programar); «—» no se toca. No cambies rut ni dv. 3) Guárdala como CSV y súbela. Se revisa todo antes de guardar: si una fila tiene errores no se carga nada.</p>
+            <div class="acciones">
+                <button type="button" class="secundario" id="btnPlantilla">Descargar planilla (CSV)</button>
+            </div>
+            <input type="file" id="archivoPlanilla" accept=".csv,text/csv" class="oculto-accesible">
+            <div class="subir-archivo">
+                <label for="archivoPlanilla" class="boton secundario">Elegir planilla (CSV)</label>
+                <span id="nombreArchivo" class="texto-suave">Ningún archivo elegido</span>
+                <button type="button" id="btnRevisar" disabled>Revisar</button>
+            </div>
+            <div id="revisionPlanilla" hidden>
+                <p id="resumenPlanilla"></p>
+                <div id="tablaPlanilla"></div>
+                <button type="button" id="btnConfirmar" hidden>Guardar programación</button>
+            </div>
+        </details>
+    </main>
+
+    <script src="js/api.js"></script>
+    <script src="js/layout.js"></script>
+    <script src="js/avisos.js"></script>
+    <script src="js/componentes.js"></script>
+    <script src="js/programacion-dias.js"></script>
+</body>
+
+</html>

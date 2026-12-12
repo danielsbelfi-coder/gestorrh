@@ -119,6 +119,7 @@ app.use("/api/programacion-turnos", verificarSesion, programacionTurnoRoutes)
 app.use("/api/anexos-personalizados", verificarSesion, anexoPersonalizadoRoutes)
 app.use("/api/anticipos", verificarSesion, anticipoRoutes)
 app.use("/api/cartas-amonestacion", verificarSesion, cartaAmonestacionRoutes)
+app.use("/api/programacion-dias", verificarSesion, require("./asistencia/programacion_dias.routes.js"))
 // Catálogo de bancos para la ficha de la persona y la nómina bancaria.
 app.get("/api/bancos", verificarSesion, (req, res) => {
     const { BANCOS } = require("./shared/bancos.js")

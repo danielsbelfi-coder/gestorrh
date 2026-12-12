@@ -40,6 +40,10 @@ const esId = (segmento) => /^\d+$/.test(segmento)
 
 // Casos que la regla general describe mal: [método, ruta, acción, entidad, posición del id en la ruta].
 const ESPECIALES = [
+    // Paquete CG: días de trabajo y descanso de los choferes del art. 25.
+    ["PUT", /^\/api\/programacion-dias$()/, "Programar: días de trabajo y descanso (art. 25)", "Programación de días"],
+    ["POST", /^\/api\/programacion-dias\/patron$()/, "Programar con patrón: días de trabajo y descanso (art. 25)", "Programación de días"],
+    ["POST", /^\/api\/programacion-dias\/planilla$()/, "Carga masiva: días de trabajo y descanso (art. 25)", "Programación de días"],
     // Paquete CC.
     ["PATCH", /^\/api\/cuenta\/seguridad$()/, "Cambiar: exigencia de la verificación en dos pasos", "Cuenta"],
     ["POST", /^\/api\/centros-costo\/trabajador\/(\d+)$/, "Cambiar: centro de costo del trabajador", "Centro de costo del trabajador"],

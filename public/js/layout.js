@@ -120,6 +120,7 @@ function gruposDeEmpresa(usuario, conInicio, empresa = [["empresas.html", "Empre
                 ["libro.html", "Libro de asistencia", "libro"],
                 ["asistencias.html", "Marcas de asistencia", "asistencias"],
                 ["programacion-turnos.html", "Programación de turnos", "calendario"],
+                ["programacion-dias.html", "Días de choferes (art. 25)", "calendario"],
                 ["turnos.html", "Turnos de conducción", "bus"],
                 ["licencias.html", "Licencias médicas", "licencias"],
                 ["vacaciones.html", "Vacaciones", "vacaciones"]

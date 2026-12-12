@@ -45,6 +45,8 @@ function textoEsperado(esperado) {
         case "feriado": return `Feriado · ${esperado.nombre}`
         case "licencia": return "Licencia médica"
         case "fuera_contrato": return "Fuera de contrato"
+        // Paquete CG: art. 25, sin horario; los días programados en «Días de choferes (art. 25)».
+        case "turnos": return esperado.programado === true ? "Art. 25 · programado: trabaja" : esperado.programado === false ? "Art. 25 · programado: descansa" : "Art. 25 · sin programar"
         default: return "Sin horario"
     }
 }
