@@ -46,7 +46,9 @@ const ContratoAnexo = sequelize.define("ContratoAnexo", {
     // Paquete AS: anexo firmado anulado por error (conserva su firma para que conste).
     fecha_anulacion: { type: DataTypes.DATEONLY, allowNull: true },
     motivo_anulacion: { type: DataTypes.TEXT, allowNull: true },
-    usuario_anulo_id: { type: DataTypes.INTEGER, allowNull: true }
+    usuario_anulo_id: { type: DataTypes.INTEGER, allowNull: true },
+    // Anexo de horas o días que acompaña a un cambio de jornada (se firma, descarta y anula con el principal).
+    anexo_principal_id: { type: DataTypes.INTEGER, allowNull: true }
 }, {
     tableName: "contratos_anexo",
     // Paquete AS: un anexo anulado no existe para ningún cálculo (contrato del mes, libro, Previred, LRE,

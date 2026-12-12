@@ -296,9 +296,9 @@ async function dibujarContratos() {
                             <td><strong>${escaparHtml(valorContrato(a.campo_modificado, a.valor_nuevo))}</strong></td>
                             <td>${escaparHtml(a.motivo ?? "")}${a.fecha_anulacion ? `<br><span class="texto-suave">Anulado el ${escaparHtml(fechaCorta(a.fecha_anulacion))}: ${escaparHtml(a.motivo_anulacion ?? "")}</span>` : ""}</td>
                             <td>${insignia("firma", a.estado_firma).replace(">Rechazado<", ">Descartado<")}${a.estado_firma === "firmado" && a.fecha_firma ? ` <span class="texto-suave">${escaparHtml(fechaCorta(a.fecha_firma))}</span>` : ""}${a.fecha_anulacion ? ' <span class="insignia peligro">Anulado</span>' : ""}</td>
-                            <td>${a.estado_firma === "pendiente" && c.estado === "vigente" ? `<button type="button" class="chico" data-firmar-anexo="${a.id}" data-contrato="${c.id}">Firmar</button>
+                            <td>${a.anexo_principal_id ? `<span class="texto-suave">Con el cambio de jornada #${a.anexo_principal_id}</span> ` : a.estado_firma === "pendiente" && c.estado === "vigente" ? `<button type="button" class="chico" data-firmar-anexo="${a.id}" data-contrato="${c.id}">Firmar</button>
                                 <button type="button" class="chico secundario" data-corregir-anexo="${a.id}" data-contrato="${c.id}">Corregir</button>
-                                <button type="button" class="chico peligro" data-descartar-anexo="${a.id}" data-contrato="${c.id}">Descartar</button> ` : ""}${a.estado_firma === "firmado" && !a.fecha_anulacion && c.estado === "vigente" ? `<button type="button" class="chico peligro" data-anular-anexo="${a.id}" data-contrato="${c.id}">Anular (error)</button> ` : ""}<button type="button" class="chico secundario" data-pdf-anexo="${a.id}" data-contrato="${c.id}">PDF</button></td>
+                                <button type="button" class="chico peligro" data-descartar-anexo="${a.id}" data-contrato="${c.id}">Descartar</button> ` : ""}${a.estado_firma === "firmado" && !a.fecha_anulacion && c.estado === "vigente" && !a.anexo_principal_id ? `<button type="button" class="chico peligro" data-anular-anexo="${a.id}" data-contrato="${c.id}">Anular (error)</button> ` : ""}<button type="button" class="chico secundario" data-pdf-anexo="${a.id}" data-contrato="${c.id}">PDF</button></td>
                         </tr>`).join("")}
                     </tbody>
                 </table>`}
@@ -328,13 +328,16 @@ function prepararCampoValor() {
     const contenedor = document.getElementById("contenedorValor")
     let control
     if (definicion.tipo === "jornada") {
-        // Solo plantillas activas con las mismas horas y días del contrato: la jornada por anexo cambia el horario, no las horas.
+        // Plantillas activas del mismo tipo de jornada (parcial hasta 30 horas, completa sobre 30). Si la jornada nueva
+        // tiene otras horas o días, el mismo anexo los cambia (el servidor crea los anexos de horas y días con él).
         const actual = contratoParaAnexo
+        const parcial = actual?.tipo_jornada === "parcial"
         const opciones = [...jornadaPorId.values()].filter((j) => j.activo && j.id !== actual?.jornada_id
-            && Number(j.horas_semanales) === Number(actual?.horas_semanales) && Number(j.dias_trabajados) === Number(actual?.dias_trabajados))
+            && (parcial ? Number(j.horas_semanales) <= 30 : Number(j.horas_semanales) > 30))
         control = opciones.length > 0
-            ? `<select id="valorAnexo" required>${opciones.map((j) => `<option value="${j.id}">${escaparHtml(`${j.nombre} · ${textoDistribucion(j.dias)}`)}</option>`).join("")}</select>`
-            : `<select id="valorAnexo" required disabled><option value="">No hay otra jornada de ${Number(actual?.horas_semanales ?? 0)} h en ${actual?.dias_trabajados ?? "?"} días</option></select>`
+            ? `<select id="valorAnexo" required>${opciones.map((j) => `<option value="${j.id}">${escaparHtml(`${j.nombre} · ${Number(j.horas_semanales)} h · ${textoDistribucion(j.dias)}`)}</option>`).join("")}</select>
+               <span class="texto-suave" id="notaJornadaAnexo"></span>`
+            : `<select id="valorAnexo" required disabled><option value="">No hay otra jornada ${parcial ? "parcial" : "completa"} activa</option></select>`
     } else if (definicion.tipo === "jornada_alternativa") {
         // Paquete BQ: jornadas activas con las mismas horas semanales que aún no están pactadas en el contrato.
         const actual = contratoParaAnexo
@@ -369,6 +372,7 @@ function prepararCampoValor() {
         control = `<input type="text" id="valorAnexo" required>`
     }
     contenedor.innerHTML = `Nuevo valor${control}`
+    actualizarNotaJornada()
     if (definicion.tipo === "comuna") {
         llenarBuscador(document.getElementById("valorAnexo"),
             Object.entries(COMUNAS).map(([codigo, nombre]) => ({ id: codigo, texto: `${nombre} (${codigo})` })))
@@ -376,6 +380,22 @@ function prepararCampoValor() {
 }
 
 document.getElementById("campoAnexo").addEventListener("change", prepararCampoValor)
+
+// Cambio de jornada: avisa qué más cambia el anexo (horas semanales y días) cuando la jornada nueva no calza.
+function textoCambiosDeJornada(jornada, contrato) {
+    if (!jornada || !contrato) return ""
+    const numero = (v) => Number(v).toLocaleString("es-CL")
+    const cambios = []
+    if (Number(jornada.horas_semanales) !== Number(contrato.horas_semanales)) cambios.push(`horas semanales ${numero(contrato.horas_semanales)} → ${numero(jornada.horas_semanales)}`)
+    if (Number(jornada.dias_trabajados) !== Number(contrato.dias_trabajados)) cambios.push(`días a la semana ${numero(contrato.dias_trabajados)} → ${numero(jornada.dias_trabajados)}`)
+    return cambios.length ? `Este anexo también cambia: ${cambios.join("; ")}. Se firman y anulan juntos.` : ""
+}
+
+function actualizarNotaJornada() {
+    const nota = document.getElementById("notaJornadaAnexo")
+    if (nota) nota.textContent = textoCambiosDeJornada(jornadaPorId.get(Number(document.getElementById("valorAnexo")?.value)), contratoParaAnexo)
+}
+document.getElementById("contenedorValor").addEventListener("change", actualizarNotaJornada)
 
 function abrirAnexo(contratoId) {
     contratoParaAnexo = contratos.find((c) => c.id === contratoId)

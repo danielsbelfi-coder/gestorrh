@@ -12,8 +12,12 @@ const { PERMISOS, exigirRol } = require("../shared/permisos.js")
 const { Op } = require("sequelize")
 
 
-// Cambio de plantilla de jornada por anexo. Solo cambia el horario: la plantilla nueva debe tener las mismas
-// horas y días que el contrato, porque de ellos sale el valor hora. Si cambian, primero va el anexo de horas o días.
+// Cambio de plantilla de jornada por anexo. Si la jornada nueva tiene otras horas semanales u otros días que el
+// contrato (de lunes a sábado a un 7x7, por ejemplo), el mismo anexo los cambia: el sistema crea los anexos de horas
+// y días como acompañantes del anexo de jornada (ver acompanantesDeJornada) y se firman, descartan y anulan con él.
+// Los límites legales ya los revisó la plantilla al crearse. Aquí solo se cuida que el tipo de jornada siga calzando
+// (parcial hasta 30 horas, completa sobre 30) y que las jornadas alternativas pactadas tengan las horas nuevas.
+const HORAS_JORNADA_PARCIAL = 30
 async function validarJornadaDelAnexo(valorNuevo, contrato) {
     const jornada = await Jornada.findByPk(Number(valorNuevo))
 
@@ -26,8 +30,56 @@ async function validarJornadaDelAnexo(valorNuevo, contrato) {
     if (Number(jornada.id) === Number(contrato.jornada_id)) {
         throw new ConflictError("El contrato ya tiene esa jornada")
     }
-    if (Number(jornada.horas_semanales) !== Number(contrato.horas_semanales) || Number(jornada.dias_trabajados) !== Number(contrato.dias_trabajados)) {
-        throw new ConflictError(`La jornada "${jornada.nombre}" es de ${Number(jornada.horas_semanales)} horas en ${Number(jornada.dias_trabajados)} días y el contrato tiene ${Number(contrato.horas_semanales)} horas en ${contrato.dias_trabajados} días. Primero registra y firma el anexo de horas semanales o días trabajados.`)
+    const horas = Number(jornada.horas_semanales)
+    if (contrato.tipo_jornada === "parcial" && horas > HORAS_JORNADA_PARCIAL) {
+        throw new ConflictError(`La jornada "${jornada.nombre}" es de ${horas} horas y el contrato es de jornada parcial (hasta ${HORAS_JORNADA_PARCIAL}): primero registra y firma el anexo de tipo de jornada`)
+    }
+    if (contrato.tipo_jornada === "completa" && horas <= HORAS_JORNADA_PARCIAL) {
+        throw new ConflictError(`La jornada "${jornada.nombre}" es de ${horas} horas, que corresponde a jornada parcial: primero registra y firma el anexo de tipo de jornada`)
+    }
+    if (horas !== Number(contrato.horas_semanales)) {
+        const alternativas = require("./jornadas_alternativas.js")
+        const { ids } = await alternativas.jornadasPactadas(contrato, "9999-12-31")
+        const otras = ids.filter((id) => Number(id) !== Number(contrato.jornada_id) && Number(id) !== Number(jornada.id))
+        if (otras.length > 0) {
+            throw new ConflictError(`El contrato tiene jornadas alternativas pactadas de ${Number(contrato.horas_semanales)} horas: una jornada de ${horas} horas no calza con ellas`)
+        }
+    }
+    return jornada
+}
+
+// Anexos de horas y días que el cambio a esta jornada necesita (los que no coinciden con el contrato).
+function acompanantesDeJornada(jornada, contrato) {
+    const cambios = []
+    if (Number(jornada.horas_semanales) !== Number(contrato.horas_semanales)) {
+        cambios.push({ campo_modificado: "horas_semanales", valor_nuevo: String(Number(jornada.horas_semanales)) })
+    }
+    if (Number(jornada.dias_trabajados) !== Number(contrato.dias_trabajados)) {
+        cambios.push({ campo_modificado: "dias_trabajados", valor_nuevo: String(Number(jornada.dias_trabajados)) })
+    }
+    return cambios
+}
+
+// Rehace los acompañantes pendientes de un anexo de jornada pendiente (al crearlo o corregirlo).
+async function rehacerAcompanantes(principal, jornada, contrato, transaction) {
+    await ContratoAnexo.destroy({ where: { anexo_principal_id: principal.id, estado_firma: "pendiente" }, transaction })
+    for (const cambio of acompanantesDeJornada(jornada, contrato)) {
+        await ContratoAnexo.create({
+            contrato_id: contrato.id,
+            fecha_vigencia: principal.fecha_vigencia,
+            campo_modificado: cambio.campo_modificado,
+            valor_anterior: contrato[cambio.campo_modificado],
+            valor_nuevo: cambio.valor_nuevo,
+            motivo: principal.motivo,
+            usuario_creo_id: principal.usuario_creo_id,
+            anexo_principal_id: principal.id
+        }, { transaction })
+    }
+}
+
+function exigirNoAcompanante(anexo, accion) {
+    if (anexo.anexo_principal_id) {
+        throw new ConflictError(`Este anexo es parte del cambio de jornada #${anexo.anexo_principal_id}: se ${accion} junto con ese anexo`)
     }
 }
 
@@ -190,20 +242,26 @@ async function crearAnexo(datos, empresasPermitidas, usuarioId) {
     const contrato = await contratoParaAnexo(datos.contrato_id, empresasPermitidas, usuarioId)
     await validarAnexo(datos, contrato)
 
-    return await ContratoAnexo.create({
-        ...datos, valor_anterior: valorAnteriorDe(datos.campo_modificado, contrato)
-    }, {
-        fields: [
-            "contrato_id",
-            "fecha_vigencia",
-            "campo_modificado",
-            "valor_anterior",
-            "valor_nuevo",
-            "motivo",
-            "usuario_creo_id"
-        ]
-    }
-    )
+    return await sequelize.transaction(async (transaction) => {
+        const anexo = await ContratoAnexo.create({
+            ...datos, valor_anterior: valorAnteriorDe(datos.campo_modificado, contrato)
+        }, {
+            fields: [
+                "contrato_id",
+                "fecha_vigencia",
+                "campo_modificado",
+                "valor_anterior",
+                "valor_nuevo",
+                "motivo",
+                "usuario_creo_id"
+            ],
+            transaction
+        })
+        if (datos.campo_modificado === "jornada_id") {
+            await rehacerAcompanantes(anexo, await Jornada.findByPk(Number(datos.valor_nuevo)), contrato, transaction)
+        }
+        return anexo
+    })
 }
 
 // Un anexo con la firma pendiente es un borrador: se puede corregir (vigencia, valor nuevo y motivo; el campo no
@@ -225,6 +283,7 @@ async function anexoPendiente(contratoId, anexoId, empresasPermitidas, usuarioId
 
 async function corregirAnexo(contratoId, anexoId, datos, empresasPermitidas, usuarioId) {
     const { contrato, anexo } = await anexoPendiente(contratoId, anexoId, empresasPermitidas, usuarioId)
+    exigirNoAcompanante(anexo, "corrige")
     const finales = {
         id: anexo.id,
         campo_modificado: anexo.campo_modificado,
@@ -233,18 +292,28 @@ async function corregirAnexo(contratoId, anexoId, datos, empresasPermitidas, usu
         motivo: typeof datos.motivo === "string" && datos.motivo.trim() !== "" ? datos.motivo.trim() : anexo.motivo
     }
     await validarAnexo(finales, contrato)
-    return await anexo.update({
-        fecha_vigencia: finales.fecha_vigencia,
-        valor_nuevo: finales.valor_nuevo,
-        motivo: finales.motivo,
-        valor_anterior: valorAnteriorDe(anexo.campo_modificado, contrato)
+    return await sequelize.transaction(async (transaction) => {
+        await anexo.update({
+            fecha_vigencia: finales.fecha_vigencia,
+            valor_nuevo: finales.valor_nuevo,
+            motivo: finales.motivo,
+            valor_anterior: valorAnteriorDe(anexo.campo_modificado, contrato)
+        }, { transaction })
+        if (anexo.campo_modificado === "jornada_id") {
+            await rehacerAcompanantes(anexo, await Jornada.findByPk(Number(finales.valor_nuevo)), contrato, transaction)
+        }
+        return anexo
     })
 }
 
 // Descartar: queda «rechazado» (como las renovaciones pendientes al pasar a indefinido), para que conste.
 async function descartarAnexo(contratoId, anexoId, empresasPermitidas, usuarioId) {
     const { anexo } = await anexoPendiente(contratoId, anexoId, empresasPermitidas, usuarioId)
-    return await anexo.update({ estado_firma: "rechazado" })
+    exigirNoAcompanante(anexo, "descarta")
+    return await sequelize.transaction(async (transaction) => {
+        await ContratoAnexo.update({ estado_firma: "rechazado" }, { where: { anexo_principal_id: anexo.id, estado_firma: "pendiente" }, transaction })
+        return await anexo.update({ estado_firma: "rechazado" }, { transaction })
+    })
 }
 
 // Fecha en que las partes firmaron el anexo (la del documento). Sin fecha, hoy. No antes del inicio del contrato ni
@@ -300,12 +369,14 @@ async function firmarAnexo(id, empresasPermitidas, usuarioId, fechaFirma) {
     if (anexo.estado_firma !== "pendiente") {
         throw new ConflictError("El anexo ya fue procesado")
     }
+    exigirNoAcompanante(anexo, "firma")
     if (contrato.estado !== "vigente") {
         throw new ConflictError("El contrato ya no está vigente (terminado o anulado): el anexo no se puede firmar")
     }
 
+    let jornadaDelAnexo = null
     if (anexo.campo_modificado === "jornada_id") {
-        await validarJornadaDelAnexo(anexo.valor_nuevo, contrato)
+        jornadaDelAnexo = await validarJornadaDelAnexo(anexo.valor_nuevo, contrato)
     }
     if (anexo.campo_modificado === "jornada_alternativa") {
         await validarAlternativaDelAnexo({ valor_nuevo: anexo.valor_nuevo }, contrato, { alFirmar: true })
@@ -318,6 +389,14 @@ async function firmarAnexo(id, empresasPermitidas, usuarioId, fechaFirma) {
     }
 
     await sequelize.transaction(async (t) => {
+        // Cambio de jornada: primero las horas y los días (acompañantes), con los valores de la jornada al firmar.
+        if (jornadaDelAnexo) {
+            await rehacerAcompanantes(anexo, jornadaDelAnexo, contrato, t)
+            for (const acompanante of await ContratoAnexo.findAll({ where: { anexo_principal_id: anexo.id, estado_firma: "pendiente" }, order: [["id", "ASC"]], transaction: t })) {
+                await acompanante.update({ valor_anterior: contrato[acompanante.campo_modificado], estado_firma: "firmado", fecha_firma: fechaFirma, usuario_firmo_id: usuarioId }, { transaction: t })
+                await contrato.update({ [acompanante.campo_modificado]: acompanante.valor_nuevo }, { transaction: t })
+            }
+        }
         const esSucursal = anexo.campo_modificado === CAMPO_SUCURSAL
         const alternativa = anexo.campo_modificado === "jornada_alternativa"
         await anexo.update({
@@ -362,7 +441,11 @@ async function firmarAnexo(id, empresasPermitidas, usuarioId, fechaFirma) {
 // Documento del anexo (PDF): la modificación con la comparecencia de las partes; el contrato no se reescribe.
 async function documentoAnexo(contratoId, anexoId, empresasPermitidas) {
     // Paquete AS: el PDF de un anexo anulado se sigue pudiendo descargar (consta lo que se firmó).
-    const anexo = await ContratoAnexo.unscoped().findOne({ where: { id: anexoId, contrato_id: contratoId } })
+    let anexo = await ContratoAnexo.unscoped().findOne({ where: { id: anexoId, contrato_id: contratoId } })
+    // Un anexo de horas o días que acompaña a un cambio de jornada no tiene documento propio: es el del cambio de jornada.
+    if (anexo?.anexo_principal_id) {
+        anexo = await ContratoAnexo.unscoped().findOne({ where: { id: anexo.anexo_principal_id, contrato_id: contratoId } })
+    }
     const contrato = anexo && await ContratoTrabajo.findByPk(contratoId, { include: [Cargo, { model: Trabajador, include: [Persona] }] })
     if (!contrato || !empresasPermitidas.includes(contrato.Trabajador.empresa_id)) {
         throw new NotFoundError("Anexo no encontrado")
@@ -442,8 +525,11 @@ async function anularAnexo(contratoId, anexoId, motivo, empresasPermitidas, usua
     if (typeof motivo !== "string" || motivo.trim().length < 5) {
         throw new ValidationError("Indica el motivo de la anulación (al menos 5 caracteres)")
     }
+    exigirNoAcompanante(anexo, "anula")
 
     const campo = anexo.campo_modificado
+    // Cambio de jornada: sus horas y días se anulan con él (cada uno debe seguir siendo el último de su campo).
+    const acompanantes = campo === "jornada_id" ? await ContratoAnexo.findAll({ where: { anexo_principal_id: anexo.id, estado_firma: "firmado" } }) : []
     // Paquete BQ: una jornada alternativa no se anula si la programación de turnos la usa.
     if (campo === "jornada_alternativa") {
         const { ProgramacionTurno } = require("../shared/associations.js")
@@ -461,6 +547,20 @@ async function anularAnexo(contratoId, anexoId, motivo, empresasPermitidas, usua
     })
     if (posterior || (campo !== "jornada_alternativa" && !rigeEnElContrato(anexo, contrato))) {
         throw new ConflictError(`Hay un anexo posterior que cambia el mismo dato${posterior ? ` (#${posterior.id}, rige desde ${String(posterior.fecha_vigencia).split("-").reverse().join("-")})` : ""}: anúlalo primero, o corrige con un anexo nuevo`)
+    }
+    for (const acompanante of acompanantes) {
+        const posteriorDelCampo = await ContratoAnexo.findOne({
+            where: {
+                contrato_id: contrato.id,
+                campo_modificado: acompanante.campo_modificado,
+                estado_firma: "firmado",
+                id: { [Op.ne]: acompanante.id },
+                [Op.or]: [{ fecha_vigencia: { [Op.gt]: acompanante.fecha_vigencia } }, { fecha_vigencia: acompanante.fecha_vigencia, id: { [Op.gt]: acompanante.id } }]
+            }
+        })
+        if (posteriorDelCampo || !rigeEnElContrato(acompanante, contrato)) {
+            throw new ConflictError(`Hay un anexo posterior que cambia ${acompanante.campo_modificado === "horas_semanales" ? "las horas semanales" : "los días trabajados"}${posteriorDelCampo ? ` (#${posteriorDelCampo.id})` : ""}: anúlalo primero, o corrige con un anexo nuevo`)
+        }
     }
 
     const { Liquidacion, PeriodoRemuneracion, Finiquito } = require("../shared/associations.js")
@@ -493,6 +593,10 @@ async function anularAnexo(contratoId, anexoId, motivo, empresasPermitidas, usua
         } else if (campo !== "jornada_alternativa") {
             await contrato.update({ [campo]: anexo.valor_anterior }, { transaction })
         }
+        for (const acompanante of acompanantes) {
+            await acompanante.update({ fecha_anulacion: hoy, motivo_anulacion: motivo.trim(), usuario_anulo_id: usuarioId }, { transaction })
+            await contrato.update({ [acompanante.campo_modificado]: acompanante.valor_anterior }, { transaction })
+        }
     })
 
     const avisos = usadas.map((l) => `Recalcula la liquidación de ${String(l.PeriodoRemuneracion.mes).padStart(2, "0")}-${l.PeriodoRemuneracion.anio}: se calculó con el anexo anulado`)
@@ -503,6 +607,7 @@ async function anularAnexo(contratoId, anexoId, motivo, empresasPermitidas, usua
 }
 
 module.exports = {
+    acompanantesDeJornada,
     anularAnexo,
     rigeEnElContrato,
     documentoAnexo,
