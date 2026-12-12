@@ -122,3 +122,221 @@ body.solo-lectura .contenido details.plegable {
     background: rgba(255, 255, 255, 0.18);
     color: #fff;
 }
+
+/* ---------- Paquete BZ: buscador, pasos del mes y menú angosto ---------- */
+
+.lateral [hidden] {
+    display: none !important;
+}
+
+/* Buscador de pantallas (Ctrl+K) */
+.lateral-busqueda {
+    padding: 12px 10px 0;
+}
+
+.lateral .lateral-buscar {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    font-weight: 400;
+    gap: 8px;
+    padding: 0 10px;
+    height: 36px;
+    border-radius: var(--radio-chico);
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: var(--lateral-titulo);
+    cursor: text;
+}
+
+.lateral-buscar:focus-within {
+    border-color: var(--primario);
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.lateral-buscar svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+}
+
+.lateral .lateral-buscar input {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #fff;
+    font: inherit;
+    font-size: 0.88rem;
+    outline: none;
+    box-shadow: none;
+}
+
+.lateral .lateral-buscar input::-webkit-search-cancel-button {
+    display: none;
+}
+
+.lateral .lateral-buscar input::placeholder {
+    color: var(--lateral-titulo);
+}
+
+.lateral-atajo {
+    font: inherit;
+    font-size: 0.68rem;
+    padding: 1px 5px;
+    border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: var(--lateral-titulo);
+    white-space: nowrap;
+}
+
+.lateral-buscar:focus-within .lateral-atajo {
+    display: none;
+}
+
+.lateral-sin-resultados {
+    margin: 8px 12px;
+    font-size: 0.85rem;
+    color: var(--lateral-titulo);
+}
+
+/* Mientras se busca, las secciones cerradas muestran sus coincidencias. */
+.lateral.buscando .lateral-grupo.cerrado .lateral-enlaces {
+    display: block;
+}
+
+.lateral.buscando .lateral-titulo-boton svg {
+    visibility: hidden;
+}
+
+/* Pasos numerados de «Remuneraciones del mes» */
+.lateral-paso {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    border: 1.5px solid currentColor;
+    font-size: 0.68rem;
+    font-weight: 700;
+    line-height: 1;
+    opacity: 0.85;
+}
+
+.lateral-enlace.activo .lateral-paso {
+    background: #fff;
+    color: var(--primario);
+    border-color: #fff;
+    opacity: 1;
+}
+
+/* Botón «Contraer menú»: solo en pantallas anchas */
+.lateral-contraer {
+    color: var(--lateral-titulo);
+}
+
+.lateral-compacto .lateral-contraer svg {
+    transform: rotate(180deg);
+}
+
+@media (max-width: 860px) {
+    .lateral-contraer,
+    .lateral-atajo {
+        display: none;
+    }
+}
+
+/* Menú angosto: solo íconos; el nombre aparece al pasar el mouse. Al buscar se despliega encima del contenido. */
+@media (min-width: 861px) {
+    .lateral-compacto {
+        --ancho-compacto: 68px;
+    }
+
+    .lateral-compacto .principal {
+        margin-left: var(--ancho-compacto);
+        transition: margin-left 0.2s ease;
+    }
+
+    .lateral-compacto:not(.buscando-pantalla) .lateral {
+        width: var(--ancho-compacto);
+    }
+
+    .lateral-compacto.buscando-pantalla .lateral {
+        box-shadow: var(--sombra-alta);
+    }
+
+    .lateral-compacto:not(.buscando-pantalla) .lateral-texto,
+    .lateral-compacto:not(.buscando-pantalla) .lateral-usuario-datos,
+    .lateral-compacto:not(.buscando-pantalla) .lateral-titulo-boton,
+    .lateral-compacto:not(.buscando-pantalla) .lateral-atajo {
+        display: none;
+    }
+
+    /* El campo sigue ahí (ancho cero) para que un clic en la lupa lo enfoque y despliegue el menú. */
+    .lateral-compacto:not(.buscando-pantalla) .lateral-buscar input {
+        flex: 0 0 0;
+        width: 0;
+        opacity: 0;
+    }
+
+    .lateral-compacto:not(.buscando-pantalla) .lateral-marca {
+        padding: 0;
+        justify-content: center;
+    }
+
+    .lateral-compacto:not(.buscando-pantalla) .lateral-buscar {
+        justify-content: center;
+        gap: 0;
+        padding: 0;
+        cursor: pointer;
+    }
+
+    .lateral-compacto:not(.buscando-pantalla) .lateral-nav {
+        padding: 12px 8px;
+    }
+
+    /* Sin títulos, cada sección queda separada por una línea y siempre a la vista. */
+    .lateral-compacto:not(.buscando-pantalla) .lateral-grupo {
+        margin-bottom: 8px;
+        padding-bottom: 8px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .lateral-compacto:not(.buscando-pantalla) .lateral-grupo.cerrado .lateral-enlaces {
+        display: block;
+    }
+
+    .lateral-compacto:not(.buscando-pantalla) .lateral-enlace {
+        position: relative;
+        justify-content: center;
+        padding: 9px 0;
+    }
+
+    .lateral-compacto:not(.buscando-pantalla) .contador-menu {
+        position: absolute;
+        top: 2px;
+        right: 6px;
+        min-width: 16px;
+        padding: 0 4px;
+        font-size: 0.62rem;
+    }
+
+    .lateral-compacto:not(.buscando-pantalla) .lateral-usuario {
+        justify-content: center;
+        padding: 6px 0 10px;
+    }
+
+    .lateral-compacto:not(.buscando-pantalla) .lateral-pie {
+        padding: 12px 8px;
+    }
+
+    /* Ctrl+K con el menú oculto del todo: aparece mientras se busca. */
+    .lateral-oculto.buscando-pantalla .lateral {
+        transform: none;
+        box-shadow: var(--sombra-alta);
+    }
+}

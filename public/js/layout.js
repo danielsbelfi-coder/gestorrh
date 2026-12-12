@@ -32,6 +32,11 @@ const ICONOS = {
     salir: '<path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 17l5-5-5-5M15 12H3"/>',
     menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
     chevron: '<path d="m6 9 6 6 6-6"/>',
+    buscar: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    contraer: '<path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/>',
+    carta: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+    centros: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+    plantilla: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h4"/><path d="M15 15h2v2h-2z"/>',
     pendientes: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21h4"/>'
 }
 
@@ -85,46 +90,48 @@ function usuarioEsJefatura(usuario) {
     return usuario?.es_admin_cuenta === true || Object.values(usuario?.roles_empresas ?? {}).some((rol) => rol === "ADMIN" || rol === "JEFE_RRHH")
 }
 
-// Menú de trabajo con una empresa. Para soporte (con acceso autorizado) no incluye Inicio ni la administración de la cuenta.
+// Paquete BZ: menú ordenado por tarea. Arriba lo diario, al medio el proceso del mes con pasos numerados
+// y al final la configuración, que se usa poco. Cada enlace: [página, texto, ícono, paso opcional].
+// Para soporte (con acceso autorizado) no incluye Inicio, la administración de la cuenta ni los parámetros.
 function gruposDeEmpresa(usuario, conInicio, empresa = [["empresas.html", "Empresas", "empresas"]]) {
     return [
         ...(conInicio ? [{ titulo: "", enlaces: [["index.html", "Inicio", "inicio"], ["pendientes.html", "Pendientes", "pendientes"]] }] : []),
-        { titulo: "Empresa", enlaces: empresa },
         {
             titulo: "Personas",
             enlaces: [
-                ["cargos.html", "Cargos", "cargos"],
-                ["centros-costo.html", "Centros de costo", "cargos"],
-                ["jornadas.html", "Jornadas", "jornadas"],
                 ["personas.html", "Personas", "personas"],
-                ["trabajadores.html", "Trabajadores", "trabajadores"],
-                ["contratos.html", "Contratos", "contratos"],
-                ["plantillas-anexo.html", "Plantillas de anexo", "contratos"],
-                ["cartas-amonestacion.html", "Cartas de amonestación", "contratos"]
+                ["trabajadores.html", "Trabajadores", "trabajadores"]
             ]
         },
         {
-            titulo: "Periodo y asistencia",
+            titulo: "Asistencia y turnos",
             enlaces: [
-                ["periodos.html", "Periodos", "periodos"],
                 ["libro.html", "Libro de asistencia", "libro"],
                 ["asistencias.html", "Marcas de asistencia", "asistencias"],
                 ["programacion-turnos.html", "Programación de turnos", "calendario"],
                 ["turnos.html", "Turnos de conducción", "bus"],
                 ["licencias.html", "Licencias médicas", "licencias"],
-                ["vacaciones.html", "Vacaciones", "vacaciones"],
-                ["resumenes.html", "Resumen de asistencia", "resumenes"]
+                ["vacaciones.html", "Vacaciones", "vacaciones"]
             ]
         },
         {
-            titulo: "Liquidaciones",
+            // En el orden en que se hace cada mes.
+            titulo: "Remuneraciones del mes",
             enlaces: [
-                ["variables.html", "Variables del mes", "variables"],
-                ["anticipos.html", "Anticipos", "variables"],
-                ["conceptos.html", "Conceptos", "conceptos"],
-                ["liquidaciones.html", "Liquidaciones", "liquidaciones"],
-                ["finiquitos.html", "Finiquitos", "finiquitos"],
-                ["legales.html", "Archivos legales", "legales"]
+                ["periodos.html", "Periodo", "periodos", 1],
+                ["anticipos.html", "Anticipos", "variables", 2],
+                ["resumenes.html", "Resumen de asistencia", "resumenes", 3],
+                ["variables.html", "Variables del mes", "variables", 4],
+                ["liquidaciones.html", "Liquidaciones", "liquidaciones", 5],
+                ["legales.html", "Archivos legales", "legales", 6],
+                ["finiquitos.html", "Finiquitos", "finiquitos"]
+            ]
+        },
+        {
+            titulo: "Documentos",
+            enlaces: [
+                ["contratos.html", "Contratos", "contratos"],
+                ["cartas-amonestacion.html", "Cartas de amonestación", "carta"]
             ]
         },
         // Paquete AY: todos los informes en su propia sección.
@@ -142,7 +149,20 @@ function gruposDeEmpresa(usuario, conInicio, empresa = [["empresas.html", "Empre
                 ...(usuarioEsJefatura(usuario) ? [["informe-auditoria.html", "Auditoría", "clave"]] : [])
             ]
         },
-        ...(conInicio ? [{ titulo: "Parámetros", enlaces: [["parametros.html", "Parámetros legales", "parametros"], ["feriados.html", "Feriados", "feriados"]] }] : [])
+        {
+            // Se arma una vez y se toca poco: parte cerrada hasta que la persona la abra.
+            titulo: "Configuración",
+            cerradoPorDefecto: true,
+            enlaces: [
+                ...empresa,
+                ["cargos.html", "Cargos", "cargos"],
+                ["centros-costo.html", "Centros de costo", "centros"],
+                ["jornadas.html", "Jornadas", "jornadas"],
+                ["conceptos.html", "Conceptos", "conceptos"],
+                ["plantillas-anexo.html", "Plantillas de anexo", "plantilla"],
+                ...(conInicio ? [["parametros.html", "Parámetros legales", "parametros"], ["feriados.html", "Feriados", "feriados"]] : [])
+            ]
+        }
     ]
 }
 
@@ -170,22 +190,45 @@ function iniciales(nombre) {
         .join("")
 }
 
-// Secciones del menú que la persona dejó cerradas (se recuerda en este navegador).
-function gruposCerrados() {
+// Paquete BZ: estado de cada sección del menú que la persona abrió o cerró ({ "Informes": true = cerrada }).
+// Se recuerda en este navegador; una sección sin estado guardado usa su valor por defecto.
+function estadoGrupos() {
     try {
-        const guardado = JSON.parse(localStorage.getItem("menu_cerrados") ?? "[]")
-        return Array.isArray(guardado) ? guardado : []
+        const guardado = JSON.parse(localStorage.getItem("menu_grupos") ?? "{}")
+        return guardado && typeof guardado === "object" && !Array.isArray(guardado) ? guardado : {}
     } catch {
-        return []
+        return {}
     }
 }
 
-function guardarGruposCerrados(lista) {
+function guardarEstadoGrupo(titulo, cerrado) {
     try {
-        localStorage.setItem("menu_cerrados", JSON.stringify(lista))
+        localStorage.setItem("menu_grupos", JSON.stringify({ ...estadoGrupos(), [titulo]: cerrado }))
     } catch {
         // Sin almacenamiento disponible: el estado dura hasta recargar la página.
     }
+}
+
+// Paquete BZ: menú angosto, solo con íconos (pantallas anchas).
+function lateralCompacto() {
+    try {
+        return localStorage.getItem("menu_compacto") === "1"
+    } catch {
+        return false
+    }
+}
+
+function guardarLateralCompacto(compacto) {
+    try {
+        localStorage.setItem("menu_compacto", compacto ? "1" : "0")
+    } catch {
+        // Sin almacenamiento disponible: el estado dura hasta recargar la página.
+    }
+}
+
+// Texto sin tildes ni mayúsculas, para buscar «liquidacion» y encontrar «Liquidaciones».
+function textoBuscable(texto) {
+    return String(texto ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim()
 }
 
 function lateralOculto() {
@@ -209,15 +252,18 @@ function armarLateral(usuario) {
     const paginaActual = document.querySelector("main.contenido")?.dataset.menu
         || location.pathname.split("/").pop() || "index.html"
 
-    const cerrados = gruposCerrados()
+    const estado = estadoGrupos()
 
     const grupos = gruposDelMenu(usuario).map((grupo) => {
         const tieneActivo = grupo.enlaces.some(([href]) => href === paginaActual)
-        const enlaces = grupo.enlaces.map(([href, texto, nombreIcono]) => {
+        const enlaces = grupo.enlaces.map(([href, texto, nombreIcono, paso]) => {
             const activo = href === paginaActual ? " activo" : ""
             // Pendientes lleva un contador (se llena después de dibujar el menú, sin demorar la página).
             const contador = href === "pendientes.html" ? `<span class="contador-menu" id="contadorPendientes" hidden></span>` : ""
-            return `<a class="lateral-enlace${activo}" href="${href}">${icono(nombreIcono)}<span>${escaparHtml(texto)}</span>${contador}</a>`
+            // Los pasos del proceso del mes llevan su número en vez del ícono.
+            const marca = paso ? `<span class="lateral-paso" aria-hidden="true">${paso}</span>` : icono(nombreIcono)
+            const buscable = textoBuscable(`${texto} ${grupo.titulo}`)
+            return `<a class="lateral-enlace${activo}" href="${href}" title="${escaparHtml(texto)}" data-buscar="${escaparHtml(buscable)}">${marca}<span class="lateral-texto">${escaparHtml(texto)}</span>${contador}</a>`
         }).join("")
 
         if (!grupo.titulo) {
@@ -225,7 +271,7 @@ function armarLateral(usuario) {
         }
 
         // Cada sección se puede cerrar y abrir; la que contiene la pantalla actual aparece abierta al cargar la página.
-        const cerrado = !tieneActivo && cerrados.includes(grupo.titulo)
+        const cerrado = !tieneActivo && (estado[grupo.titulo] ?? grupo.cerradoPorDefecto === true)
         return `<div class="lateral-grupo${cerrado ? " cerrado" : ""}" data-grupo="${escaparHtml(grupo.titulo)}">
             <button type="button" class="lateral-titulo lateral-titulo-boton" aria-expanded="${cerrado ? "false" : "true"}">
                 <span>${escaparHtml(grupo.titulo)}</span>${icono("chevron")}
@@ -235,8 +281,15 @@ function armarLateral(usuario) {
     }).join("")
 
     return `
-        <a class="lateral-marca" href="index.html"><span class="marca-logo">RH</span><span>GestorRH</span></a>
-        <nav class="lateral-nav">${grupos}</nav>
+        <a class="lateral-marca" href="index.html"><span class="marca-logo">RH</span><span class="lateral-texto">GestorRH</span></a>
+        <div class="lateral-busqueda">
+            <label class="lateral-buscar" title="Buscar pantalla (Ctrl+K)">
+                ${icono("buscar")}
+                <input type="search" id="buscarPantalla" placeholder="Buscar pantalla…" autocomplete="off" aria-label="Buscar pantalla">
+                <kbd class="lateral-atajo">Ctrl K</kbd>
+            </label>
+        </div>
+        <nav class="lateral-nav">${grupos}<p class="lateral-sin-resultados" hidden>No hay pantallas con ese nombre.</p></nav>
         <div class="lateral-pie">
             <div class="lateral-usuario">
                 <span class="avatar">${escaparHtml(iniciales(usuario.nombre))}</span>
@@ -245,8 +298,9 @@ function armarLateral(usuario) {
                     <div class="lateral-usuario-email">${escaparHtml(usuario.email ?? "")}</div>
                 </div>
             </div>
-            <a class="lateral-enlace${paginaActual === "seguridad.html" ? " activo" : ""}" href="seguridad.html">${icono("clave")}<span>Mi seguridad</span></a>
-            <button type="button" class="lateral-enlace lateral-boton" id="botonSalir">${icono("salir")}<span>Cerrar sesión</span></button>
+            <a class="lateral-enlace${paginaActual === "seguridad.html" ? " activo" : ""}" href="seguridad.html" title="Mi seguridad">${icono("clave")}<span class="lateral-texto">Mi seguridad</span></a>
+            <button type="button" class="lateral-enlace lateral-boton" id="botonSalir" title="Cerrar sesión">${icono("salir")}<span class="lateral-texto">Cerrar sesión</span></button>
+            <button type="button" class="lateral-enlace lateral-boton lateral-contraer" id="botonCompacto" aria-pressed="false" title="Menú angosto: solo íconos">${icono("contraer")}<span class="lateral-texto">Contraer menú</span></button>
         </div>`
 }
 
@@ -304,6 +358,9 @@ async function iniciarLayout() {
     if (lateralOculto()) {
         document.body.classList.add("lateral-oculto")
     }
+    if (lateralCompacto()) {
+        document.body.classList.add("lateral-compacto")
+    }
 
     const lateral = document.createElement("aside")
     lateral.className = "lateral"
@@ -349,9 +406,10 @@ async function iniciarLayout() {
         const grupo = titulo.closest(".lateral-grupo")
         const cerrado = grupo.classList.toggle("cerrado")
         titulo.setAttribute("aria-expanded", cerrado ? "false" : "true")
-        const otros = gruposCerrados().filter((nombre) => nombre !== grupo.dataset.grupo)
-        guardarGruposCerrados(cerrado ? [...otros, grupo.dataset.grupo] : otros)
+        guardarEstadoGrupo(grupo.dataset.grupo, cerrado)
     })
+    iniciarMenuCompacto(lateral)
+    iniciarBuscadorMenu(lateral)
     velo.addEventListener("click", () => document.body.classList.remove("menu-abierto"))
 
     // Un enlace puede pedir la empresa de trabajo (por ejemplo, desde Pendientes): pagina.html?empresa=ID.
@@ -383,6 +441,98 @@ async function iniciarLayout() {
     if (contenido.hasAttribute("data-empresa")) {
         await iniciarSelectorEmpresa(barra, usuario)
     }
+}
+
+// Paquete BZ: botón del pie que alterna el menú angosto (solo íconos; el nombre aparece al pasar el mouse).
+function iniciarMenuCompacto(lateral) {
+    const boton = lateral.querySelector("#botonCompacto")
+    const marcar = () => {
+        const compacto = document.body.classList.contains("lateral-compacto")
+        boton.setAttribute("aria-pressed", compacto ? "true" : "false")
+        boton.title = compacto ? "Expandir menú" : "Menú angosto: solo íconos"
+        boton.querySelector(".lateral-texto").textContent = compacto ? "Expandir menú" : "Contraer menú"
+    }
+    marcar()
+    boton.addEventListener("click", () => {
+        guardarLateralCompacto(document.body.classList.toggle("lateral-compacto"))
+        marcar()
+    })
+}
+
+// Paquete BZ: buscador de pantallas. Filtra el menú mientras se escribe (sin tildes), Enter abre la primera
+// coincidencia y Escape limpia. Ctrl+K (o Cmd+K) lo enfoca desde cualquier parte; con el menú angosto o
+// cerrado, lo despliega mientras se busca.
+function iniciarBuscadorMenu(lateral) {
+    const campo = lateral.querySelector("#buscarPantalla")
+    const sinResultados = lateral.querySelector(".lateral-sin-resultados")
+
+    const filtrar = () => {
+        const palabras = textoBuscable(campo.value).split(/\s+/).filter(Boolean)
+        const buscando = palabras.length > 0
+        lateral.classList.toggle("buscando", buscando)
+        let visibles = 0
+        lateral.querySelectorAll(".lateral-nav .lateral-grupo").forEach((grupo) => {
+            let enGrupo = 0
+            grupo.querySelectorAll(".lateral-enlace").forEach((enlace) => {
+                const coincide = !buscando || palabras.every((palabra) => enlace.dataset.buscar.includes(palabra))
+                enlace.hidden = !coincide
+                enGrupo += coincide ? 1 : 0
+            })
+            grupo.hidden = enGrupo === 0
+            visibles += enGrupo
+        })
+        sinResultados.hidden = visibles > 0
+    }
+
+    const primera = () => [...lateral.querySelectorAll(".lateral-nav .lateral-enlace")].find((enlace) => !enlace.hidden)
+
+    const limpiar = () => {
+        campo.value = ""
+        filtrar()
+    }
+
+    campo.addEventListener("input", filtrar)
+    campo.addEventListener("keydown", (evento) => {
+        if (evento.key === "Enter") {
+            const enlace = primera()
+            if (enlace && campo.value.trim()) {
+                evento.preventDefault()
+                window.location.href = enlace.getAttribute("href")
+            }
+        } else if (evento.key === "Escape") {
+            limpiar()
+            campo.blur()
+        } else if (evento.key === "ArrowDown") {
+            const enlace = primera()
+            if (enlace) {
+                evento.preventDefault()
+                enlace.focus()
+            }
+        }
+    })
+    campo.addEventListener("focus", () => document.body.classList.add("buscando-pantalla"))
+    campo.addEventListener("blur", () => {
+        // Se espera un instante para que un clic en un resultado alcance a abrirlo.
+        setTimeout(() => {
+            if (document.activeElement !== campo) {
+                document.body.classList.remove("buscando-pantalla")
+                if (!campo.value.trim()) {
+                    limpiar()
+                }
+            }
+        }, 150)
+    })
+
+    document.addEventListener("keydown", (evento) => {
+        if ((evento.ctrlKey || evento.metaKey) && !evento.altKey && String(evento.key).toLowerCase() === "k") {
+            evento.preventDefault()
+            if (window.matchMedia && window.matchMedia("(max-width: 860px)").matches) {
+                document.body.classList.add("menu-abierto")
+            }
+            campo.focus()
+            campo.select()
+        }
+    })
 }
 
 // Selector de empresa de trabajo. Solo aparece en las pantallas marcadas con data-empresa.
