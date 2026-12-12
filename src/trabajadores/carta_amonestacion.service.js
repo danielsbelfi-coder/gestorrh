@@ -133,7 +133,7 @@ async function corregirCarta(id, entrada, empresasPermitidas, usuarioId) {
 
 async function emitirCarta(id, empresasPermitidas, usuarioId) {
     const { carta, trabajador } = await cartaPermitida(id, empresasPermitidas)
-    await exigirRol(usuarioId, trabajador.empresa_id, PERMISOS.GESTIONAR_FICHAS)
+    await exigirRol(usuarioId, trabajador.empresa_id, PERMISOS.EMITIR_CARTAS)
     if (carta.estado !== "borrador") throw new ConflictError("La carta ya fue emitida o anulada")
     if (`${carta.asunto} ${carta.cuerpo}`.includes(ca.FALTA)) throw new ConflictError("La carta tiene datos sin completar (________): edítala antes de emitirla")
     await carta.update({ estado: "emitida", fecha_emision: hoyChile(), usuario_emitio_id: usuarioId })
@@ -161,6 +161,8 @@ async function anularCarta(id, motivo, empresasPermitidas, usuarioId) {
         await carta.destroy()
         return { id: Number(id), eliminada: true }
     }
+    // Paquete CF: anular una carta ya emitida (con efecto disciplinario) es de ADMIN o JEFE_RRHH.
+    await exigirRol(usuarioId, trabajador.empresa_id, PERMISOS.EMITIR_CARTAS)
     if (carta.estado !== "emitida") throw new ConflictError("La carta ya está anulada")
     const texto = String(motivo ?? "").trim()
     if (texto.length < 5) throw new ValidationError("Indica el motivo de la anulación")

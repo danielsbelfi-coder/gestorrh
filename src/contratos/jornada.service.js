@@ -100,7 +100,7 @@ async function crearJornada(datos, empresasPermitidas, usuarioId) {
     if (!empresasPermitidas.includes(empresaId)) {
         throw new NotFoundError("Empresa no encontrada")
     }
-    await exigirRol(usuarioId, empresaId, PERMISOS.GESTIONAR_FICHAS)
+    await exigirRol(usuarioId, empresaId, PERMISOS.GESTIONAR_JORNADAS)
 
     const nombre = validarNombre(datos.nombre)
     const { campos, advertencias } = camposDeDias(datos)
@@ -152,7 +152,7 @@ async function usosDeJornada(jornadaId) {
 // requiere un anexo, así que se crea otra jornada y se asigna con anexo. El nombre sí se puede cambiar.
 async function actualizarJornada(id, datos, empresasPermitidas, usuarioId) {
     const jornada = await obtenerJornadaPermitida(id, empresasPermitidas)
-    await exigirRol(usuarioId, jornada.empresa_id, PERMISOS.GESTIONAR_FICHAS)
+    await exigirRol(usuarioId, jornada.empresa_id, PERMISOS.GESTIONAR_JORNADAS)
 
     const cambios = {}
     let advertencias = []
@@ -198,7 +198,7 @@ async function actualizarJornada(id, datos, empresasPermitidas, usuarioId) {
 
 async function cambiarEstadoJornada(id, activo, empresasPermitidas, usuarioId) {
     const jornada = await obtenerJornadaPermitida(id, empresasPermitidas)
-    await exigirRol(usuarioId, jornada.empresa_id, PERMISOS.GESTIONAR_FICHAS)
+    await exigirRol(usuarioId, jornada.empresa_id, PERMISOS.GESTIONAR_JORNADAS)
     if (jornada.activo === activo) {
         throw new ConflictError(activo ? "La jornada ya está activa" : "La jornada ya está inactiva")
     }

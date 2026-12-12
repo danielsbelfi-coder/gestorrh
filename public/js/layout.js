@@ -85,6 +85,17 @@ function gruposDelMenu(usuario) {
     return gruposDeEmpresa(usuario, true, empresa)
 }
 
+// Paquete CF: usuario de la sesión (lo deja iniciarLayout) y si es ADMIN o JEFE_RRHH en la empresa elegida.
+// Las pantallas lo usan para ocultar lo que su rol no puede hacer; la API lo exige de todos modos.
+let usuarioDeLaSesion = null
+function jefaturaEnEmpresaActual() {
+    if (usuarioDeLaSesion === null || usuarioDeLaSesion.rol_plataforma) {
+        return true
+    }
+    const rol = (usuarioDeLaSesion.roles_empresas ?? {})[empresaActual()]
+    return rol === "ADMIN" || rol === "JEFE_RRHH"
+}
+
 // Paquete BA: ¿es ADMIN o JEFE_RRHH en alguna de sus empresas (o administrador de la cuenta)?
 function usuarioEsJefatura(usuario) {
     return usuario?.es_admin_cuenta === true || Object.values(usuario?.roles_empresas ?? {}).some((rol) => rol === "ADMIN" || rol === "JEFE_RRHH")
@@ -432,6 +443,7 @@ async function iniciarLayout() {
         }
     }
 
+    usuarioDeLaSesion = usuario
     document.dispatchEvent(new CustomEvent("usuario-listo", { detail: usuario }))
 
     if (document.getElementById("contadorPendientes")) {

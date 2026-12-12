@@ -56,7 +56,7 @@ async function cargarCartas() {
                 <td>${escaparHtml(c.asunto)}${c.fecha_hechos ? `<br><span class="texto-suave">Hechos del ${escaparHtml(fechaCorta(c.fecha_hechos))}</span>` : ""}${c.estado === "anulada" ? `<br><span class="texto-suave">Anulada: ${escaparHtml(c.motivo_anulacion ?? "")}</span>` : ""}</td>
                 <td><span class="insignia ${clase}">${texto}</span></td>
                 <td>${c.entrega ? `${escaparHtml(ENTREGAS_CARTA[c.entrega] ?? c.entrega)} ${escaparHtml(fechaCorta(c.fecha_entrega))}` : "—"}</td>
-                <td>${c.estado === "borrador" ? `<button type="button" class="chico secundario" data-editar="${c.id}">Editar</button> <button type="button" class="chico" data-emitir="${c.id}">Emitir</button> <button type="button" class="chico peligro" data-eliminar="${c.id}">Eliminar</button> ` : ""}${c.estado === "emitida" ? `<button type="button" class="chico secundario" data-entrega="${c.id}">${c.entrega ? "Cambiar entrega" : "Registrar entrega"}</button> <button type="button" class="chico peligro" data-anular="${c.id}">Anular</button> ` : ""}<button type="button" class="chico secundario" data-pdf="${c.id}">PDF</button> <button type="button" class="chico secundario" data-word="${c.id}">Word</button></td></tr>`
+                <td>${c.estado === "borrador" ? `<button type="button" class="chico secundario" data-editar="${c.id}">Editar</button> ${jefaturaEnEmpresaActual() ? `<button type="button" class="chico" data-emitir="${c.id}">Emitir</button> ` : ""}<button type="button" class="chico peligro" data-eliminar="${c.id}">Eliminar</button> ` : ""}${c.estado === "emitida" ? `<button type="button" class="chico secundario" data-entrega="${c.id}">${c.entrega ? "Cambiar entrega" : "Registrar entrega"}</button> ${jefaturaEnEmpresaActual() ? `<button type="button" class="chico peligro" data-anular="${c.id}">Anular</button> ` : ""}` : ""}<button type="button" class="chico secundario" data-pdf="${c.id}">PDF</button> <button type="button" class="chico secundario" data-word="${c.id}">Word</button></td></tr>`
         }).join("")}</tbody></table>`
 }
 
@@ -123,7 +123,7 @@ document.getElementById("formCarta").addEventListener("submit", async (evento) =
     const faltan = resultado.datos.faltan ?? []
     salirDeEdicionCarta()
     await cargarCartas()
-    mensaje("info", faltan.length ? `Borrador guardado, pero faltan datos (${faltan.join(", ")}): edítalo antes de emitir.` : "Borrador guardado. Revísalo en PDF y emítelo cuando esté listo.")
+    mensaje("info", faltan.length ? `Borrador guardado, pero faltan datos (${faltan.join(", ")}): edítalo antes de emitir.` : jefaturaEnEmpresaActual() ? "Borrador guardado. Revísalo en PDF y emítelo cuando esté listo." : "Borrador guardado. Lo emite ADMIN o JEFE_RRHH.")
 })
 
 document.getElementById("tablaCartas").addEventListener("click", async (evento) => {

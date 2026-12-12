@@ -49,7 +49,7 @@ async function obtenerCargoPorId(id, empresasPermitidas) {
 async function actualizarCargo(id, datos, empresasPermitidas, usuarioId) {
     const cargo = await obtenerCargoPorId(id, empresasPermitidas)
 
-    await exigirRol(usuarioId, cargo.empresa_id, PERMISOS.GESTIONAR_FICHAS)
+    await exigirRol(usuarioId, cargo.empresa_id, PERMISOS.GESTIONAR_CARGOS)
 
     const actualizar = await cargo.update(datos, {
         fields: ["departamento_id", "nombre", "descripcion", "estado"]

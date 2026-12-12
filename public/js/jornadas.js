@@ -40,7 +40,8 @@ const tabla = crearTabla({
         { titulo: "Estado", valor: (j) => textoEstado("jornada", String(j.activo)), html: (j) => insignia("jornada", String(j.activo)) },
         {
             titulo: "", orden: false, valor: () => "",
-            html: (j) => `<button type="button" class="chico secundario" data-editar="${j.id}">Editar</button>
+            // Paquete CF: crear, editar, desactivar y reactivar plantillas es de ADMIN y JEFE_RRHH.
+            html: (j) => !jefaturaEnEmpresaActual() ? "" : `<button type="button" class="chico secundario" data-editar="${j.id}">Editar</button>
                 ${j.activo
                     ? `<button type="button" class="chico secundario" data-estado="desactivar" data-id="${j.id}">Desactivar</button>`
                     : `<button type="button" class="chico" data-estado="reactivar" data-id="${j.id}">Reactivar</button>`}`
@@ -328,6 +329,10 @@ async function cargarJornadas() {
         return
     }
     jornadas = resultado.datos
+    // Paquete CF: RRHH y el digitador solo consultan las plantillas.
+    const jefatura = jefaturaEnEmpresaActual()
+    document.getElementById("panelCrear").hidden = !jefatura
+    document.getElementById("avisoSoloJefatura").hidden = jefatura
     tabla.mostrar(jornadas)
 }
 

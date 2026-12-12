@@ -35,7 +35,14 @@ const PERMISOS = {
     // Paquete AR: crear y editar los centros de costo (asignarlos a un trabajador: GESTIONAR_FICHAS).
     GESTIONAR_CENTROS_COSTO: ["ADMIN", "JEFE_RRHH"],
     // Paquete BA: informe de auditoría.
-    VER_AUDITORIA: ["ADMIN", "JEFE_RRHH"]
+    VER_AUDITORIA: ["ADMIN", "JEFE_RRHH"],
+    // Paquete CF (auditoría, segunda vuelta; decisión de Daniel): lo que afecta a todos los contratos o tiene efecto
+    // disciplinario queda para ADMIN y JEFE_RRHH. Plantillas de jornada (crear, editar, desactivar, reactivar),
+    // cargos existentes (editar, desactivar; RRHH sigue pudiendo crear uno nuevo) y cartas de amonestación (emitir y
+    // anular una emitida; RRHH sigue redactando borradores, eliminándolos y registrando la entrega).
+    GESTIONAR_JORNADAS: ["ADMIN", "JEFE_RRHH"],
+    GESTIONAR_CARGOS: ["ADMIN", "JEFE_RRHH"],
+    EMITIR_CARTAS: ["ADMIN", "JEFE_RRHH"]
 }
 
 async function exigirRol(usuarioId, empresaId, rolesPermitidos) {
