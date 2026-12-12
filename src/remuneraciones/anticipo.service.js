@@ -34,20 +34,24 @@ function exigirAbierto(periodo) {
     if (periodo?.estado === "cerrado") throw new ConflictError("El periodo de remuneraciones de ese mes está cerrado: los anticipos ya no se pueden cambiar")
 }
 
-// Trabajadores con relación en el mes hasta el corte (sin postulantes).
-async function trabajadoresDelMes(empresaId, anio, mes, fechaCorteMes, ids = null) {
+// Trabajadores con relación en el mes hasta el corte (sin postulantes). Paquete BX: los que terminan hasta el día del
+// corte no llevan anticipo (se les paga todo en la última liquidación o el finiquito); con conTerminados se incluyen,
+// para poder quitar un anticipo registrado antes de anotar el término.
+async function trabajadoresDelMes(empresaId, anio, mes, fechaCorteMes, ids = null, { conTerminados = false } = {}) {
     const primerDia = `${anio}-${String(mes).padStart(2, "0")}-01`
     return await Trabajador.findAll({
         where: {
             empresa_id: empresaId,
             estado: { [Op.ne]: "postulante" },
             fecha_ingreso: { [Op.lte]: fechaCorteMes },
-            [Op.or]: [{ fecha_termino: null }, { fecha_termino: { [Op.gte]: primerDia } }],
+            [Op.or]: [{ fecha_termino: null }, { fecha_termino: { [conTerminados ? Op.gte : Op.gt]: conTerminados ? primerDia : fechaCorteMes } }],
             ...(ids ? { id: ids } : {})
         },
         include: [Persona]
     })
 }
+
+const terminaAntesDelCorte = (trabajador, fechaCorteMes) => Boolean(trabajador.fecha_termino) && String(trabajador.fecha_termino).slice(0, 10) <= fechaCorteMes
 
 async function calcularFila(trabajador, ctx) {
     const { libroDelTrabajador } = require("../asistencia/libro_asistencia.service.js")
@@ -60,16 +64,23 @@ async function calcularFila(trabajador, ctx) {
 // Propuesta del mes: cada trabajador con su monto fijo, días al corte, monto calculado y lo ya registrado.
 async function anticiposDelMes(consulta, empresasPermitidas, usuarioId) {
     const ctx = await contexto(consulta, empresasPermitidas, usuarioId)
-    const trabajadores = await trabajadoresDelMes(ctx.empresaId, ctx.anio, ctx.mes, ctx.corte.fecha)
     const registrados = await Anticipo.findAll({ where: { empresa_id: ctx.empresaId, anio: ctx.anio, mes: ctx.mes } })
+    // Los que terminan hasta el corte solo aparecen si ya tienen un anticipo registrado (para quitarlo).
+    const vigentes = await trabajadoresDelMes(ctx.empresaId, ctx.anio, ctx.mes, ctx.corte.fecha)
+    const faltantes = registrados.map((r) => r.trabajador_id).filter((id) => !vigentes.some((t) => t.id === id))
+    const terminados = faltantes.length ? await Trabajador.findAll({ where: { id: faltantes }, include: [Persona] }) : []
+    const trabajadores = [...vigentes, ...terminados]
     const { centrosDelPeriodo } = require("../empresas/centro_costo.service.js")
     const centros = await centrosDelPeriodo({ empresa_id: ctx.empresaId, anio: ctx.anio, mes: ctx.mes }, trabajadores.map((t) => t.id))
     const filas = []
     for (const t of trabajadores) {
-        const { dias, mensual, calculado } = await calcularFila(t, ctx)
+        const { dias, mensual, calculado: calculo } = await calcularFila(t, ctx)
         const registrado = registrados.find((r) => r.trabajador_id === t.id) ?? null
         const centro = centros.get(t.id)
+        const terminado = terminaAntesDelCorte(t, ctx.corte.fecha)
+        const calculado = terminado ? 0 : calculo
         filas.push({
+            termino: terminado ? String(t.fecha_termino).slice(0, 10) : null,
             trabajador_id: t.id, nombre: nombreDe(t.Persona), rut: rutDe(t.Persona),
             centro: centro ? (centro.codigo ? `${centro.codigo} · ${centro.nombre}` : centro.nombre) : "",
             monto_mensual: mensual, dias_corte: dias.diasCorte, dias_trabajados: dias.diasTrabajados, dias_descontados: dias.diasDescontados,
@@ -100,7 +111,7 @@ async function registrarAnticipos(entrada, empresasPermitidas, usuarioId) {
         return n
     }
     const ids = [...new Set(pedidas.map((f) => Number(f.trabajador_id)))]
-    const trabajadores = await trabajadoresDelMes(ctx.empresaId, ctx.anio, ctx.mes, ctx.corte.fecha, ids)
+    const trabajadores = await trabajadoresDelMes(ctx.empresaId, ctx.anio, ctx.mes, ctx.corte.fecha, ids, { conTerminados: true })
     if (trabajadores.length !== ids.length) throw new NotFoundError("Uno o más trabajadores no tienen relación en el mes hasta el corte")
     const resumen = { registrados: 0, quitados: 0, total: 0 }
     await sequelize.transaction(async (transaction) => {
@@ -111,9 +122,14 @@ async function registrarAnticipos(entrada, empresasPermitidas, usuarioId) {
             if (mensual !== undefined && mensual !== (t.anticipo_mensual ?? null)) {
                 await t.update({ anticipo_mensual: mensual || null }, { transaction })
             }
-            const { dias, calculado } = await calcularFila(t, ctx)
+            const { dias, calculado: calculo } = await calcularFila(t, ctx)
+            const terminado = terminaAntesDelCorte(t, ctx.corte.fecha)
+            const calculado = terminado ? 0 : calculo
             const manual = leerMonto(pedida.monto, "anticipo", nombre)
             const monto = manual ?? calculado
+            if (terminado && monto) {
+                throw new ConflictError(`${nombre}: su relación termina el ${String(t.fecha_termino).slice(0, 10).split("-").reverse().join("-")}, antes del corte o ese mismo día: no lleva anticipo (se le paga todo en la última liquidación o el finiquito)`)
+            }
             const existente = await Anticipo.findOne({ where: { trabajador_id: t.id, anio: ctx.anio, mes: ctx.mes }, transaction })
             if (!monto) {
                 if (existente) {

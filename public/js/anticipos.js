@@ -31,12 +31,12 @@ async function cargarAnticipos() {
     tabla.innerHTML = d.filas.length === 0 ? '<p class="texto-suave">No hay trabajadores con relación en el mes hasta el corte.</p>' : `<table>
         <thead><tr><th>Trabajador</th><th>Centro de costo</th><th>Monto mensual</th><th>Días trabajados</th><th>Calculado</th><th>Anticipo del mes</th><th>Registrado</th></tr></thead>
         <tbody>${d.filas.map((f) => `<tr data-trabajador="${f.trabajador_id}">
-            <td>${escaparHtml(f.nombre)}<br><span class="texto-suave">${escaparHtml(f.rut)}</span></td>
+            <td>${escaparHtml(f.nombre)}<br><span class="texto-suave">${escaparHtml(f.rut)}</span>${f.termino ? `<br><span class="insignia peligro">Terminó el ${escaparHtml(fechaCorta(f.termino))}: no lleva anticipo</span>` : ""}</td>
             <td>${escaparHtml(f.centro || "—")}</td>
             <td><input type="number" class="monto-mensual" min="0" step="1" value="${f.monto_mensual ?? ""}" placeholder="Sin fijo" ${bloqueado}></td>
             <td>${f.dias_trabajados} de ${f.dias_corte}${f.descuentos ? `<br><span class="texto-suave">menos ${escaparHtml(f.descuentos)}</span>` : ""}</td>
             <td class="calculado">${pesos(f.monto_calculado)}</td>
-            <td><input type="number" class="monto-mes" min="0" step="1" value="${f.registrado?.manual ? f.registrado.monto : ""}" placeholder="${f.monto_calculado}" ${bloqueado}></td>
+            <td><input type="number" class="monto-mes" min="0" step="1" value="${f.termino ? 0 : f.registrado?.manual ? f.registrado.monto : ""}" placeholder="${f.monto_calculado}" ${bloqueado} ${f.termino ? 'title="Al registrar se quita el anticipo"' : ""}></td>
             <td>${f.registrado ? `${pesos(f.registrado.monto)}${f.registrado.manual ? ' <span class="insignia info">a mano</span>' : ""}` : '<span class="texto-suave">—</span>'}</td>
         </tr>`).join("")}</tbody></table>`
     document.getElementById("btnRegistrar").disabled = d.periodo_cerrado || d.filas.length === 0
@@ -48,7 +48,7 @@ document.getElementById("tablaAnticipos").addEventListener("input", (evento) => 
     const fila = evento.target.closest("tr")
     const datos = datosAnticipos.filas.find((f) => String(f.trabajador_id) === fila.dataset.trabajador)
     const mensual = Number(evento.target.value || 0)
-    const calculado = Math.round((mensual * datos.dias_trabajados) / datos.dias_corte)
+    const calculado = datos.termino ? 0 : Math.round((mensual * datos.dias_trabajados) / datos.dias_corte)
     fila.querySelector(".calculado").textContent = pesos(calculado)
     fila.querySelector(".monto-mes").placeholder = String(calculado)
 })
