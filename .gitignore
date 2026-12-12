@@ -5,3 +5,5 @@ prueba-liquidacion.pdf
 !.env.example
 spec.md
 .env.nube
+# Paquete CA: respaldos con datos reales, nunca a git
+respaldos/

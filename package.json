@@ -8,7 +8,8 @@
     "eliminar-vencidos": "node scripts/eliminar-vencidos.js",
     "abrir-parametros": "node scripts/abrir-parametros.js",
     "sembrar-base": "node scripts/sembrar-base.js",
-    "crear-usuario-plataforma": "node scripts/crear-usuario-plataforma.js"
+    "crear-usuario-plataforma": "node scripts/crear-usuario-plataforma.js",
+    "respaldo-nube": "node --env-file=.env.nube scripts/respaldo-nube.js"
   },
   "keywords": [],
   "author": "",
