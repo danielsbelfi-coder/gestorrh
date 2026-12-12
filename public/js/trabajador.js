@@ -604,6 +604,8 @@ document.addEventListener("empresa-lista", async function () {
     await cargarPactado()
     // Paquete BO: programación de turnos.
     await cargarProgramacion()
+    // Paquete BY: cartas de amonestación.
+    await cargarAmonestaciones()
     if (trabajador && trabajador.empresa_id !== empresaActual()) {
         guardarEmpresaActual(trabajador.empresa_id)
         const selector = document.getElementById("empresaTrabajo")
@@ -799,4 +801,30 @@ document.getElementById("tablaProgramacion").addEventListener("click", async (ev
         return
     }
     cargarProgramacion()
+})
+
+// ---------- Paquete BY: cartas de amonestación ----------
+async function cargarAmonestaciones() {
+    const seccion = document.getElementById("seccionAmonestaciones")
+    if (!trabajador) return
+    const resultado = await llamarApi(`/api/cartas-amonestacion?trabajador_id=${trabajadorId}`)
+    if (resultado.status !== 200) {
+        seccion.hidden = true
+        return
+    }
+    seccion.hidden = false
+    document.getElementById("enlaceNuevaCarta").href = `cartas-amonestacion.html?trabajador=${trabajadorId}`
+    const estados = { borrador: ["advertencia", "Borrador"], emitida: ["exito", "Emitida"], anulada: ["peligro", "Anulada"] }
+    document.getElementById("tablaAmonestaciones").innerHTML = resultado.datos.length === 0 ? '<p class="texto-suave">Sin cartas de amonestación.</p>' : `<table>
+        <thead><tr><th>Fecha</th><th>Asunto</th><th>Estado</th><th></th></tr></thead>
+        <tbody>${resultado.datos.map((c) => `<tr><td>${escaparHtml(fechaCorta(c.fecha))}</td><td>${escaparHtml(c.asunto)}</td>
+            <td><span class="insignia ${(estados[c.estado] ?? ["info"])[0]}">${(estados[c.estado] ?? [null, c.estado])[1]}</span>${c.entrega ? ' <span class="texto-suave">entregada</span>' : ""}</td>
+            <td><button type="button" class="chico secundario" data-pdf-amonestacion="${c.id}">PDF</button></td></tr>`).join("")}</tbody></table>`
+}
+
+document.getElementById("tablaAmonestaciones").addEventListener("click", async (evento) => {
+    const boton = evento.target.closest("button[data-pdf-amonestacion]")
+    if (!boton) return
+    const r = await descargarArchivo(`/api/cartas-amonestacion/${boton.dataset.pdfAmonestacion}/documento`)
+    if (r.status !== 200) mensaje("error", r.datos?.error ?? "No se pudo generar el documento")
 })

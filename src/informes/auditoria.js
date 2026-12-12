@@ -33,7 +33,8 @@ const ACCIONES = {
 }
 
 // Rutas que no se registran: sesión, contraseña y segundo factor (no son cambios de datos de la empresa).
-const EXCLUIDAS = [/^\/api\/auth(\/|$)/, /^\/api\/soporte\/sesion/]
+// Paquete BY: la vista previa de una carta no cambia nada.
+const EXCLUIDAS = [/^\/api\/auth(\/|$)/, /^\/api\/soporte\/sesion/, /^\/api\/cartas-amonestacion\/vista-previa$/]
 
 const esId = (segmento) => /^\d+$/.test(segmento)
 
@@ -49,6 +50,14 @@ const ESPECIALES = [
     ["POST", /^\/api\/periodos-remuneracion$()/, "Abrir: periodo", "Periodo"],
     ["PATCH", /^\/api\/asistencias\/(\d+)\/aprobacion$/, "Aprobar o devolver: asistencia", "Asistencia"],
     ["POST", /^\/api\/asistencias\/rango$()/, "Registrar por rango: asistencia", "Asistencia"],
+    ["POST", /^\/api\/cartas-amonestacion\/plantillas$()/, "Crear: carta tipo de amonestación", "Carta de amonestación"],
+    ["PUT", /^\/api\/cartas-amonestacion\/plantillas\/(\d+)$/, "Editar: carta tipo de amonestación", "Carta de amonestación"],
+    ["DELETE", /^\/api\/cartas-amonestacion\/plantillas\/(\d+)$/, "Eliminar: carta tipo de amonestación", "Carta de amonestación"],
+    ["POST", /^\/api\/cartas-amonestacion$()/, "Crear: carta de amonestación", "Carta de amonestación"],
+    ["PUT", /^\/api\/cartas-amonestacion\/(\d+)$/, "Editar: carta de amonestación", "Carta de amonestación"],
+    ["PATCH", /^\/api\/cartas-amonestacion\/(\d+)\/emitir$/, "Emitir: carta de amonestación", "Carta de amonestación"],
+    ["PATCH", /^\/api\/cartas-amonestacion\/(\d+)\/entrega$/, "Registrar entrega: carta de amonestación", "Carta de amonestación"],
+    ["PATCH", /^\/api\/cartas-amonestacion\/(\d+)\/anular$/, "Anular: carta de amonestación", "Carta de amonestación"],
     ["POST", /^\/api\/anticipos$()/, "Registrar: anticipos del mes", "Anticipo"],
     ["POST", /^\/api\/anticipos\/montos$()/, "Carga masiva: montos mensuales de anticipo", "Anticipo"],
     ["DELETE", /^\/api\/anticipos\/(\d+)$/, "Eliminar: anticipo", "Anticipo"],

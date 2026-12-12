@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GestorRH - Cartas de amonestación</title>
+    <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="css/app.css">
+</head>
+
+<body>
+    <main class="contenido" data-empresa data-titulo="Cartas de amonestación">
+        <div class="encabezado-pagina">
+            <div>
+                <h1>Cartas de amonestación</h1>
+                <p>Elige al trabajador y una carta tipo, escribe los hechos y el sistema arma la carta con sus datos; luego el texto se edita libremente. Mientras es borrador se puede corregir; al emitirla queda fija (PDF y Word) y se registra cómo se entregó. La amonestación debe estar contemplada en el Reglamento Interno (art. 154 N° 10 del Código del Trabajo).</p>
+            </div>
+        </div>
+        <p id="mensajeError" role="alert"></p>
+        <p id="mensajeInfo" role="status"></p>
+
+        <section class="tarjeta">
+            <h2 id="tituloCarta">Nueva carta</h2>
+            <form id="formCarta" class="campos">
+                <label class="campo-ancho">Trabajador<select id="trabajador" required></select></label>
+                <label>Carta tipo<select id="plantilla"></select></label>
+                <label>Fecha de la carta<input type="date" id="fecha" required></label>
+                <label>Fecha de los hechos<input type="date" id="fechaHechos"></label>
+                <label class="casilla"><input type="checkbox" id="copiaInspeccion"> Con copia a la Inspección del Trabajo</label>
+                <label class="campo-ancho">Hechos (se insertan donde la carta tipo dice {hechos})<textarea id="hechos" rows="4" maxlength="4000" placeholder="Ej.: El día indicado llegó a su turno a las 08:45, con 45 minutos de atraso y sin aviso previo."></textarea></label>
+                <div class="acciones campo-ancho"><button type="button" class="secundario" id="btnArmar">Armar carta con la carta tipo</button></div>
+                <div class="campo-ancho" id="avisoFaltan"></div>
+                <label class="campo-ancho">Asunto<input type="text" id="asunto" maxlength="200" required></label>
+                <label class="campo-ancho">Cuerpo de la carta (editable; separa los párrafos con una línea en blanco)<textarea id="cuerpo" rows="16" maxlength="12000" required></textarea></label>
+                <div class="acciones campo-ancho">
+                    <button type="submit" id="btnGuardar">Guardar borrador</button>
+                    <button type="button" class="secundario" id="btnCancelar" hidden>Cancelar edición</button>
+                </div>
+            </form>
+        </section>
+
+        <section class="tarjeta" id="panelEntrega" hidden>
+            <h2>Registrar entrega</h2>
+            <form id="formEntrega" class="campos">
+                <label>Cómo se entregó<select id="tipoEntrega">
+                    <option value="firmada">Recibida y firmada por el trabajador</option>
+                    <option value="se_nego">Se negó a firmar (ante testigo)</option>
+                    <option value="correo">Enviada por correo electrónico</option>
+                </select></label>
+                <label>Fecha de entrega<input type="date" id="fechaEntrega" required></label>
+                <label class="campo-ancho" id="campoTestigo" hidden>Testigo (nombre y RUT)<input type="text" id="testigo" maxlength="150"></label>
+                <div class="acciones campo-ancho"><button type="submit">Registrar entrega</button> <button type="button" class="secundario" id="cancelarEntrega">Cancelar</button></div>
+            </form>
+        </section>
+
+        <section class="tarjeta">
+            <div class="encabezado-seccion">
+                <h2>Cartas</h2>
+                <label class="casilla"><input type="checkbox" id="soloTrabajador"> Solo del trabajador elegido</label>
+            </div>
+            <div id="tablaCartas"></div>
+        </section>
+
+        <details class="tarjeta plegable" id="panelPlantillas">
+            <summary>Cartas tipo de la empresa</summary>
+            <p class="texto-suave">Si la empresa no tiene cartas tipo, se usa la del sistema. Los campos entre llaves se reemplazan por los datos del trabajador al armar la carta.</p>
+            <div id="tablaPlantillas"></div>
+            <form id="formPlantilla" class="campos">
+                <label>Nombre<input type="text" id="nombrePlantilla" maxlength="120" required></label>
+                <label>Asunto<input type="text" id="asuntoPlantilla" maxlength="200" value="Amonestación escrita"></label>
+                <label class="casilla"><input type="checkbox" id="copiaPlantilla" checked> Copia a la Inspección del Trabajo por defecto</label>
+                <label class="casilla"><input type="checkbox" id="activaPlantilla" checked> Activa</label>
+                <div class="campo-ancho" id="camposPlantilla"></div>
+                <label class="campo-ancho">Cuerpo<textarea id="cuerpoPlantilla" rows="14" maxlength="12000" required></textarea></label>
+                <div class="acciones campo-ancho">
+                    <button type="submit" id="btnPlantilla">Crear carta tipo</button>
+                    <button type="button" class="secundario" id="btnCopiarSistema">Partir de la carta tipo del sistema</button>
+                    <button type="button" class="secundario" id="cancelarPlantilla" hidden>Cancelar edición</button>
+                </div>
+            </form>
+        </details>
+    </main>
+
+    <script src="js/api.js"></script>
+    <script src="js/layout.js"></script>
+    <script src="js/avisos.js"></script>
+    <script src="js/componentes.js"></script>
+    <script src="js/cartas-amonestacion.js"></script>
+</body>
+
+</html>

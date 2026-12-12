@@ -99,7 +99,8 @@ function gruposDeEmpresa(usuario, conInicio, empresa = [["empresas.html", "Empre
                 ["personas.html", "Personas", "personas"],
                 ["trabajadores.html", "Trabajadores", "trabajadores"],
                 ["contratos.html", "Contratos", "contratos"],
-                ["plantillas-anexo.html", "Plantillas de anexo", "contratos"]
+                ["plantillas-anexo.html", "Plantillas de anexo", "contratos"],
+                ["cartas-amonestacion.html", "Cartas de amonestación", "contratos"]
             ]
         },
         {
