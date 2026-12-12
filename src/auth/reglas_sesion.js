@@ -56,8 +56,9 @@ function opcionesCookie(produccion) {
 // ---------- 2FA ----------
 
 // Obligatorio para soporte, comercial y admins de cuenta; voluntario para los demás.
+// Paquete CC: también cuando la cuenta del usuario la exige a todos (cuenta_exige_2fa lo pone el middleware de sesión).
 function requiere2fa(usuario) {
-    return Boolean(usuario?.rol_plataforma) || usuario?.es_admin_cuenta === true
+    return Boolean(usuario?.rol_plataforma) || usuario?.es_admin_cuenta === true || usuario?.cuenta_exige_2fa === true
 }
 
 function debeActivar2fa(usuario) {

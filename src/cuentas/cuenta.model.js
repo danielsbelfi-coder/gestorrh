@@ -31,6 +31,12 @@ const Cuenta = sequelize.define("Cuenta", {
         allowNull: false,
         defaultValue: "activa"
     },
+    // Paquete CC: la cuenta exige la verificación en dos pasos a todos sus usuarios.
+    exigir_2fa: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: false
+    },
     fecha_cancelacion: {
         type: DataTypes.DATEONLY,
         allowNull: true

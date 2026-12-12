@@ -629,6 +629,13 @@ tbody tr:hover {
     border-color: #fecaca;
 }
 
+/* Paquete CC: advertencia (riesgo que la persona decide asumir). */
+.alerta.advertencia {
+    background: var(--advertencia-suave);
+    color: var(--advertencia);
+    border-color: #fde68a;
+}
+
 .alerta.exito,
 #mensajeInfo:not(:empty),
 #mensaje:not(:empty) {

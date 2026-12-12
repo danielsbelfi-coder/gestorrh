@@ -76,6 +76,8 @@ const verificarSesion = async (req, res, next) => {
             const cuenta = await Cuenta.findByPk(usuario.cuenta_id)
 
             req.cuentaEstado = cuenta.estado
+            // Paquete CC: para requiere2fa (estadoDeAcceso y /api/auth/usuario).
+            usuario.cuenta_exige_2fa = cuenta.exigir_2fa === true
             req.cuentaFechaCancelacion = cuenta.fecha_cancelacion
 
             if (cuenta.estado === "cancelada") {

@@ -40,6 +40,8 @@ const esId = (segmento) => /^\d+$/.test(segmento)
 
 // Casos que la regla general describe mal: [método, ruta, acción, entidad, posición del id en la ruta].
 const ESPECIALES = [
+    // Paquete CC.
+    ["PATCH", /^\/api\/cuenta\/seguridad$()/, "Cambiar: exigencia de la verificación en dos pasos", "Cuenta"],
     ["POST", /^\/api\/centros-costo\/trabajador\/(\d+)$/, "Cambiar: centro de costo del trabajador", "Centro de costo del trabajador"],
     ["PUT", /^\/api\/cuenta\/usuarios\/(\d+)\/empresas\/\d+\/centros-costo$/, "Cambiar: centros de costo que ve el usuario", "Usuario"],
     ["PUT", /^\/api\/cuenta\/usuarios\/(\d+)\/empresas\/\d+\/rol$/, "Asignar: rol del usuario en la empresa", "Usuario"],

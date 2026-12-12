@@ -2,6 +2,9 @@ requiereLogin()
 
 ESTADOS.usuario = { activo: ["Activo", "exito"], inactivo: ["Inactivo", ""] }
 
+// Paquete CC: si la cuenta exige la verificación en dos pasos a todos (se llena con /api/cuenta/seguridad).
+let cuentaExige2fa = false
+
 function rolesActivos(usuario) {
     return (usuario.UsuarioEmpresaRols ?? []).filter((v) => v.estado === "activo")
 }
@@ -18,8 +21,8 @@ const tabla = crearTabla({
             titulo: "2FA", valor: (u) => (u.totp_activo ? "Activa" : "Sin activar"),
             html: (u) => u.totp_activo
                 ? `<span class="insignia exito" title="Verificación en dos pasos activa">Activa</span>`
-                : (u.es_admin_cuenta
-                    ? `<span class="insignia advertencia" title="Es obligatoria para los administradores: se le pedirá al ingresar">Pendiente</span>`
+                : (u.es_admin_cuenta || cuentaExige2fa
+                    ? `<span class="insignia advertencia" title="${u.es_admin_cuenta ? "Es obligatoria para los administradores" : "La cuenta la exige a todos"}: se le pedirá al ingresar">Pendiente</span>`
                     : `<span class="texto-suave" title="Voluntaria para este usuario">No</span>`)
         },
         {
@@ -74,6 +77,56 @@ async function cargarUsuarios() {
         select.value = elegido
     }
 }
+
+// Paquete CC: estado de la exigencia y advertencia según corresponda.
+function mostrarSeguridad(estado) {
+    cuentaExige2fa = estado.exigir_2fa === true
+    document.getElementById("panelSeguridad").hidden = false
+    document.getElementById("exigir2fa").checked = cuentaExige2fa
+    document.getElementById("estadoSeguridad").innerHTML = `${cuentaExige2fa
+        ? "<strong>Exigida a todos los usuarios.</strong>"
+        : "<strong>No exigida:</strong> solo los administradores de cuenta están obligados."} ${estado.con_2fa} de ${estado.usuarios_activos} usuario${estado.usuarios_activos === 1 ? "" : "s"} activo${estado.usuarios_activos === 1 ? "" : "s"} la ${estado.con_2fa === 1 ? "tiene" : "tienen"} activa.`
+
+    const aviso = document.getElementById("advertenciaSeguridad")
+    const pendientes = estado.sin_2fa.filter((u) => !u.es_admin_cuenta)
+    if (!cuentaExige2fa && pendientes.length > 0) {
+        aviso.textContent = `Riesgo: ${pendientes.length === 1 ? "1 usuario entra" : `${pendientes.length} usuarios entran`} solo con su contraseña (${pendientes.map((u) => u.nombre).join(", ")}). Quien vea sueldos, cuentas bancarias o licencias médicas queda expuesto si su contraseña se filtra o se adivina. Se recomienda exigirla.`
+        aviso.hidden = false
+    } else if (cuentaExige2fa && estado.sin_2fa.length > 0) {
+        aviso.textContent = `Todavía no la activan: ${estado.sin_2fa.map((u) => u.nombre).join(", ")}. Se les pedirá activarla antes de seguir usando el sistema.`
+        aviso.hidden = false
+    } else {
+        aviso.hidden = true
+    }
+}
+
+async function cargarSeguridad() {
+    const resultado = await llamarApi("/api/cuenta/seguridad")
+    if (resultado.status === 200) {
+        mostrarSeguridad(resultado.datos)
+    }
+}
+
+document.getElementById("exigir2fa").addEventListener("change", async function () {
+    const exigir = this.checked
+    const pregunta = exigir
+        ? "¿Exigir la verificación en dos pasos a todos los usuarios de la cuenta?\n\nQuienes no la tengan activa deberán activarla con una app autenticadora en su celular antes de seguir usando el sistema, incluso si están trabajando en este momento."
+        : "¿Dejar de exigir la verificación en dos pasos?\n\nLos usuarios que no son administradores podrán entrar solo con su contraseña y desactivarla. Quien vea sueldos, cuentas bancarias o licencias médicas quedará menos protegido."
+    if (!confirm(pregunta)) {
+        this.checked = !exigir
+        return
+    }
+    limpiarMensajes()
+    const resultado = await llamarApi("/api/cuenta/seguridad", { method: "PATCH", body: JSON.stringify({ exigir_2fa: exigir }) })
+    if (resultado.status !== 200) {
+        this.checked = !exigir
+        mensaje("error", resultado.datos?.error ?? "No se pudo guardar")
+        return
+    }
+    mostrarSeguridad(resultado.datos)
+    mensaje("info", exigir ? "Listo: la verificación en dos pasos es obligatoria para todos." : "Listo: ya no es obligatoria para los usuarios que no son administradores.")
+    cargarUsuarios()
+})
 
 async function cargarEmpresas() {
     const listas = await cargarListas(["/api/cuenta/empresas"])
@@ -218,5 +271,6 @@ document.getElementById("botonQuitarRol").addEventListener("click", async functi
     cargarCentrosUsuario()
 })
 
-cargarUsuarios()
+// Primero la exigencia de la cuenta: la columna 2FA de la tabla depende de ella.
+cargarSeguridad().finally(cargarUsuarios)
 cargarEmpresas()

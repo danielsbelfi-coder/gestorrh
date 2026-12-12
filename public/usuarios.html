@@ -21,6 +21,18 @@
         <p id="mensajeError" role="alert"></p>
         <p id="mensajeInfo" role="status"></p>
 
+        <!-- Paquete CC: la cuenta decide si exige la verificación en dos pasos a todos sus usuarios. -->
+        <section class="tarjeta" id="panelSeguridad" hidden>
+            <h2>Verificación en dos pasos</h2>
+            <p id="estadoSeguridad"></p>
+            <p class="alerta advertencia" id="advertenciaSeguridad" hidden></p>
+            <label class="casilla">
+                <input type="checkbox" id="exigir2fa">
+                Exigir la verificación en dos pasos a todos los usuarios de la cuenta
+            </label>
+            <p class="texto-suave">Cada usuario la activa con una app autenticadora en su celular (Google Authenticator, Microsoft Authenticator u otra). Los administradores de cuenta siempre la tienen obligatoria.</p>
+        </section>
+
         <div class="rejilla rejilla-ancha">
             <details class="tarjeta plegable" id="panelCrear">
                 <summary>＋ Nuevo usuario</summary>
