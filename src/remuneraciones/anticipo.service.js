@@ -193,4 +193,26 @@ async function variableAnticipo(trabajadorId, periodo) {
     return { variable: { concepto, cantidad: null, monto: anticipo.monto, fuente: "anticipo", mes_origen: null }, anticipo }
 }
 
-module.exports = { anticiposDelMes, registrarAnticipos, eliminarAnticipo, nominaAnticipos, excelAnticipos, variableAnticipo }
+// Paquete BW: carga masiva de montos mensuales (planilla CSV). Revisa todo; con confirmar: true y sin errores, guarda.
+async function importarMontos({ empresa_id, filas, confirmar }, empresasPermitidas, usuarioId) {
+    const empresaId = Number(empresa_id)
+    if (!Number.isInteger(empresaId) || !empresasPermitidas.includes(empresaId)) throw new NotFoundError("Empresa no encontrada")
+    await exigirRol(usuarioId, empresaId, PERMISOS.REGISTRAR_VARIABLES)
+    const { relacionesVigentes, exigirFilas } = require("./importacion_condiciones.service.js")
+    const lista = exigirFilas(filas)
+    const relaciones = await relacionesVigentes(empresaId)
+    const montos = new Map((await Trabajador.findAll({ where: { id: [...relaciones.values()].map((r) => r.id) }, attributes: ["id", "anticipo_mensual"] })).map((t) => [t.id, t.anticipo_mensual]))
+    for (const r of relaciones.values()) r.anticipo_mensual = montos.get(r.id) ?? null
+    const { revisarMontosAnticipo } = require("./anticipo.js")
+    const revision = revisarMontosAnticipo({ filas: lista, relacionesPorRut: relaciones })
+    const respuesta = { confirmado: false, total: lista.length, errores: revision.errores, cambios: revision.cambios, sin_cambio: revision.sinCambio }
+    if (revision.errores.length > 0 || revision.cambios.length === 0 || confirmar !== true) return respuesta
+    await sequelize.transaction(async (transaction) => {
+        for (const c of revision.cambios) {
+            await Trabajador.update({ anticipo_mensual: c.nuevo }, { where: { id: c.trabajador_id }, transaction })
+        }
+    })
+    return { ...respuesta, confirmado: true, registrados: revision.cambios.length }
+}
+
+module.exports = { importarMontos, anticiposDelMes, registrarAnticipos, eliminarAnticipo, nominaAnticipos, excelAnticipos, variableAnticipo }

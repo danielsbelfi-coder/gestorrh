@@ -22,6 +22,26 @@
         <p id="mensajeInfo" role="status"></p>
         <ul id="listaProblemas"></ul>
 
+        <!-- Paquete BW: carga masiva de montos mensuales -->
+        <details class="tarjeta plegable" id="panelMasivo">
+            <summary>Cargar montos mensuales en masivo (planilla)</summary>
+            <p class="texto-suave">1) Descarga la planilla con los trabajadores del mes y sus montos actuales. 2) Cambia la columna <strong>monto_mensual</strong> (vacío o 0 = sin monto fijo; no cambies rut ni dv). 3) Guárdala como CSV y súbela. Se revisa todo antes de guardar: si una fila tiene errores no se carga nada.</p>
+            <div class="acciones">
+                <button type="button" class="secundario" id="btnPlantillaMontos">Descargar planilla (CSV)</button>
+            </div>
+            <input type="file" id="archivoMontos" accept=".csv,text/csv" class="oculto-accesible">
+            <div class="subir-archivo">
+                <label for="archivoMontos" class="boton secundario">Elegir planilla (CSV)</label>
+                <span id="nombreArchivoMontos" class="texto-suave">Ningún archivo elegido</span>
+                <button type="button" id="btnRevisarMontos" disabled>Revisar</button>
+            </div>
+            <div id="revisionMontos" hidden>
+                <p id="resumenMontos"></p>
+                <div id="tablaMontos"></div>
+                <button type="button" id="btnConfirmarMontos" hidden>Guardar montos</button>
+            </div>
+        </details>
+
         <section class="tarjeta">
             <p id="resumenAnticipos"></p>
             <div class="tabla-ancha" id="tablaAnticipos"></div>

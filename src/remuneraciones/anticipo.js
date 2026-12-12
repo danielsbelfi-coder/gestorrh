@@ -40,4 +40,46 @@ const montoProporcional = (montoMensual, diasTrabajados, diasCorte) =>
 
 const textoDescuentos = (detalle) => Object.entries(detalle ?? {}).map(([motivo, dias]) => `${dias} ${MOTIVOS[motivo] ?? motivo}`).join(", ")
 
-module.exports = { SIN_GOCE, MOTIVOS, fechaCorte, motivoNoPagado, diasAlCorte, montoProporcional, textoDescuentos }
+// Paquete BW: carga masiva de montos mensuales. Columnas rut, dv, monto_mensual (nombre opcional, se ignora). Vacío o 0
+// quita el fijo. relacionesPorRut: «rut-dv» → { id, nombre, anticipo_mensual }. Si una fila tiene errores no se carga
+// nada; las filas sin cambio se informan aparte.
+const COLUMNAS_MONTOS = ["rut", "dv", "nombre", "monto_mensual"]
+function revisarMontosAnticipo({ filas, relacionesPorRut, maximoFilas = 500 }) {
+    const { limpiarRut } = require("../shared/rut.js")
+    const { leerMonto } = require("./importacion_variables.js")
+    const texto = (v) => String(v ?? "").trim()
+    const errores = []
+    const cambios = []
+    let sinCambio = 0
+    if (filas.length > maximoFilas) return { errores: [{ fila: 0, rut: "", motivos: [`Máximo ${maximoFilas} filas`] }], cambios, sinCambio }
+    const vistos = new Map()
+    filas.forEach((fila, i) => {
+        const numero = i + 2
+        const motivos = []
+        const rut = limpiarRut(texto(fila.rut))
+        const dv = texto(fila.dv).toUpperCase()
+        const relacion = relacionesPorRut.get(`${rut}-${dv}`)
+        if (!relacion) motivos.push(`RUT ${texto(fila.rut)}-${texto(fila.dv)}: no hay un trabajador vigente con ese RUT en la empresa (revisa el DV)`)
+        const lectura = leerMonto(fila.monto_mensual)
+        if (lectura.error) motivos.push(lectura.error)
+        else if (lectura.monto !== null && (!Number.isInteger(lectura.monto) || lectura.monto > 100000000)) motivos.push(`monto «${texto(fila.monto_mensual)}»: debe ser en pesos enteros`)
+        if (relacion) {
+            if (vistos.has(relacion.id)) motivos.push(`repite el trabajador de la fila ${vistos.get(relacion.id)}`)
+            vistos.set(relacion.id, numero)
+        }
+        if (motivos.length) {
+            errores.push({ fila: numero, rut: `${texto(fila.rut)}-${texto(fila.dv)}`, motivos })
+            return
+        }
+        const nuevo = lectura.monto || null
+        const anterior = relacion.anticipo_mensual ?? null
+        if (nuevo === anterior) {
+            sinCambio++
+            return
+        }
+        cambios.push({ fila: numero, trabajador_id: relacion.id, nombre: relacion.nombre, rut: `${rut}-${dv}`, anterior, nuevo })
+    })
+    return { errores, cambios, sinCambio }
+}
+
+module.exports = { SIN_GOCE, MOTIVOS, COLUMNAS_MONTOS, fechaCorte, motivoNoPagado, diasAlCorte, montoProporcional, textoDescuentos, revisarMontosAnticipo }

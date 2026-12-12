@@ -33,3 +33,30 @@ test("corte mayor que el mes y montos sin fijo", () => {
     // Sin libro (sin contrato en el mes): todo fuera del contrato.
     assert.equal(diasAlCorte({ filas: [], anio: 2027, mes: 3, diaCorte: 10 }).diasTrabajados, 0)
 })
+
+test("carga masiva de montos mensuales: cambios, sin cambio, quitar y errores", () => {
+    const { revisarMontosAnticipo } = require("../src/remuneraciones/anticipo.js")
+    const relacionesPorRut = new Map([
+        ["11111111-1", { id: 1, nombre: "Ana", anticipo_mensual: null }],
+        ["22222222-2", { id: 2, nombre: "Beto", anticipo_mensual: 200000 }],
+        ["33333333-3", { id: 3, nombre: "Caro", anticipo_mensual: 150000 }]
+    ])
+    const ok = revisarMontosAnticipo({ relacionesPorRut, filas: [
+        { rut: "11.111.111", dv: "1", nombre: "x", monto_mensual: "$300.000" },
+        { rut: "22222222", dv: "2", monto_mensual: "200000" },
+        { rut: "33333333", dv: "3", monto_mensual: "" }
+    ] })
+    assert.deepEqual(ok.errores, [])
+    assert.equal(ok.sinCambio, 1)
+    assert.deepEqual(ok.cambios.map((c) => [c.trabajador_id, c.anterior, c.nuevo]), [[1, null, 300000], [3, 150000, null]])
+    const mal = revisarMontosAnticipo({ relacionesPorRut, filas: [
+        { rut: "11111111", dv: "9", monto_mensual: "1000" },
+        { rut: "22222222", dv: "2", monto_mensual: "10,5" },
+        { rut: "33333333", dv: "3", monto_mensual: "1000" },
+        { rut: "33333333", dv: "3", monto_mensual: "2000" }
+    ] })
+    assert.deepEqual(mal.errores.map((e) => e.fila), [2, 3, 5])
+    assert.match(mal.errores[0].motivos[0], /no hay un trabajador vigente/)
+    assert.match(mal.errores[1].motivos[0], /decimales/)
+    assert.match(mal.errores[2].motivos[0], /repite el trabajador de la fila 4/)
+})

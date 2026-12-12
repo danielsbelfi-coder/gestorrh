@@ -50,6 +50,7 @@ const ESPECIALES = [
     ["PATCH", /^\/api\/asistencias\/(\d+)\/aprobacion$/, "Aprobar o devolver: asistencia", "Asistencia"],
     ["POST", /^\/api\/asistencias\/rango$()/, "Registrar por rango: asistencia", "Asistencia"],
     ["POST", /^\/api\/anticipos$()/, "Registrar: anticipos del mes", "Anticipo"],
+    ["POST", /^\/api\/anticipos\/montos$()/, "Carga masiva: montos mensuales de anticipo", "Anticipo"],
     ["DELETE", /^\/api\/anticipos\/(\d+)$/, "Eliminar: anticipo", "Anticipo"],
     ["POST", /^\/api\/anexos-personalizados\/plantillas$()/, "Crear: plantilla de anexo", "Plantilla de anexo"],
     ["PUT", /^\/api\/anexos-personalizados\/plantillas\/(\d+)$/, "Editar: plantilla de anexo", "Plantilla de anexo"],
