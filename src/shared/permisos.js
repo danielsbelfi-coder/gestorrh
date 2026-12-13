@@ -68,6 +68,15 @@ async function exigirRol(usuarioId, empresaId, rolesPermitidos) {
     }
 }
 
+// Paquete CJ: como exigirRol, pero responde sí o no (sin revisar la cuenta: se usa después de exigirRol).
+async function tieneRol(usuarioId, empresaId, rolesPermitidos) {
+    const vinculo = await UsuarioEmpresaRol.findOne({
+        where: { usuario_id: usuarioId, empresa_id: empresaId, estado: "activo" },
+        include: [Rol]
+    })
+    return vinculo !== null && rolesPermitidos.includes(vinculo.Rol.codigo)
+}
+
 async function exigirCuentaActiva(cuentaId) {
     const cuenta = await Cuenta.findByPk(cuentaId)
 
@@ -77,6 +86,7 @@ async function exigirCuentaActiva(cuentaId) {
 }
 
 module.exports = {
+    tieneRol,
     ROLES_ASIGNABLES,
     PERMISOS,
     exigirRol,

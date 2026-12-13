@@ -7,6 +7,17 @@ const { calcularDiaLaboral } = require("./libro_asistencia.js")
 const TIPOS_LIBRO = ["normal", "atraso", "inasistencia", "permiso_con_goce", "permiso_sin_goce", "vacaciones", "festivo_libre", "descanso_compensatorio", "domingo_libre", "sabado_38bis"]
 const TIPOS_CON_HORA = ["normal", "atraso"]
 const CAMPOS_MARCA = ["fecha", "hora_entrada", "hora_salida", "tipo", "recargo_hora_extra", "observaciones", "fecha_reemplazo"]
+const CAMPOS_APROBACION = ["estado_aprobacion", "aprobado_por_id", "fecha_aprobacion"]
+
+// Paquete CJ (registro por excepción): lo que registra quien puede aprobar (ADMIN, JEFE_RRHH) queda aprobado de
+// inmediato; lo de RRHH y del digitador queda pendiente hasta que la jefatura lo apruebe.
+async function aprobacionAlRegistrar(usuarioId, empresaId) {
+    const { tieneRol } = require("../shared/permisos.js")
+    if (await tieneRol(usuarioId, empresaId, PERMISOS.APROBAR_ASISTENCIA)) {
+        return { estado_aprobacion: "aprobada", aprobado_por_id: usuarioId, fecha_aprobacion: new Date() }
+    }
+    return { estado_aprobacion: "pendiente", aprobado_por_id: null, fecha_aprobacion: null }
+}
 
 // Recargo de las horas extra de la marca: 50 (por defecto) o 100 %. Solo tiene sentido en marcas con hora.
 function leerRecargo(valor) {
@@ -202,10 +213,11 @@ async function crearAsistencia(datos, empresasPermitidas, usuarioId) {
         throw new ConflictError("Ya existe un registro de asistencia para ese trabajador en esa fecha")
     }
 
-    Object.assign(datos, await validarMarca(trabajador, datos))
+    Object.assign(datos, await validarMarca(trabajador, datos), await aprobacionAlRegistrar(usuarioId, trabajador.empresa_id))
 
     return await Asistencia.create(datos, {
         fields: [
+            ...CAMPOS_APROBACION,
             "trabajador_id",
             "fecha",
             "hora_entrada",
@@ -304,13 +316,14 @@ async function crearAsistenciasRango(datos, empresasPermitidas, usuarioId) {
         throw new ConflictError("En ese rango no hay días de trabajo del trabajador: no se registró nada")
     }
 
+    const aprobacion = await aprobacionAlRegistrar(usuarioId, trabajador.empresa_id)
     const { sequelize } = require("../shared/database.js")
     await sequelize.transaction(async (transaction) => {
         for (const registro of registros) {
-            await Asistencia.create(registro, { fields: ["trabajador_id", "fecha", "hora_entrada", "hora_salida", "tipo", "recargo_hora_extra", "fuente", "observaciones", "fecha_reemplazo", "usuario_registro_id"], transaction })
+            await Asistencia.create({ ...registro, ...aprobacion }, { fields: [...CAMPOS_APROBACION, "trabajador_id", "fecha", "hora_entrada", "hora_salida", "tipo", "recargo_hora_extra", "fuente", "observaciones", "fecha_reemplazo", "usuario_registro_id"], transaction })
         }
     })
-    return { trabajador_id: trabajador.id, empresa_id: trabajador.empresa_id, registradas: registros.length, desde, hasta, omitidos }
+    return { trabajador_id: trabajador.id, empresa_id: trabajador.empresa_id, registradas: registros.length, desde, hasta, omitidos, estado_aprobacion: aprobacion.estado_aprobacion }
 }
 
 async function listarAsistencias(empresasPermitidas) {
@@ -381,15 +394,19 @@ async function marcaEditable(id, empresasPermitidas, usuarioId) {
         throw new ConflictError("La marca viene de unas vacaciones aprobadas: para cambiarla, anule las vacaciones en Vacaciones")
     }
 
+    // Paquete CJ: la jefatura corrige o quita directamente una marca aprobada (el periodo sigue abierto).
     if (asistencia.estado_aprobacion === "aprobada") {
-        throw new ConflictError("La marca está aprobada: la jefatura debe devolverla a pendiente para modificarla")
+        const { tieneRol } = require("../shared/permisos.js")
+        if (!(await tieneRol(usuarioId, asistencia.Trabajador.empresa_id, PERMISOS.APROBAR_ASISTENCIA))) {
+            throw new ConflictError("La marca está aprobada: solo la jefatura (ADMIN o JEFE_RRHH) puede modificarla o quitarla")
+        }
     }
 
     await exigirPeriodoAbierto(asistencia.Trabajador.empresa_id, asistencia.fecha)
     return asistencia
 }
 
-// Editar una marca pendiente o rechazada. Queda pendiente de aprobación otra vez.
+// Editar una marca (pendiente o rechazada; también aprobada si es la jefatura).
 async function editarAsistencia(id, entrada, empresasPermitidas, usuarioId) {
     const asistencia = await marcaEditable(id, empresasPermitidas, usuarioId)
 
@@ -400,16 +417,15 @@ async function editarAsistencia(id, entrada, empresasPermitidas, usuarioId) {
 
     const datos = await validarMarca(asistencia.Trabajador, finales, asistencia.id)
 
+    // Queda aprobada si la corrige la jefatura; si no, vuelve a pendiente.
     return await asistencia.update({
         ...datos,
-        estado_aprobacion: "pendiente",
-        aprobado_por_id: null,
-        fecha_aprobacion: null,
+        ...(await aprobacionAlRegistrar(usuarioId, asistencia.Trabajador.empresa_id)),
         usuario_registro_id: usuarioId
-    }, { fields: [...CAMPOS_MARCA, "estado_aprobacion", "aprobado_por_id", "fecha_aprobacion", "usuario_registro_id"] })
+    }, { fields: [...CAMPOS_MARCA, ...CAMPOS_APROBACION, "usuario_registro_id"] })
 }
 
-// Eliminar una marca pendiente o rechazada (el día vuelve a "según horario").
+// Eliminar una marca (pendiente o rechazada; también aprobada si es la jefatura). El día vuelve a "según horario".
 async function eliminarAsistencia(id, empresasPermitidas, usuarioId) {
     const asistencia = await marcaEditable(id, empresasPermitidas, usuarioId)
 
@@ -450,6 +466,7 @@ async function aprobarMes({ trabajador_id, anio, mes }, empresasPermitidas, usua
 }
 
 module.exports = {
+    aprobacionAlRegistrar,
     crearAsistencia,
     crearAsistenciasRango,
     diasDelRango,

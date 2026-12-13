@@ -182,7 +182,9 @@ function accionesDeFila(dia) {
         return editable ? `<button type="button" class="chico secundario" data-anotar="${dia.fecha}">Anotar</button>` : ""
     }
     if (m.estado_aprobacion === "aprobada") {
-        return `<button type="button" class="chico secundario" data-estado="pendiente" data-id="${m.id}">Volver a pendiente</button>`
+        // Paquete CJ: la jefatura corrige directamente una anotación aprobada.
+        return `<button type="button" class="chico secundario" data-estado="pendiente" data-id="${m.id}">Volver a pendiente</button>
+            ${jefaturaEnEmpresaActual() && !m.vacacion_id ? `<button type="button" class="chico secundario" data-anotar="${dia.fecha}">Editar</button>` : ""}`
     }
     return `<button type="button" class="chico" data-estado="aprobada" data-id="${m.id}">Aprobar</button>
         ${m.estado_aprobacion === "pendiente" ? `<button type="button" class="chico secundario" data-estado="rechazada" data-id="${m.id}">Rechazar</button>` : ""}
@@ -288,7 +290,7 @@ async function guardarMarca(evento) {
         mensaje("error", resultado.datos?.error ?? "No se pudo guardar la anotación")
         return
     }
-    mensaje("info", `Anotación del ${fechaCorta(dia.fecha)} guardada: queda pendiente de aprobación.`)
+    mensaje("info", `Anotación del ${fechaCorta(dia.fecha)} guardada${resultado.datos?.estado_aprobacion === "aprobada" ? " y aprobada" : ": queda pendiente de aprobación"}.`)
     await cargarLibro()
 }
 

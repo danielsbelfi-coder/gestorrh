@@ -199,9 +199,9 @@ async function registrarRango(tipo) {
         mensaje("error", "En esos días no le toca trabajar (descanso, feriado o licencia): no hay nada que registrar.")
         return
     }
-    const nombres = { inasistencia: "Falla", permiso_con_goce: "Permiso con goce", permiso_sin_goce: "Permiso sin goce" }
+    const nombres = { inasistencia: "Falla registrada", permiso_con_goce: "Permiso con goce registrado", permiso_sin_goce: "Permiso sin goce registrado" }
     await ejecutar(llamarApi("/api/asistencias/rango", { method: "POST", body: JSON.stringify({ trabajador_id: t.trabajador_id, desde: dias[0].fecha, hasta: dias[dias.length - 1].fecha, tipo }) }),
-        (r) => `${nombres[tipo]} registrado(a) para ${t.nombre}: ${r?.creadas?.length ?? r?.registradas ?? "los"} día(s)${r?.omitidos?.length ? `; ${r.omitidos.length} día(s) de descanso o feriado no se marcaron` : ""}.${jefaturaEnEmpresaActual() ? "" : " Queda pendiente de aprobación."}`)
+        (r) => `${nombres[tipo]} para ${t.nombre}: ${r?.registradas ?? "los"} día(s)${r?.omitidos?.length ? `; ${r.omitidos.length} día(s) de descanso o feriado no se marcaron` : ""}.${r?.estado_aprobacion === "aprobada" ? (tipo === "inasistencia" ? " Queda aprobada." : " Queda aprobado.") : " Queda pendiente de aprobación de la jefatura."}`)
 }
 
 async function quitar() {
@@ -228,10 +228,6 @@ async function quitar() {
     }
     if (!confirm(`¿Quitar ${conMarca.length} registro(s) de ${t.nombre}?`)) return
     for (const d of conMarca) {
-        if (d.marca.estado === "aprobada") {
-            const r = await llamarApi(`/api/asistencias/${d.marca.id}/aprobacion`, { method: "PATCH", body: JSON.stringify({ estado: "pendiente" }) })
-            if (r.status !== 200) { mensaje("error", `${fechaDiaMes(d.fecha)}: ${r.datos?.error ?? "no se pudo quitar"}`); await cargar(); return }
-        }
         const r = await llamarApi(`/api/asistencias/${d.marca.id}`, { method: "DELETE" })
         if (r.status >= 300) { mensaje("error", `${fechaDiaMes(d.fecha)}: ${r.datos?.error ?? "no se pudo quitar"}`); await cargar(); return }
     }
@@ -280,7 +276,7 @@ document.getElementById("formAtraso").addEventListener("submit", async (evento) 
     const t = filaDe(seleccion.trabajadorId)
     const d = diasSeleccionados()[0]
     await ejecutar(llamarApi("/api/asistencias", { method: "POST", body: JSON.stringify({ trabajador_id: t.trabajador_id, fecha: d.fecha, tipo: "atraso", hora_entrada: document.getElementById("horaLlegada").value }) }),
-        `Atraso registrado para ${t.nombre} el ${fechaDiaMes(d.fecha)}.`)
+        (r) => `Atraso registrado para ${t.nombre} el ${fechaDiaMes(d.fecha)}${r?.estado_aprobacion === "aprobada" ? "" : " (pendiente de aprobación)"}.`)
 })
 
 document.getElementById("btnAprobarPendientes").addEventListener("click", async () => {
