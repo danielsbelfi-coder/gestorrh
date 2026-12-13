@@ -27,4 +27,14 @@ function fechaTerminoVigente(contrato) {
     return contrato.tipo_contrato === "indefinido" ? null : contrato.fecha_termino ?? null
 }
 
-module.exports = { contratoOriginal, fechaTerminoVigente }
+// Paquete CO: el último día de la relación. Un finiquito anticipado (fecha de término del trabajador) corta antes
+// que el término pactado de un plazo fijo, así que manda la fecha más temprana de las dos.
+function terminoEfectivo(contrato, trabajador) {
+    const fechas = [fechaTerminoVigente(contrato), trabajador?.fecha_termino]
+        .filter(Boolean)
+        .map((f) => String(f).slice(0, 10))
+        .sort()
+    return fechas[0] ?? null
+}
+
+module.exports = { contratoOriginal, fechaTerminoVigente, terminoEfectivo }

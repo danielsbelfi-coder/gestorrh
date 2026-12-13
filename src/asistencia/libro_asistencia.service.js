@@ -4,7 +4,7 @@ const { Feriado } = require("../calendario/feriado.model.js")
 const { feriadosAplicables } = require("../calendario/feriado_calculo.js")
 const { calcularLibro, aplicarProgramacion } = require("./libro_asistencia.js")
 const { NotFoundError, ValidationError } = require("../shared/errors.js")
-const { fechaTerminoVigente } = require("../contratos/contrato_original.js")
+const { terminoEfectivo } = require("../contratos/contrato_original.js")
 
 function rangoDelMes(anio, mes) {
     const mm = String(mes).padStart(2, "0")
@@ -13,7 +13,7 @@ function rangoDelMes(anio, mes) {
 }
 
 // El contrato que rige el mes: el más reciente (no anulado) que se cruza con el mes. Un plazo fijo que pasó a
-// indefinido por anexo conserva su fecha de término original, pero ya no rige (fechaTerminoVigente).
+// indefinido por anexo conserva su fecha de término original, pero ya no rige (terminoEfectivo).
 async function contratoDelMes(trabajadorId, primerDia, ultimoDia, transaction) {
     return await ContratoTrabajo.findOne({
         where: {
@@ -106,7 +106,7 @@ async function libroDelTrabajador(trabajador, anio, mes, transaction, { conSeman
         anio,
         mes,
         desde: contrato.fecha_inicio,
-        hasta: fechaTerminoVigente(contrato) ?? trabajador.fecha_termino ?? null,
+        hasta: terminoEfectivo(contrato, trabajador),
         tramosJornada: tramos,
         feriados: feriadosAplicables(feriados.map((f) => f.toJSON()), contrato.comuna_prestacion ?? null),
         licencias: licencias.map((l) => l.toJSON()),

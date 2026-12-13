@@ -7,7 +7,7 @@ const { NotFoundError, ValidationError, ConflictError } = require("../shared/err
 const { exigirRol, PERMISOS } = require("../shared/permisos.js")
 const { sequelize } = require("../shared/database.js")
 const { esFechaValida } = require("../shared/fechas.js")
-const { fechaTerminoVigente } = require("../contratos/contrato_original.js")
+const { terminoEfectivo } = require("../contratos/contrato_original.js")
 const P = require("./programacion_dias.js")
 
 const AVISOS = ["Programado para trabajar y sin turno de conducción registrado", "Turno de conducción registrado en un día de descanso programado"]
@@ -42,7 +42,7 @@ async function diasArt25DelMes(trabajador, anio, mes) {
     if (contrato === null) return dias
     const tramos = await tramosDeJornada(contrato)
     const desde = String(contrato.fecha_inicio).slice(0, 10)
-    const termino = fechaTerminoVigente(contrato) ?? (trabajador.fecha_termino ? String(trabajador.fecha_termino).slice(0, 10) : null)
+    const termino = terminoEfectivo(contrato, trabajador)
     for (let d = 1; d <= ultimo; d++) {
         const fecha = `${primerDia.slice(0, 8)}${String(d).padStart(2, "0")}`
         if (fecha < desde || (termino && fecha > termino)) continue
