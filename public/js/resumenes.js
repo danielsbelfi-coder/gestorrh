@@ -6,6 +6,12 @@ let datosTrabajadores = { trabajadores: [], porId: new Map() }
 let filas = []
 let filaEnEdicion = null
 
+// Paquete CH: resumen aprobado que ya no coincide con el libro (lo marca «Generar desde la asistencia»).
+const NOMBRES_CAMPO_LIBRO = { dias_inasistencia: "inasistencia", dias_permiso_sin_goce: "permiso s/goce", dias_vacaciones: "vacaciones", minutos_atraso: "atraso (min)" }
+function textoDiferencias(diferencias) {
+    return (diferencias ?? []).map((d) => `${NOMBRES_CAMPO_LIBRO[d.campo] ?? d.campo}: aprobado ${d.aprobado}, libro ${d.libro}`).join("; ")
+}
+
 function periodoElegido() {
     return periodos.find((p) => String(p.id) === selectorPeriodo.value) ?? null
 }
@@ -15,7 +21,13 @@ const tabla = crearTabla({
     textoBuscar: "Buscar por nombre o RUT…",
     vacio: "No hay trabajadores contratados en este periodo.",
     columnas: [
-        { titulo: "Trabajador", valor: (f) => f.trabajador.nombre, html: (f) => `<a href="trabajador.html?id=${f.trabajador.id}">${escaparHtml(f.trabajador.nombre)}</a>` },
+        {
+            // Paquete CH: el aviso va junto al nombre, para verlo sin mover la tabla.
+            titulo: "Trabajador", valor: (f) => f.trabajador.nombre,
+            html: (f) => `<a href="trabajador.html?id=${f.trabajador.id}">${escaparHtml(f.trabajador.nombre)}</a>` + (f.resumen?.diferencias_libro?.length && f.estado === "aprobado"
+                ? `<div><span class="insignia peligro">No coincide con el libro</span></div><div class="texto-suave">${escaparHtml(textoDiferencias(f.resumen.diferencias_libro))}</div>`
+                : "")
+        },
         { titulo: "RUT", valor: (f) => f.trabajador.rut },
         { titulo: "Inasistencia", valor: (f) => f.resumen?.dias_inasistencia ?? "", numero: true },
         { titulo: "Licencia", valor: (f) => f.resumen?.dias_licencia_medica ?? "", numero: true },
@@ -34,7 +46,11 @@ const tabla = crearTabla({
         { titulo: "Estado", valor: (f) => textoEstado("resumen", f.estado), html: (f) => insignia("resumen", f.estado) },
         { titulo: "", orden: false, valor: () => "", html: botones }
     ],
-    filtros: [{ titulo: "Estado", valor: (f) => f.estado, opciones: opcionesDe("resumen") }]
+    filtros: [
+        { titulo: "Estado", valor: (f) => f.estado, opciones: opcionesDe("resumen") },
+        // Paquete CH: para encontrar rápido los aprobados que ya no coinciden con el libro.
+        { titulo: "Libro", valor: (f) => (f.estado === "aprobado" && f.resumen?.diferencias_libro?.length ? "no_coincide" : "coincide"), opciones: [["no_coincide", "No coincide con el libro"], ["coincide", "Coincide o sin revisar"]] }
+    ]
 })
 
 function botones(fila) {
@@ -236,7 +252,8 @@ document.getElementById("btnGenerar").addEventListener("click", async function (
     }
     const desactualizados = resultados.filter((r) => r.resumen_desactualizado)
     if (desactualizados.length > 0) {
-        errores.push(`${desactualizados.length} resumen(es) aprobado(s) ya no coinciden con el libro de asistencia (días o atrasos). Para tomar el libro: Desaprobar el resumen, «Generar desde la asistencia» y aprobar.`)
+        const nombre = (r) => filas.find((f) => f.trabajador.id === r.trabajador_id)?.trabajador.nombre ?? `Trabajador ${r.trabajador_id}`
+        errores.push(`${desactualizados.length} resumen(es) aprobado(s) ya no coinciden con el libro de asistencia: ${desactualizados.map((r) => `${nombre(r)} (${textoDiferencias(r.diferencias_libro)})`).join(" · ")}. Para tomar el libro: Desaprobar el resumen, «Generar desde la asistencia» y aprobar. Están marcados en la tabla (filtro «Libro: No coincide con el libro»).`)
     }
     for (const r of resultados) {
         for (const aviso of r.promedio_22_bis?.avisos ?? []) {
@@ -246,7 +263,15 @@ document.getElementById("btnGenerar").addEventListener("click", async function (
     if (errores.length > 0) {
         mensaje("error", errores.join(" "))
     }
-    cargarResumenes()
+    await cargarResumenes()
+    // Paquete CH: si hay aprobados que no coinciden, la tabla queda filtrada en ellos.
+    if (desactualizados.length > 0) {
+        const filtro = document.querySelector('#tablaResumenes .tabla-filtro[data-filtro="1"]')
+        if (filtro) {
+            filtro.value = "no_coincide"
+            filtro.dispatchEvent(new Event("change"))
+        }
+    }
 })
 
 document.getElementById("btnAprobarTodos").addEventListener("click", async function () {

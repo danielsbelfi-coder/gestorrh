@@ -206,12 +206,17 @@ async function generarParaTrabajador(trabajador, periodo, conceptosHoras, usuari
         resultado.resumen = "creado"
     } else if (existente.estado === "aprobado") {
         // No se toca, pero se avisa si ya no coincide con el libro (se cambió una marca después de aprobarlo).
-        const distinto = ["dias_inasistencia", "dias_permiso_sin_goce", "dias_vacaciones", "minutos_atraso"]
-            .some((campo) => Number(existente[campo] ?? 0) !== Number(dias[campo] ?? 0))
+        // Paquete CH: se guarda en qué difiere, para encontrarlo con el filtro de la pantalla de resúmenes.
+        const diferencias = ["dias_inasistencia", "dias_permiso_sin_goce", "dias_vacaciones", "minutos_atraso"]
+            .filter((campo) => Number(existente[campo] ?? 0) !== Number(dias[campo] ?? 0))
+            .map((campo) => ({ campo, aprobado: Number(existente[campo] ?? 0), libro: Number(dias[campo] ?? 0) }))
+        const distinto = diferencias.length > 0
+        await existente.update({ diferencias_libro: distinto ? diferencias : null }, { transaction })
         resultado.resumen = distinto ? "omitido: está aprobado y no coincide con el libro" : "omitido: ya estaba aprobado"
         resultado.resumen_desactualizado = distinto
+        if (distinto) resultado.diferencias_libro = diferencias
     } else {
-        await existente.update({ ...dias, fuente: "asistencia", usuario_registro_id: usuarioId }, { transaction })
+        await existente.update({ ...dias, fuente: "asistencia", usuario_registro_id: usuarioId, diferencias_libro: null }, { transaction })
         resultado.resumen = "actualizado"
     }
 

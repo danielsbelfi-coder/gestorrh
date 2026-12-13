@@ -35,6 +35,11 @@ const ResumenAsistencia = sequelize.define("ResumenAsistencia", {
         allowNull: false,
         defaultValue: 0
     },
+    // Paquete CH: [{ campo, aprobado, libro }] si al generar desde la asistencia el resumen aprobado ya no coincide.
+    diferencias_libro: {
+        type: DataTypes.JSONB,
+        allowNull: true
+    },
     estado: {
         type: DataTypes.ENUM("pendiente", "aprobado"),
         allowNull: false,
@@ -59,6 +64,14 @@ const ResumenAsistencia = sequelize.define("ResumenAsistencia", {
     }
 }, {
     tableName: "resumenes_asistencia",
+    hooks: {
+        // Paquete CH: al volver a pendiente (desaprobar, licencia nueva…) la diferencia con el libro deja de aplicar.
+        beforeUpdate(resumen) {
+            if (resumen.changed("estado") && resumen.estado === "pendiente") {
+                resumen.diferencias_libro = null
+            }
+        }
+    },
     name: {
         singular: "ResumenAsistencia",
         plural: "ResumenesAsistencia"
