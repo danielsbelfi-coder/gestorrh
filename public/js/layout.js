@@ -134,7 +134,8 @@ function gruposDeEmpresa(usuario, conInicio, empresa = [["empresas.html", "Empre
             enlaces: [
                 ["periodos.html", "Periodo", "periodos", 1],
                 ["anticipos.html", "Anticipos", "variables", 2],
-                ["resumenes.html", "Resumen de asistencia", "resumenes", 3],
+                // Paquete CK: el paso 3 es cerrar la asistencia del mes (reemplaza generar y aprobar resúmenes).
+                ["asistencia-mes.html?cierre", "Cierre de asistencia", "resumenes", 3],
                 ["variables.html", "Variables del mes", "variables", 4],
                 ["liquidaciones.html", "Liquidaciones", "liquidaciones", 5],
                 ["legales.html", "Archivos legales", "legales", 6],
@@ -351,7 +352,7 @@ async function iniciarLayout() {
     document.body.classList.add("app")
 
     // Paquete AO: el digitador de asistencia solo usa sus pantallas; el resto lo lleva al libro.
-    const PAGINAS_DE_DIGITADOR = ["libro.html", "asistencias.html", "turnos.html", "cambiar-password.html", "seguridad.html", "activar-2fa.html"]
+    const PAGINAS_DE_DIGITADOR = ["asistencia-mes.html", "libro.html", "asistencias.html", "turnos.html", "cambiar-password.html", "seguridad.html", "activar-2fa.html"]
     if (esDigitador(usuario)) {
         document.body.classList.add("rol-digitador")
         if (!PAGINAS_DE_DIGITADOR.includes(location.pathname.split("/").pop() || "index.html")) {

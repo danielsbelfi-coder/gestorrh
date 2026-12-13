@@ -2282,3 +2282,8 @@ body.rol-digitador [data-aprobar-descanso] {
     gap: 8px;
     margin-top: 8px;
 }
+
+/* Paquete CK: trabajador con la asistencia del mes cerrada */
+.grilla-asis tr.fila-cerrada .celda-asis {
+    opacity: 0.6;
+}

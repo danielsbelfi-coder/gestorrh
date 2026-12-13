@@ -154,6 +154,12 @@ async function aprobarResumen(id, empresasPermitidas, usuarioId) {
     if (resumen.estado === "aprobado") {
         throw new ConflictError("El resumen ya está aprobado")
     }
+    // Paquete CK: igual que el cierre de la asistencia del mes, no se aprueba con marcas pendientes en el libro.
+    const trabajador = await Trabajador.findByPk(resumen.trabajador_id)
+    const libro = await libroDelTrabajador(trabajador, resumen.PeriodoRemuneracion.anio, resumen.PeriodoRemuneracion.mes)
+    if (libro.totales.marcas_pendientes > 0) {
+        throw new ConflictError(`Tiene ${libro.totales.marcas_pendientes} marca(s) de asistencia pendiente(s) de aprobación: apruébalas o recházalas antes`)
+    }
 
     return await resumen.update({ estado: "aprobado", aprobado_por_id: usuarioId, fecha_aprobacion: new Date() })
 }
@@ -427,6 +433,8 @@ module.exports = {
     aprobarResumen,
     devolverResumen,
     generarDesdeAsistencia,
+    generarParaTrabajador,
+    conceptosDeHoras,
     regenerarHorasDelTrabajador,
     sincronizarLicenciasResumen
 }

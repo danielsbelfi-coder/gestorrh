@@ -1,4 +1,4 @@
-const { Asistencia, AsistenciaCorreccion, Trabajador, PeriodoRemuneracion } = require("../shared/associations.js")
+const { Asistencia, AsistenciaCorreccion, Trabajador, PeriodoRemuneracion, ResumenAsistencia } = require("../shared/associations.js")
 const { esFechaValida } = require("../shared/fechas.js")
 const { libroDelTrabajador } = require("./libro_asistencia.service.js")
 const { calcularDiaLaboral } = require("./libro_asistencia.js")
@@ -51,6 +51,23 @@ async function exigirPeriodoAbierto(empresaId, fecha) {
     }
 }
 
+const NOMBRES_MES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
+
+// Paquete CK: con la asistencia del mes cerrada (resumen aprobado), las marcas de ese mes del trabajador no se tocan
+// hasta que la jefatura la reabra en «Asistencia del mes».
+async function exigirAsistenciaAbierta(trabajadorId, empresaId, fecha, transaction) {
+    const anio = Number(String(fecha).slice(0, 4))
+    const mes = Number(String(fecha).slice(5, 7))
+    const periodo = await PeriodoRemuneracion.findOne({ where: { empresa_id: empresaId, anio, mes }, transaction })
+    if (periodo === null) {
+        return
+    }
+    const cerrado = await ResumenAsistencia.count({ where: { periodo_id: periodo.id, trabajador_id: trabajadorId, estado: "aprobado" }, transaction })
+    if (cerrado > 0) {
+        throw new ConflictError(`La asistencia de ${NOMBRES_MES[mes - 1]} ${anio} de este trabajador está cerrada: para cambiarla, la jefatura debe reabrirla en Asistencia del mes`)
+    }
+}
+
 // Valida una marca contra lo esperado ese día según el libro (jornada, feriados, licencias, contrato).
 // Devuelve los datos normalizados.
 async function validarMarca(trabajador, entrada, idActual = null) {
@@ -82,6 +99,7 @@ async function validarMarca(trabajador, entrada, idActual = null) {
     }
 
     await exigirPeriodoAbierto(trabajador.empresa_id, datos.fecha)
+    await exigirAsistenciaAbierta(trabajador.id, trabajador.empresa_id, datos.fecha)
 
     const libro = await libroDelTrabajador(trabajador, Number(datos.fecha.slice(0, 4)), Number(datos.fecha.slice(5, 7)))
     // Lo esperado según la jornada, antes de aplicar la marca que ya tiene el día (paquete AD: un festivo libre o un
@@ -271,6 +289,10 @@ async function crearAsistenciasRango(datos, empresasPermitidas, usuarioId) {
         throw new ValidationError(`El rango puede tener como máximo ${MAXIMO_DIAS_RANGO} días`)
     }
 
+    for (const primerDia of new Set(fechas.map((f) => `${f.slice(0, 7)}-01`))) {
+        await exigirAsistenciaAbierta(trabajador.id, trabajador.empresa_id, primerDia)
+    }
+
     const libros = new Map()
     const libroDe = async (fecha) => {
         const clave = fecha.slice(0, 7)
@@ -378,6 +400,7 @@ async function cambiarAprobacionAsistencia(id, estado, empresasPermitidas, usuar
     if (periodo !== null && periodo.estado !== "abierto") {
         throw new ConflictError("El periodo de esa fecha está cerrado")
     }
+    await exigirAsistenciaAbierta(asistencia.trabajador_id, asistencia.Trabajador.empresa_id, asistencia.fecha)
 
     return await asistencia.update({
         estado_aprobacion: estado,
@@ -403,6 +426,7 @@ async function marcaEditable(id, empresasPermitidas, usuarioId) {
     }
 
     await exigirPeriodoAbierto(asistencia.Trabajador.empresa_id, asistencia.fecha)
+    await exigirAsistenciaAbierta(asistencia.trabajador_id, asistencia.Trabajador.empresa_id, asistencia.fecha)
     return asistencia
 }
 
@@ -456,6 +480,7 @@ async function aprobarMes({ trabajador_id, anio, mes }, empresasPermitidas, usua
     const ultimoDia = `${año}-${mm}-${new Date(Date.UTC(año, numeroMes, 0)).getUTCDate()}`
 
     await exigirPeriodoAbierto(trabajador.empresa_id, primerDia)
+    await exigirAsistenciaAbierta(trabajador.id, trabajador.empresa_id, primerDia)
 
     const [aprobadas] = await Asistencia.update(
         { estado_aprobacion: "aprobada", aprobado_por_id: usuarioId, fecha_aprobacion: new Date() },
@@ -467,6 +492,7 @@ async function aprobarMes({ trabajador_id, anio, mes }, empresasPermitidas, usua
 
 module.exports = {
     aprobacionAlRegistrar,
+    exigirAsistenciaAbierta,
     crearAsistencia,
     crearAsistenciasRango,
     diasDelRango,

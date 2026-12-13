@@ -2,7 +2,7 @@
 // Solo lee: para registrar usa las mismas rutas de siempre (marcas, rango, programación de días del art. 25), así que no
 // cambia ningún cálculo (anticipos, resúmenes, liquidaciones siguen leyendo el libro).
 const { Op } = require("sequelize")
-const { Trabajador, Persona, Cargo } = require("../shared/associations.js")
+const { Trabajador, Persona, Cargo, PeriodoRemuneracion, ResumenAsistencia } = require("../shared/associations.js")
 const { NotFoundError, ValidationError } = require("../shared/errors.js")
 
 const LETRAS = { inasistencia: "F", permiso_con_goce: "P", permiso_sin_goce: "S", vacaciones: "V", licencia_medica: "L", atraso: "A" }
@@ -73,6 +73,13 @@ async function mesAsistencia({ empresa_id, anio, mes }, empresasPermitidas) {
     const centros = await centrosDelPeriodo({ empresa_id: empresaId, anio: m.anio, mes: m.mes }, trabajadores.map((t) => t.id))
     const cargos = new Map((await Cargo.findAll({ where: { empresa_id: empresaId }, attributes: ["id", "nombre"] })).map((c) => [c.id, c.nombre]))
 
+    // Paquete CK: el cierre del mes de cada trabajador es su resumen aprobado del periodo.
+    const periodo = await PeriodoRemuneracion.findOne({ where: { empresa_id: empresaId, anio: m.anio, mes: m.mes } })
+    const resumenes = periodo === null ? new Map() : new Map((await ResumenAsistencia.findAll({
+        where: { periodo_id: periodo.id, trabajador_id: trabajadores.map((t) => t.id) },
+        attributes: ["trabajador_id", "estado", "fecha_aprobacion"]
+    })).map((r) => [r.trabajador_id, r]))
+
     const filas = []
     for (const t of trabajadores) {
         const libro = await libroDelTrabajador(t, m.anio, m.mes, undefined, { conSemanas: false })
@@ -93,7 +100,9 @@ async function mesAsistencia({ empresa_id, anio, mes }, empresasPermitidas) {
             jornada: jornadas.join(" / ") || null,
             sin_contrato: libro.contrato === null,
             dias: celdas,
-            totales: totalesDe(celdas)
+            totales: totalesDe(celdas),
+            cerrado: resumenes.get(t.id)?.estado === "aprobado",
+            fecha_cierre: resumenes.get(t.id)?.estado === "aprobado" ? resumenes.get(t.id).fecha_aprobacion : null
         })
     }
     filas.sort((a, b) => a.nombre.localeCompare(b.nombre, "es"))
@@ -103,7 +112,7 @@ async function mesAsistencia({ empresa_id, anio, mes }, empresasPermitidas) {
         const diaSemana = new Date(`${fecha}T00:00:00Z`).getUTCDay() || 7
         return { fecha, dia: i + 1, diaSemana, corto: DIAS_CORTOS[diaSemana] }
     })
-    return { empresa_id: empresaId, anio: m.anio, mes: m.mes, dias, trabajadores: filas }
+    return { empresa_id: empresaId, anio: m.anio, mes: m.mes, periodo: periodo ? { id: periodo.id, estado: periodo.estado } : null, dias, trabajadores: filas }
 }
 
 module.exports = { LETRAS, celdaDelDia, totalesDe, mesAsistencia }

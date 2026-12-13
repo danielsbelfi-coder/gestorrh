@@ -217,7 +217,7 @@ async function problemasDeCierre(periodo) {
 
         const resumen = await ResumenAsistencia.findOne({ where: filtro })
         if (resumen === null || resumen.estado !== "aprobado") {
-            motivos.push("El resumen de asistencia no está aprobado")
+            motivos.push("La asistencia del mes no está cerrada")
         }
 
         const liquidacion = await Liquidacion.findOne({ where: { ...filtro, vigente: true } })

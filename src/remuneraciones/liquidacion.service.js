@@ -84,7 +84,7 @@ async function obtenerResumenAprobado(periodoId, trabajadorId) {
     })
 
     if (resumen === null || resumen.estado !== "aprobado") {
-        throw new ConflictError("El resumen de asistencia del trabajador no está aprobado")
+        throw new ConflictError("La asistencia del mes del trabajador no está cerrada: ciérrala en Asistencia del mes")
     }
 
     return resumen

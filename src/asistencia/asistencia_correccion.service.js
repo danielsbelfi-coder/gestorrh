@@ -61,6 +61,9 @@ async function aprobarCorreccion(id, empresasPermitidas, usuarioId) {
     }
 
     await exigirRol(usuarioId, asistencia.Trabajador.empresa_id, PERMISOS.APROBAR_CORRECCION)
+    // Paquete CK: no se corrige una marca de un mes con la asistencia cerrada.
+    const { exigirAsistenciaAbierta } = require("./asistencia.service.js")
+    await exigirAsistenciaAbierta(asistencia.trabajador_id, asistencia.Trabajador.empresa_id, asistencia.fecha)
 
     if (correccion.estado_aprobacion !== "pendiente") {
         throw new ConflictError("Modificacion ya fue procesada")

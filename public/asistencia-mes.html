@@ -28,7 +28,9 @@
                 <select id="filtroJornada" aria-label="Jornada"><option value="">Jornada: todas</option></select>
                 <label class="casilla"><input type="checkbox" id="soloExcepciones"> Solo con excepciones o avisos</label>
                 <button type="button" class="secundario" id="btnAprobarPendientes" hidden>Aprobar pendientes</button>
+                <button type="button" id="btnCerrarMes" hidden>Cerrar asistencia del mes</button>
             </div>
+            <p id="avisoCierre" class="texto-suave" hidden></p>
             <p id="resumenMes" class="texto-suave"></p>
             <div class="tabla-ancha" id="grillaAsistencia"></div>
 
@@ -44,6 +46,7 @@
                     <button type="button" class="secundario" data-accion="trabaja" data-art25>Programar: trabaja</button>
                     <button type="button" class="secundario" data-accion="descansa" data-art25>Programar: descansa</button>
                     <button type="button" class="secundario peligro" data-accion="quitar">Quitar</button>
+                    <button type="button" class="secundario" data-accion="reabrir">Reabrir asistencia</button>
                     <button type="button" class="secundario" data-accion="cancelar">Cancelar</button>
                 </div>
                 <form class="atraso-hora" id="formAtraso" hidden>
@@ -65,6 +68,7 @@
                 <span class="celda-asis pendiente">F</span> Pendiente de aprobación
                 <span class="celda-asis con-aviso"></span> Con aviso
             </p>
+            <p class="texto-suave">Al cerrar a un trabajador se fijan sus días del mes (fallas, sin goce, vacaciones, licencias y atrasos) y se proponen sus horas extra en Variables; con eso queda listo para la liquidación. No se cierra a quien tenga marcas pendientes de aprobación. Cerrado, sus marcas del mes no se pueden cambiar hasta que la jefatura lo reabra. Si cambian sus vacaciones o licencias del mes, se reabre solo y hay que volver a cerrarlo. <a href="resumenes.html">Ver los resúmenes del mes (detalle y casos manuales)</a>.</p>
         </section>
     </main>
 

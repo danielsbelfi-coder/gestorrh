@@ -85,22 +85,41 @@ function tituloCelda(t, d) {
     return partes.join("\n")
 }
 
+function textoCierre(t) {
+    if (t.cerrado) return `<span class="insignia exito" title="Cerrada el ${new Date(t.fecha_cierre).toLocaleDateString("es-CL")}">Cerrada</span>`
+    if (t.totales.pendientes > 0) return `<span class="insignia advertencia" title="Marcas pendientes de aprobación: no se puede cerrar">${t.totales.pendientes} pend.</span>`
+    return ""
+}
+
 function dibujar() {
     const lista = visibles()
     const total = datos.trabajadores.length
     const pendientes = datos.trabajadores.reduce((s, t) => s + t.totales.pendientes, 0)
     const conAvisos = datos.trabajadores.filter((t) => t.totales.avisos > 0).length
-    document.getElementById("resumenMes").textContent = `${lista.length} de ${total} trabajador(es).` +
+    const cerradosTexto = datos.periodo?.estado === "abierto" ? ` Asistencia cerrada: ${datos.trabajadores.filter((t) => t.cerrado).length} de ${total}.` : ""
+    document.getElementById("resumenMes").textContent = `${lista.length} de ${total} trabajador(es).${cerradosTexto}` +
         (pendientes ? ` ${pendientes} marca(s) pendiente(s) de aprobación.` : "") + (conAvisos ? ` ${conAvisos} con avisos.` : "")
     const boton = document.getElementById("btnAprobarPendientes")
     boton.hidden = !(pendientes > 0 && jefaturaEnEmpresaActual())
     boton.textContent = `Aprobar pendientes (${pendientes})`
 
+    // Paquete CK: cierre del mes (solo jefatura y con el periodo de remuneraciones abierto).
+    const periodoAbierto = datos.periodo?.estado === "abierto"
+    const porCerrar = lista.filter((t) => !t.cerrado).length
+    const cerrar = document.getElementById("btnCerrarMes")
+    cerrar.hidden = !(jefaturaEnEmpresaActual() && periodoAbierto && porCerrar > 0)
+    cerrar.textContent = lista.length === total ? `Cerrar asistencia del mes (${porCerrar})` : `Cerrar asistencia de los filtrados (${porCerrar})`
+    const aviso = document.getElementById("avisoCierre")
+    aviso.hidden = periodoAbierto
+    aviso.textContent = !datos.periodo
+        ? "Este mes todavía no tiene periodo de remuneraciones: el cierre de asistencia se hace cuando esté abierto (Periodo)."
+        : "El periodo de remuneraciones de este mes está cerrado: la asistencia ya no se puede cambiar."
+
     document.getElementById("grillaAsistencia").innerHTML = lista.length === 0 ? `<p class="texto-suave">No hay trabajadores con esos filtros.</p>` : `<table class="grilla-asis">
         <thead><tr><th class="grilla-nombre">Trabajador</th>
             ${datos.dias.map((d) => `<th class="${d.diaSemana >= 6 ? "fin-semana" : ""}">${d.dia}<br><span class="texto-suave">${d.corto}</span></th>`).join("")}
-            <th title="Fallas">F</th><th title="Permisos con goce / sin goce">P/S</th><th title="Vacaciones">V</th><th title="Licencias">L</th><th title="Minutos de atraso">Atraso</th></tr></thead>
-        <tbody>${lista.map((t) => `<tr>
+            <th title="Fallas">F</th><th title="Permisos con goce / sin goce">P/S</th><th title="Vacaciones">V</th><th title="Licencias">L</th><th title="Minutos de atraso">Atraso</th><th>Cierre</th></tr></thead>
+        <tbody>${lista.map((t) => `<tr class="${t.cerrado ? "fila-cerrada" : ""}">
             <td class="grilla-nombre"><a href="libro.html?trabajador=${t.trabajador_id}&mes=${document.getElementById("mes").value}" title="Ver el libro del mes">${escaparHtml(t.nombre)}</a>
                 <div class="texto-suave">${escaparHtml([t.cargo, t.jornada].filter(Boolean).join(" · ") || (t.sin_contrato ? "Sin contrato en el mes" : ""))}</div></td>
             ${t.dias.map((d, i) => `<td><span class="${claseCelda(d)}${enSeleccion(t.trabajador_id, i) ? " seleccionada" : ""}" data-t="${t.trabajador_id}" data-i="${i}" title="${escaparHtml(tituloCelda(t, d))}">${textoCelda(d)}</span></td>`).join("")}
@@ -109,6 +128,7 @@ function dibujar() {
             <td class="numero">${t.totales.vacaciones || ""}</td>
             <td class="numero">${t.totales.licencias || ""}</td>
             <td class="numero">${t.totales.minutos_atraso || ""}</td>
+            <td>${textoCierre(t)}</td>
         </tr>`).join("")}</tbody></table>`
 }
 
@@ -138,8 +158,22 @@ function mostrarBarra() {
     const desde = dias[0].fecha, hasta = dias[dias.length - 1].fecha
     document.getElementById("textoSeleccion").innerHTML = `<strong>${escaparHtml(t.nombre)}</strong> · ${desde === hasta ? fechaDiaMes(desde) : `del ${fechaDiaMes(desde)} al ${fechaDiaMes(hasta)} (${dias.length} días)`}`
     const art25 = dias.some((d) => d.art25)
-    document.querySelectorAll("#accionesSeleccion [data-art25]").forEach((b) => { b.hidden = !art25 })
-    document.querySelector('#accionesSeleccion [data-accion="atraso"]').hidden = dias.length !== 1
+    const rol = usuarioDeLaSesion?.roles_empresas?.[empresaActual()]
+    // Paquete CK: con la asistencia cerrada solo queda reabrir (jefatura) y programar los días del art. 25.
+    const registrar = ["inasistencia", "permiso_con_goce", "permiso_sin_goce", "atraso", "vacaciones", "licencia", "quitar"]
+    document.querySelectorAll("#accionesSeleccion [data-accion]").forEach((b) => {
+        const accion = b.dataset.accion
+        let oculto = false
+        if (registrar.includes(accion) && t.cerrado) oculto = true
+        if (accion === "atraso" && dias.length !== 1) oculto = true
+        if ((accion === "vacaciones" || accion === "licencia") && rol === "ASISTENCIA") oculto = true
+        if (b.hasAttribute("data-art25") && (!art25 || rol === "ASISTENCIA")) oculto = true
+        if (accion === "reabrir") oculto = !(t.cerrado && jefaturaEnEmpresaActual() && datos.periodo?.estado === "abierto")
+        b.hidden = oculto
+    })
+    if (t.cerrado) {
+        document.getElementById("textoSeleccion").innerHTML += ` · <span class="insignia exito">Asistencia cerrada</span>`
+    }
     document.getElementById("formAtraso").hidden = true
     barra.hidden = false
 }
@@ -269,6 +303,12 @@ document.getElementById("accionesSeleccion").addEventListener("click", async (ev
     if (accion === "trabaja") return programar(true)
     if (accion === "descansa") return programar(false)
     if (accion === "quitar") return quitar()
+    if (accion === "reabrir") {
+        if (!confirm(`¿Reabrir la asistencia del mes de ${t.nombre}? Podrás cambiar sus marcas; después hay que volver a cerrarla para liquidar.`)) return
+        const { anio, mes } = mesElegido()
+        return ejecutar(llamarApi("/api/asistencia-mes/reabrir", { method: "POST", body: JSON.stringify({ empresa_id: empresaActual(), anio, mes, trabajador_id: t.trabajador_id }) }),
+            `Asistencia de ${t.nombre} reabierta.`)
+    }
 })
 
 document.getElementById("formAtraso").addEventListener("submit", async (evento) => {
@@ -291,6 +331,36 @@ document.getElementById("btnAprobarPendientes").addEventListener("click", async 
     }
     await cargar()
     mensaje("info", `Se aprobaron ${total} marca(s) pendiente(s).`)
+})
+
+document.getElementById("btnCerrarMes").addEventListener("click", async () => {
+    limpiarMensajes()
+    const lista = visibles().filter((t) => !t.cerrado)
+    const conPendientes = lista.filter((t) => t.totales.pendientes > 0).length
+    if (!confirm(`¿Cerrar la asistencia del mes de ${lista.length} trabajador(es)?` +
+        (conPendientes ? `\n\n${conPendientes} tienen marcas pendientes de aprobación y no se cerrarán.` : "") +
+        "\n\nSe fijan sus días y se proponen sus horas extra en Variables. Cerrada, sus marcas del mes no se pueden cambiar hasta reabrir.")) return
+    const boton = document.getElementById("btnCerrarMes")
+    boton.disabled = true
+    const textoAntes = boton.textContent
+    boton.textContent = "Cerrando…"
+    const { anio, mes } = mesElegido()
+    const r = await llamarApi("/api/asistencia-mes/cerrar", { method: "POST", body: JSON.stringify({ empresa_id: empresaActual(), anio, mes, trabajadores: lista.map((t) => t.trabajador_id) }) })
+    boton.disabled = false
+    boton.textContent = textoAntes
+    if (r.status !== 200) {
+        mensaje("error", r.datos?.error ?? "No se pudo cerrar la asistencia")
+        return
+    }
+    await cargar()
+    const bloqueados = r.datos.resultados.filter((x) => x.estado === "bloqueado")
+    const conAvisos = r.datos.resultados.filter((x) => x.avisos)
+    mensaje("info", `Asistencia cerrada: ${r.datos.cerrados} trabajador(es).` +
+        (conAvisos.length ? ` Con avisos: ${conAvisos.map((x) => `${x.nombre} (${x.avisos.join("; ")})`).join(", ")}.` : "") +
+        " Las horas extra quedaron propuestas en Variables.")
+    if (bloqueados.length) {
+        mensaje("error", `No se cerraron ${bloqueados.length}: ${bloqueados.map((x) => `${x.nombre} (${x.motivo})`).join(", ")}.`)
+    }
 })
 
 for (const id of ["buscar", "filtroCentro", "filtroJornada", "soloExcepciones"]) {

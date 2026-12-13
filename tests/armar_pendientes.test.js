@@ -47,9 +47,14 @@ test("variable y resumen: valores del mes y enlace al periodo", () => {
     const h = p.deVariable({ id: 8, monto: null, cantidad: "4.70", PeriodoRemuneracion: periodo, Trabajador: trabajador, ConceptoRemuneracion: { nombre: "Horas extra 50%" } })
     assert.equal(h.detalle, "Horas extra 50%: 4,7 h (07-2027)")
 
-    const r = p.deResumen({ id: 1, dias_inasistencia: 1, dias_licencia_medica: 2, dias_permiso_sin_goce: 0, dias_vacaciones: 0, minutos_atraso: 30, PeriodoRemuneracion: periodo, Trabajador: trabajador })
+    const r = p.deResumen({ id: 1, trabajador_id: 5, dias_inasistencia: 1, dias_licencia_medica: 2, dias_permiso_sin_goce: 0, dias_vacaciones: 0, minutos_atraso: 30, PeriodoRemuneracion: periodo, Trabajador: trabajador })
     assert.equal(r.detalle, "Mes 07-2027: 1 d inasistencia, 2 d licencia, 30 min de atraso")
-    assert.equal(r.accion.ruta, "/api/resumenes-asistencia/1/aprobar")
+    // Paquete CK: se cierra la asistencia del mes del trabajador.
+    assert.equal(r.accion.ruta, "/api/asistencia-mes/cerrar")
+    assert.equal(r.accion.metodo, "POST")
+    assert.deepEqual(r.accion.cuerpo, { empresa_id: 2, anio: 2027, mes: 7, trabajadores: [5] })
+    assert.equal(r.permiso, "APROBAR_ASISTENCIA")
+    assert.equal(r.enlace, "asistencia-mes.html?mes=2027-07&empresa=2")
     const limpio = p.deResumen({ id: 2, dias_inasistencia: 0, dias_licencia_medica: 0, dias_permiso_sin_goce: 0, dias_vacaciones: 0, minutos_atraso: 0, PeriodoRemuneracion: periodo, Trabajador: trabajador })
     assert.equal(limpio.detalle, "Mes 07-2027: sin ausencias ni atrasos")
 })

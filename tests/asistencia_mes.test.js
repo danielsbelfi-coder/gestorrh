@@ -59,3 +59,11 @@ test("totales del mes: no cuentan los días fuera de contrato", () => {
     ]
     assert.deepEqual(totalesDe(celdas), { fallas: 2, permisos: 1, sin_goce: 1, vacaciones: 0, licencias: 1, minutos_atraso: 15, pendientes: 1, avisos: 1 })
 })
+
+// Paquete CK: el digitador ve la grilla, pero no cierra ni reabre la asistencia del mes.
+test("el digitador no tiene las rutas de cierre", () => {
+    const { rutaPermitida } = require("../src/shared/rol_asistencia.js")
+    assert.equal(rutaPermitida("GET", "/api/asistencia-mes?empresa_id=1&anio=2027&mes=2"), true)
+    assert.equal(rutaPermitida("POST", "/api/asistencia-mes/cerrar"), false)
+    assert.equal(rutaPermitida("POST", "/api/asistencia-mes/reabrir"), false)
+})

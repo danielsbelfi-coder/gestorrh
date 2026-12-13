@@ -8,7 +8,7 @@ const TIPOS = {
     marca: "Marca de asistencia",
     correccion: "Corrección de asistencia",
     variable: "Variable del mes",
-    resumen: "Resumen de asistencia",
+    resumen: "Asistencia del mes sin cerrar",
     saldo: "Liquidación con saldo desactualizado",
     finiquito_saldo: "Finiquito con saldo desactualizado",
     relacion: "Liquidación con otra relación del mes cambiada",
@@ -157,9 +157,10 @@ function deResumen(resumen) {
     return base("resumen", resumen.id, resumen.Trabajador, {
         detalle: `Mes ${nombreMes(periodo)}: ${partes.length > 0 ? partes.join(", ") : "sin ausencias ni atrasos"}`,
         fecha: inicioDelPeriodo(periodo),
-        enlace: enlace("resumenes.html", { periodo: periodo.id, empresa: periodo.empresa_id }),
-        accion: { texto: "Aprobar", metodo: "PATCH", ruta: `/api/resumenes-asistencia/${resumen.id}/aprobar`, cuerpo: {} },
-        permiso: "APROBAR_VARIABLES"
+        // Paquete CK: se cierra la asistencia del mes del trabajador (no se aprueba si tiene marcas pendientes).
+        enlace: enlace("asistencia-mes.html", { mes: `${periodo.anio}-${String(periodo.mes).padStart(2, "0")}`, empresa: periodo.empresa_id }),
+        accion: { texto: "Cerrar asistencia", metodo: "POST", ruta: "/api/asistencia-mes/cerrar", cuerpo: { empresa_id: periodo.empresa_id, anio: periodo.anio, mes: periodo.mes, trabajadores: [resumen.trabajador_id] } },
+        permiso: "APROBAR_ASISTENCIA"
     })
 }
 
