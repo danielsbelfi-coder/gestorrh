@@ -176,27 +176,38 @@ function datosDelTurno(entrada) {
 }
 
 // Valida el turno contra el libro del día, los tipos de la empresa y los demás turnos del mes (superposición).
-async function validarTurno(trabajador, datos, idActual = null) {
+// Por qué no se puede registrar un turno ese día según el libro (null si se puede). Paquete CQ: también la usa la
+// vista previa de la importación del GPS.
+function motivoParaNoRegistrar(libro, jornada, fecha) {
+    const esperado = libro.dias.find((d) => d.fecha === fecha)?.esperado
+    if (!esperado || esperado.tipo === "fuera_contrato") {
+        return "Esa fecha está fuera del contrato del trabajador"
+    }
+    if (esperado.tipo === "licencia") {
+        return "Ese día el trabajador tiene licencia médica"
+    }
+    if (jornada === null || (esperado.tipo !== "turnos" && esperado.tipo !== "feriado")) {
+        return "El contrato no tiene jornada del art. 25 ese día: los turnos de conducción son para choferes y auxiliares interurbanos"
+    }
+    const marca = libro.dias.find((d) => d.fecha === fecha)?.marca
+    if (marca && ["inasistencia", "vacaciones", "permiso_sin_goce", "permiso_con_goce"].includes(marca.tipo) && marca.estado_aprobacion !== "rechazada") {
+        return `Ese día tiene registrado ${marca.tipo.replaceAll("_", " ")} en el libro de asistencia`
+    }
+    return null
+}
+
+// Paquete CQ: `contexto` ({ libro, jornada, tipos } del mes) evita recalcular el libro en cada turno de una importación.
+async function validarTurno(trabajador, datos, idActual = null, contexto = null) {
     await exigirPeriodoAbierto(trabajador.empresa_id, datos.fecha)
     const anio = Number(datos.fecha.slice(0, 4))
     const mes = Number(datos.fecha.slice(5, 7))
-    const { libro, jornada } = await contextoDelMes(trabajador, anio, mes)
-    const esperado = libro.dias.find((d) => d.fecha === datos.fecha)?.esperado
-    if (!esperado || esperado.tipo === "fuera_contrato") {
-        throw new ConflictError("Esa fecha está fuera del contrato del trabajador")
-    }
-    if (esperado.tipo === "licencia") {
-        throw new ConflictError("Ese día el trabajador tiene licencia médica")
-    }
-    if (jornada === null || (esperado.tipo !== "turnos" && esperado.tipo !== "feriado")) {
-        throw new ConflictError("El contrato no tiene jornada del art. 25 ese día: los turnos de conducción son para choferes y auxiliares interurbanos")
-    }
-    const marca = libro.dias.find((d) => d.fecha === datos.fecha)?.marca
-    if (marca && ["inasistencia", "vacaciones", "permiso_sin_goce", "permiso_con_goce"].includes(marca.tipo) && marca.estado_aprobacion !== "rechazada") {
-        throw new ConflictError(`Ese día tiene registrado ${marca.tipo.replaceAll("_", " ")} en el libro de asistencia`)
+    const { libro, jornada } = contexto ?? await contextoDelMes(trabajador, anio, mes)
+    const motivo = motivoParaNoRegistrar(libro, jornada, datos.fecha)
+    if (motivo) {
+        throw new ConflictError(motivo)
     }
 
-    const tipos = await mapaDeTipos(trabajador.empresa_id)
+    const tipos = contexto?.tipos ?? await mapaDeTipos(trabajador.empresa_id)
     for (const p of datos.pausas) {
         const tipo = tipos.get(p.tipo_espera_id)
         if (tipo && !tipo.activo) {
@@ -221,7 +232,8 @@ async function validarTurno(trabajador, datos, idActual = null) {
     if (siguiente && siguiente.calculo.errores.some((e) => e.includes("Se superpone"))) {
         throw new ConflictError("Se superpone con el turno siguiente")
     }
-    return calculo
+    // Paquete CQ: con las alertas entre turnos (poco descanso desde el anterior), no solo las del turno.
+    return { ...calculo, alertas: [...new Set([...calculo.alertas, ...propia.calculo.alertas])] }
 }
 
 function sumarDias(fecha, dias) {
@@ -438,6 +450,10 @@ async function datosParaRemuneraciones(trabajador, anio, mes) {
 }
 
 module.exports = {
+    validarTurno,
+    motivoParaNoRegistrar,
+    datosDelTurno,
+    contextoDelMes,
     mapaDeTipos,
     trabajadorPermitido,
     exigirPeriodoAbierto,

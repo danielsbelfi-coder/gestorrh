@@ -59,6 +59,18 @@
             </form>
         </details>
 
+        <!-- Paquete CQ: importar los turnos desde el informe del GPS. -->
+        <details class="tarjeta plegable" id="panelGps">
+            <summary>Importar desde el GPS</summary>
+            <p class="texto-suave">Sube el informe de asistencia del GPS tal como lo descarga la plataforma: el <strong>masivo</strong> (una hoja por conductor, llamada «RUT_MM-AAAA»; recomendado, trae a todos) o el <strong>individual</strong> de un conductor (el archivo «Asistencia_RUT_desde_hasta.xls», sin cambiarle el nombre). Se toman las conducciones (y las operaciones como conducción); el inicio y término de jornada no se usan. Dos conducciones con 30 minutos o menos entre medio quedan en un mismo turno, con esa pausa como espera a disposición. Cada turno va al día en que empieza y solo se importa el mes del archivo.</p>
+            <p class="texto-suave">Primero se revisa sin guardar nada. Al importar: lo que importa la jefatura queda aprobado, salvo los turnos con alertas (más de 5 horas de conducción continua, poco descanso), que quedan por revisar; lo que importa RRHH queda pendiente. Volver a importar el mes reemplaza los turnos del GPS pendientes y salta los ya aprobados.</p>
+            <form id="formGps" class="acciones-grupo">
+                <label class="campo-ancho">Archivo del GPS (.xls)<input type="file" id="archivoGps" accept=".xls,application/vnd.ms-excel" required></label>
+                <button type="submit" id="revisarGps">Revisar archivo</button>
+            </form>
+            <div id="resultadoGps"></div>
+        </details>
+
         <section class="tarjeta libro-controles">
             <label class="campo-ancho">Trabajador<select id="trabajador"></select></label>
             <div class="selector-mes">

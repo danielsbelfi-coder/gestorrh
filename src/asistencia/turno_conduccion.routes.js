@@ -12,6 +12,11 @@ router.delete("/descansos/:id", c.eliminarDescanso)
 router.post("/", c.crear)
 router.post("/aprobar-mes", c.aprobarMes)
 router.post("/lote", c.crearLote)
+// Paquete CQ: importar desde el informe del GPS (vista previa con confirmar: false; importar con confirmar: true).
+router.post("/importar-gps", async (req, res) => {
+    const { importarGps } = require("./importacion_gps.service.js")
+    res.status(200).json(await importarGps(req.body ?? {}, req.empresasPermitidas, req.usuario.id))
+})
 router.patch("/:id", c.actualizar)
 router.patch("/:id/aprobar", c.aprobar)
 router.delete("/:id", c.eliminar)

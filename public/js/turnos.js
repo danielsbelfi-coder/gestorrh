@@ -597,3 +597,116 @@ campoMes.value = /^\d{4}-\d{2}$/.test(parametros.get("mes") ?? "") ? parametros.
 document.getElementById("soloRevisar").checked = parametros.get("revisar") === "1"
 aplicarImputable()
 document.addEventListener("empresa-lista", () => { limpiarMensajes(); salirDeTipo(); salirDeTurno(); cargarTipos(); cargarTrabajadores() })
+
+// ---------- Paquete CQ: importar desde el GPS ----------
+
+let archivoGps = null
+
+function leerComoBase64(archivo) {
+    return new Promise((resolver, rechazar) => {
+        const lector = new FileReader()
+        lector.onload = () => resolver(String(lector.result).split(",")[1] ?? "")
+        lector.onerror = () => rechazar(new Error("No se pudo leer el archivo"))
+        lector.readAsDataURL(archivo)
+    })
+}
+
+const ESTADOS_GPS = {
+    listo: ["Listo", "exito"],
+    importado: ["Importado", "exito"],
+    no_encontrado: ["RUT no encontrado", "peligro"],
+    sin_art25: ["Sin jornada art. 25", "advertencia"],
+    sin_registros: ["Sin registros", ""]
+}
+
+function detalleGps(c) {
+    const lineas = [
+        ...(c.motivo ? [c.motivo] : []),
+        ...(c.omitidos ?? []).map((o) => `${fechaCorta(o.fecha)} ${o.hora_inicio}–${o.hora_fin}: ${o.motivo}`),
+        ...c.avisos
+    ]
+    if (lineas.length === 0) return ""
+    return `<details><summary>${lineas.length} detalle(s)</summary><ul class="lista-problemas">${lineas.map((l) => `<li>${escaparHtml(l)}</li>`).join("")}</ul></details>`
+}
+
+function dibujarGps(d) {
+    const t = d.totales
+    const mes = `${d.mes.slice(5, 7)}-${d.mes.slice(0, 4)}`
+    const importado = d.confirmado
+    const filas = d.conductores.map((c) => {
+        const [texto, clase] = ESTADOS_GPS[c.estado] ?? [c.estado, ""]
+        const resultado = importado && c.estado === "importado"
+            ? `${c.aprobados} aprobado(s) · ${c.pendientes} por revisar${c.repetidos ? ` · ${c.repetidos} ya estaban` : ""}${c.omitidos.length ? ` · <span class="peligro">${c.omitidos.length} no se registraron</span>` : ""}`
+            : c.estado === "listo"
+                ? `${c.alertas ? `${c.alertas} con alertas` : "Sin alertas"}${c.no_permitidos ? ` · <span class="peligro">${c.no_permitidos} no se podrán registrar</span>` : ""}${c.ya_importados ? ` · ya hay ${c.ya_importados} del GPS` : ""}`
+                : ""
+        return `<tr>
+            <td>${escaparHtml(c.nombre ?? "—")}<div class="nota">RUT ${escaparHtml(c.rut)}</div></td>
+            <td><span class="insignia ${clase}">${escaparHtml(texto)}</span></td>
+            <td class="numero">${c.turnos || ""}</td>
+            <td class="numero">${c.horas ? c.horas.toLocaleString("es-CL") : ""}</td>
+            <td>${resultado}${detalleGps(c)}</td>
+        </tr>`
+    }).join("")
+    const resumen = importado
+        ? `<p><strong>Importado ${mes}:</strong> ${t.aprobados} turno(s) aprobado(s) y ${t.pendientes} por revisar${t.repetidos ? `; ${t.repetidos} ya estaban aprobados` : ""}${t.omitidos ? `; ${t.omitidos} no se registraron (ver el detalle)` : ""}.</p>`
+        : `<p><strong>Revisión ${mes}:</strong> ${t.conductores} conductor(es), ${t.turnos} turno(s), ${t.horas.toLocaleString("es-CL")} h${t.alertas ? ` · ${t.alertas} con alertas (quedarán por revisar)` : ""}${t.no_permitidos ? ` · ${t.no_permitidos} no se podrán registrar` : ""}.`
+            + `${t.no_encontrados ? ` ${t.no_encontrados} RUT no encontrado(s).` : ""}${t.sin_art25 ? ` ${t.sin_art25} sin jornada del art. 25.` : ""}${t.sin_registros ? ` ${t.sin_registros} hoja(s) sin registros.` : ""} Todavía no se guardó nada.</p>`
+            + (d.aprueba_jefatura ? "" : `<p class="texto-suave">Lo que importes quedará pendiente: lo aprueba la jefatura.</p>`)
+    document.getElementById("resultadoGps").innerHTML = `${resumen}
+        <div class="tabla-ancha"><table class="tabla-anexos">
+            <thead><tr><th>Conductor</th><th>Estado</th><th>Turnos</th><th>Horas</th><th>${importado ? "Resultado" : "Revisión"}</th></tr></thead>
+            <tbody>${filas}</tbody></table></div>
+        ${!importado && t.turnos > 0 ? `<div class="acciones-grupo"><button type="button" id="importarGps">Importar ${t.turnos - (t.no_permitidos ?? 0)} turno(s)</button><button type="button" class="secundario" id="cancelarGps">Cancelar</button></div>` : ""}`
+}
+
+async function enviarGps(confirmar) {
+    limpiarMensajes()
+    const boton = document.getElementById(confirmar ? "importarGps" : "revisarGps")
+    boton.disabled = true
+    const textoAntes = boton.textContent
+    boton.textContent = confirmar ? "Importando…" : "Revisando…"
+    try {
+        const r = await llamarApi("/api/turnos-conduccion/importar-gps", {
+            method: "POST",
+            body: JSON.stringify({ empresa_id: empresaActual(), nombre: archivoGps.nombre, contenido: archivoGps.contenido, confirmar })
+        })
+        if (r.status !== 200) {
+            mensaje("error", r.datos?.error ?? "No se pudo leer el archivo del GPS")
+            return
+        }
+        dibujarGps(r.datos)
+        if (confirmar) {
+            mensaje("info", "Turnos importados. Revisa los que quedaron por revisar en la lista de abajo.")
+            const [anio, mes] = r.datos.mes.split("-")
+            campoMes.value = `${anio}-${mes}`
+            cargarTrabajadores()
+        }
+    } finally {
+        if (document.body.contains(boton)) {
+            boton.disabled = false
+            boton.textContent = textoAntes
+        }
+    }
+}
+
+document.getElementById("formGps").addEventListener("submit", async (evento) => {
+    evento.preventDefault()
+    const archivo = document.getElementById("archivoGps").files[0]
+    if (!archivo) return
+    if (archivo.size > 8 * 1024 * 1024) {
+        mensaje("error", "El archivo es demasiado grande (máximo 8 MB)")
+        return
+    }
+    archivoGps = { nombre: archivo.name, contenido: await leerComoBase64(archivo) }
+    await enviarGps(false)
+})
+
+document.getElementById("resultadoGps").addEventListener("click", (evento) => {
+    if (evento.target.id === "importarGps") enviarGps(true)
+    if (evento.target.id === "cancelarGps") {
+        document.getElementById("resultadoGps").innerHTML = ""
+        document.getElementById("formGps").reset()
+        archivoGps = null
+    }
+})

@@ -59,6 +59,8 @@ if (process.env.TRUST_PROXY) {
 }
 
 app.use(helmet())
+// Paquete CQ: el informe del GPS (un .xls en base64) puede pasar de 1 MB; solo esa ruta acepta hasta 12 MB.
+app.use("/api/turnos-conduccion/importar-gps", express.json({ limit: "12mb" }))
 app.use(express.json({ limit: "1mb" }));
 
 // Para que el hosting compruebe que el servidor está vivo. No requiere sesión ni toca la base de datos.
