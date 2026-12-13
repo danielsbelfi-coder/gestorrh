@@ -55,24 +55,40 @@ function visibles() {
         && (!solo || t.dias.some((d) => d.letra || d.avisos)))
 }
 
+// Paquete CM: colores como en «Días de choferes»: T verde = trabaja, D roja = descanso. En domingo o feriado, la T
+// va en rojo si trabaja y el descanso es un punto rojo. Las faltas (F) van en rojo intenso para no confundirse.
+const esDomingo = (fecha) => new Date(`${fecha}T12:00:00`).getDay() === 0
+const diaEspecial = (d) => Boolean(d.feriado) || esDomingo(d.fecha)
+
+function estadoDelDia(d) {
+    if (d.esperado === "fuera_contrato") return "fuera"
+    if (d.letra) return "letra"
+    if (d.programado === true) return "trabaja"
+    if (d.programado === false) return "descansa"
+    if (d.esperado === "libre" || d.esperado === "feriado") return "descansa"
+    if (d.art25 || d.esperado === "turnos") return "sin_programar"
+    return "trabaja" // laboral o sin horario fijo
+}
+
 function claseCelda(d) {
     const clases = ["celda-asis"]
-    if (d.esperado === "fuera_contrato") clases.push("fuera")
-    else if (d.letra) clases.push(`letra-${d.letra}`)
-    else if (d.programado === true) clases.push("letra-T")
-    else if (d.programado === false) clases.push("letra-D")
-    else if (d.esperado === "libre" || d.esperado === "feriado") clases.push("dia-libre")
+    const estado = estadoDelDia(d)
+    const especial = diaEspecial(d)
+    if (estado === "fuera") clases.push("fuera")
+    else if (estado === "letra") clases.push(`letra-${d.letra}`)
+    else if (estado === "trabaja") clases.push("letra-T", ...(especial ? ["especial"] : []))
+    else if (estado === "descansa") clases.push(especial ? "descanso-especial" : "letra-D")
+    else clases.push("sin-programar")
     if (d.marca?.estado === "pendiente") clases.push("pendiente")
     if (d.avisos) clases.push("con-aviso")
     return clases.join(" ")
 }
 
 function textoCelda(d) {
-    if (d.esperado === "fuera_contrato") return ""
-    if (d.letra) return d.letra
-    if (d.programado === true) return "T"
-    if (d.programado === false) return "D"
-    if (d.esperado === "libre" || d.esperado === "feriado") return "·"
+    const estado = estadoDelDia(d)
+    if (estado === "letra") return d.letra
+    if (estado === "trabaja") return "T"
+    if (estado === "descansa") return diaEspecial(d) ? "•" : "D"
     return ""
 }
 
@@ -80,6 +96,8 @@ function tituloCelda(t, d) {
     const partes = [`${t.nombre} · ${d.fecha.split("-").reverse().join("-")}`]
     const nombres = { laboral: "Día de trabajo", libre: "Descanso", feriado: "Feriado", licencia: "Licencia médica", fuera_contrato: "Fuera de contrato", turnos: "Art. 25 (por turnos)", sin_horario: "Día de trabajo sin horario fijo" }
     partes.push(nombres[d.esperado] ?? d.esperado)
+    if (d.feriado) partes.push(`Feriado: ${d.feriado}`)
+    else if (esDomingo(d.fecha)) partes.push("Domingo")
     if (d.marca) partes.push(`Marca: ${TEXTOS.tipoAsistencia?.[d.marca.tipo] ?? d.marca.tipo} (${d.marca.estado})`)
     if (d.atraso) partes.push(`Atraso: ${d.atraso} min`)
     if (d.programado !== undefined && d.programado !== null) partes.push(d.programado ? "Programado: trabaja" : "Programado: descansa")
@@ -191,7 +209,11 @@ function dibujar() {
 
     document.getElementById("grillaAsistencia").innerHTML = lista.length === 0 ? `<p class="texto-suave">No hay trabajadores con esos filtros.</p>` : `<table class="grilla-asis">
         <thead><tr><th class="grilla-nombre">Trabajador</th>
-            ${datos.dias.map((d) => `<th class="${d.diaSemana >= 6 ? "fin-semana" : ""}">${d.dia}<br><span class="texto-suave">${d.corto}</span></th>`).join("")}
+            ${datos.dias.map((d, i) => {
+                const feriado = datos.trabajadores.map((t) => t.dias[i]?.feriado).find(Boolean)
+                const clase = [d.diaSemana >= 6 ? "fin-semana" : "", feriado || d.diaSemana === 7 ? "dia-especial" : ""].filter(Boolean).join(" ")
+                return `<th class="${clase}"${feriado ? ` title="${escaparHtml(feriado)}"` : ""}>${d.dia}<br><span class="texto-suave">${d.corto}</span></th>`
+            }).join("")}
             <th title="Fallas">F</th><th title="Permisos con goce / sin goce">P/S</th><th title="Vacaciones">V</th><th title="Licencias">L</th><th title="Minutos de atraso">Atraso</th><th>Cierre</th></tr></thead>
         <tbody>${lista.map((t) => `<tr class="${t.cerrado ? "fila-cerrada" : ""}">
             <td class="grilla-nombre"><a href="libro.html?trabajador=${t.trabajador_id}&mes=${document.getElementById("mes").value}" title="Ver el libro del mes">${escaparHtml(t.nombre)}</a>

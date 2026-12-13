@@ -30,6 +30,8 @@ function celdaDelDia(dia) {
         letra,
         marca: marca ? { id: marca.id, tipo: marca.tipo, estado: marca.estado_aprobacion, hora_entrada: marca.hora_entrada ?? null, vacaciones: Boolean(marca.vacacion_id) } : null,
         atraso: dia.minutosDescuento > 0 ? dia.minutosDescuento : 0,
+        // Paquete CM: nombre del feriado (también el que se trabaja por turno), para marcarlo en la grilla.
+        feriado: tipoEsperado === "feriado" || dia.esperado?.festivo ? (dia.esperado?.nombre ?? "Feriado") : null,
         avisos: dia.advertencias?.length ? dia.advertencias : undefined
     }
 }

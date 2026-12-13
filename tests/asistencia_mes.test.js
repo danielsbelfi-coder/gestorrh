@@ -67,3 +67,10 @@ test("el digitador no tiene las rutas de cierre", () => {
     assert.equal(rutaPermitida("POST", "/api/asistencia-mes/cerrar"), false)
     assert.equal(rutaPermitida("POST", "/api/asistencia-mes/reabrir"), false)
 })
+
+// Paquete CM: el feriado (de descanso o trabajado por turno) llega a la celda con su nombre.
+test("la celda trae el nombre del feriado", () => {
+    assert.equal(celdaDelDia(dia({ esperado: { tipo: "feriado", nombre: "Navidad" } })).feriado, "Navidad")
+    assert.equal(celdaDelDia(dia({ esperado: { tipo: "laboral", festivo: true, nombre: "Navidad" } })).feriado, "Navidad")
+    assert.equal(celdaDelDia(dia()).feriado, null)
+})
