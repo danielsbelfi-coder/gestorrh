@@ -223,7 +223,55 @@ async function devolverVariable(id, empresasPermitidas, usuarioId) {
     })
 }
 
+// Paquete CP: aprobar de una vez las horas extra pendientes del periodo (o de un trabajador). Solo las de conceptos de
+// horas extra (50 % / 100 %); no toca las que vienen de permanentes o préstamos.
+async function aprobarHorasExtra(datos, empresasPermitidas, usuarioId) {
+    const { Op } = require("sequelize")
+    const { sequelize } = require("../shared/database.js")
+    const periodo = await obtenerPeriodoPorId(datos.periodo_id, empresasPermitidas)
+    await exigirRol(usuarioId, periodo.empresa_id, PERMISOS.APROBAR_VARIABLES)
+    if (periodo.estado !== "abierto") {
+        throw new ConflictError("El periodo de remuneraciones está cerrado")
+    }
+    const where = { periodo_id: periodo.id, estado: "pendiente", recurrente_id: null }
+    if (datos.trabajador_id !== undefined && datos.trabajador_id !== null) {
+        where.trabajador_id = Number(datos.trabajador_id)
+    }
+    const variables = await VariablePeriodo.findAll({
+        where,
+        include: [{ model: ConceptoRemuneracion, where: { recargo_hora_extra: { [Op.ne]: null } }, required: true }]
+    })
+    const horas = Math.round(variables.reduce((s, v) => s + Number(v.cantidad ?? 0), 0) * 100) / 100
+    if (variables.length > 0) {
+        await sequelize.transaction(async (transaction) => {
+            await VariablePeriodo.update(
+                { estado: "aprobada", aprobado_por_id: usuarioId, fecha_aprobacion: new Date() },
+                { where: { id: variables.map((v) => v.id) }, transaction }
+            )
+        })
+    }
+    return { aprobadas: variables.length, horas, trabajadores: new Set(variables.map((v) => v.trabajador_id)).size }
+}
+
+// Paquete CP: cuántas horas extra hay pendientes y aprobadas en un periodo (para el panel del cierre de asistencia).
+async function horasExtraDelPeriodo(periodoId, trabajadorIds) {
+    const { Op } = require("sequelize")
+    const where = { periodo_id: periodoId }
+    if (trabajadorIds) where.trabajador_id = trabajadorIds
+    const variables = await VariablePeriodo.findAll({
+        where,
+        attributes: ["id", "estado", "cantidad"],
+        include: [{ model: ConceptoRemuneracion, attributes: ["id"], where: { recargo_hora_extra: { [Op.ne]: null } }, required: true }]
+    })
+    const suma = (lista) => Math.round(lista.reduce((s, v) => s + Number(v.cantidad ?? 0), 0) * 100) / 100
+    const pendientes = variables.filter((v) => v.estado === "pendiente")
+    const aprobadas = variables.filter((v) => v.estado === "aprobada")
+    return { pendientes: pendientes.length, horas_pendientes: suma(pendientes), aprobadas: aprobadas.length, horas_aprobadas: suma(aprobadas) }
+}
+
 module.exports = {
+    aprobarHorasExtra,
+    horasExtraDelPeriodo,
     crearVariable,
     listarVariables,
     editarVariable,

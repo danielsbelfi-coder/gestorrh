@@ -61,6 +61,19 @@
             <div id="tablaRecurrentes"></div>
         </details>
 
+        <!-- Paquete CP: horas extra del mes, pendientes y aprobadas, con aprobación en bloque. -->
+        <section class="tarjeta panel-horas" id="panelHoras" hidden>
+            <div>
+                <strong>Horas extra del mes</strong>
+                <p id="textoHoras"></p>
+            </div>
+            <div class="acciones">
+                <button type="button" class="secundario" id="btnSoloHoras">Ver solo horas extra</button>
+                <a class="boton secundario" id="enlaceInformeHoras" href="informe-horas.html">Ver el detalle por día</a>
+                <button type="button" id="btnAprobarHoras" hidden>Aprobar horas extra pendientes</button>
+            </div>
+        </section>
+
         <div class="acciones-grupo acciones-derecha">
             <a class="boton secundario" href="importar-variables.html">Carga masiva (planilla)</a>
             <a class="boton secundario" href="importar-condiciones.html?tipo=permanentes">Carga masiva de permanentes</a>

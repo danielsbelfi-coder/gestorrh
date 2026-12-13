@@ -132,10 +132,14 @@ function dibujarPanelCierre() {
 
     const jefatura = jefaturaEnEmpresaActual()
     const abierto = datos.periodo?.estado === "abierto"
+    const he = datos.horas_extra
+    const textoHoras = he && he.pendientes > 0
+        ? ` En Variables hay ${he.pendientes} hora(s) extra pendiente(s) de aprobar (${Number(he.horas_pendientes).toLocaleString("es-CL")} h).`
+        : he && he.aprobadas > 0 ? ` Horas extra del mes: todas aprobadas (${Number(he.horas_aprobadas).toLocaleString("es-CL")} h).` : ""
     let texto
     if (!datos.periodo) texto = "Este mes todavía no tiene periodo de remuneraciones: ábrelo en el paso 1 (Periodo) para poder cerrar la asistencia."
     else if (!abierto) texto = "El periodo de remuneraciones de este mes ya está cerrado."
-    else if (todos.length > 0 && cerrados.length === todos.length) texto = "Toda la asistencia del mes está cerrada. Siguiente: revisa y aprueba las horas extra propuestas en Variables (paso 4)."
+    else if (todos.length > 0 && cerrados.length === todos.length) texto = `Toda la asistencia del mes está cerrada.${textoHoras || " Siguiente: Variables (paso 4)."}`
     else {
         const partes = []
         if (conPendientes.length) partes.push(`Antes de cerrar, aprueba o quita las marcas pendientes de: ${listaNombres(conPendientes)}.`)
@@ -158,7 +162,13 @@ function dibujarPanelCierre() {
     faltan.textContent = document.getElementById("soloSinCerrar").checked ? "Ver a todos" : "Ver solo los que faltan"
     const siguiente = document.getElementById("panelSiguiente")
     siguiente.hidden = !datos.periodo
-    if (datos.periodo) siguiente.href = `variables.html?periodo=${datos.periodo.id}`
+    if (datos.periodo) {
+        // Paquete CP: con horas extra pendientes, el paso 4 abre Variables filtrada en ellas.
+        const conPendientes = he?.pendientes > 0
+        siguiente.href = `variables.html?periodo=${datos.periodo.id}${conPendientes ? "&horas=pendientes" : ""}`
+        siguiente.textContent = conPendientes ? `Paso 4: aprobar horas extra (${he.pendientes}) →` : "Paso 4: Variables →"
+        siguiente.classList.toggle("secundario", !conPendientes)
+    }
 }
 
 document.getElementById("panelCerrar").addEventListener("click", () => {

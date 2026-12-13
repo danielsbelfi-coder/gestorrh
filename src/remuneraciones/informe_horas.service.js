@@ -15,12 +15,24 @@ async function informeDelTrabajador(periodo, trabajador) {
     const [libro, persona, variables, liquidacion] = await Promise.all([
         libroDelTrabajador(trabajador, periodo.anio, periodo.mes),
         Persona.findByPk(trabajador.persona_id),
-        VariablePeriodo.findAll({ where: { periodo_id: periodo.id, trabajador_id: trabajador.id, estado: "aprobada" }, include: [ConceptoRemuneracion] }),
+        VariablePeriodo.findAll({ where: { periodo_id: periodo.id, trabajador_id: trabajador.id }, include: [ConceptoRemuneracion] }),
         Liquidacion.findOne({ where: { periodo_id: periodo.id, trabajador_id: trabajador.id, vigente: true }, include: [LiquidacionLinea] })
     ])
 
+    // Paquete CP: estado de las variables de horas extra del mes (pendientes de aprobar y aprobadas).
+    const deHoras = variables.filter((v) => v.ConceptoRemuneracion?.recargo_hora_extra !== null && v.ConceptoRemuneracion?.recargo_hora_extra !== undefined)
+    const sumar = (lista) => Math.round(lista.reduce((s, v) => s + Number(v.cantidad ?? 0), 0) * 100) / 100
+    const horasPend = deHoras.filter((v) => v.estado === "pendiente")
+    const horasAprob = deHoras.filter((v) => v.estado === "aprobada")
+    const variablesHoras = {
+        pendientes: horasPend.length, horas_pendientes: sumar(horasPend),
+        aprobadas: horasAprob.length, horas_aprobadas: sumar(horasAprob),
+        estado: deHoras.length === 0 ? "sin_variables" : horasPend.length === 0 ? "aprobada" : horasAprob.length === 0 ? "pendiente" : "mixto"
+    }
+
     // Horas pendientes de meses cerrados: variables aprobadas de horas extra que no vienen del libro.
     const pendientes = variables
+        .filter((v) => v.estado === "aprobada")
         .filter((v) => v.fuente !== "asistencia" && ["HORAS_EXTRA_50", "HORAS_EXTRA_100"].includes(v.ConceptoRemuneracion?.codigo))
         .map((v) => ({ recargo: Number(v.ConceptoRemuneracion.recargo_hora_extra), horas: Number(v.cantidad ?? 0), mesOrigen: v.mes_origen }))
 
@@ -40,6 +52,7 @@ async function informeDelTrabajador(periodo, trabajador) {
         rut: `${persona.rut}-${String(persona.dv).toUpperCase()}`,
         nombre: nombreDe(persona),
         ...informe,
+        variablesHoras,
         avisos: [...(libro.advertencias ?? []), ...informe.avisos]
     }
 }
@@ -55,7 +68,7 @@ async function informeHoras(periodoId, opciones, empresasPermitidas, usuarioId) 
     const informes = []
     for (const trabajador of trabajadores) {
         const informe = await informeDelTrabajador(periodo, trabajador)
-        if (soloUno !== null || informe.filas.length > 0 || informe.anteriores.length > 0) {
+        if (soloUno !== null || informe.filas.length > 0 || informe.anteriores.length > 0 || informe.variablesHoras.estado !== "sin_variables") {
             informes.push(informe)
         }
     }

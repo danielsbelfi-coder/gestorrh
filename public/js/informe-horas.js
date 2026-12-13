@@ -3,6 +3,8 @@ requiereLogin()
 // Informe de horas extra y descuentos por atraso del periodo (ver «Informe de horas extra y atrasos» en el SPEC).
 const selectorPeriodo = document.getElementById("periodo")
 const selectorTrabajador = document.getElementById("trabajador")
+// Paquete CP: ?trabajador= (desde «ver días» en Variables). Se lee al inicio: al elegir el periodo se limpia la URL.
+const TRABAJADOR_PEDIDO = new URLSearchParams(location.search).get("trabajador")
 const ESTADOS_LIQ = { calculada: "Calculada (borrador)", emitida: "Cerrada" }
 
 const horas = (valor) => Number(valor).toLocaleString("es-CL", { maximumFractionDigits: 2 })
@@ -25,9 +27,33 @@ const tabla = crearTabla({
             html: (t) => escaparHtml(t.liquidacion ? ESTADOS_LIQ[t.liquidacion.estado] ?? t.liquidacion.estado : "Sin calcular")
                 + (t.avisos.length > 0 ? `<div class="nota peligro">${t.avisos.length} aviso(s)</div>` : "")
         },
-        { titulo: "", orden: false, valor: () => "", html: (t) => `<button type="button" class="chico secundario" data-ver="${t.trabajador_id}">Ver días</button>` }
-    ]
+        // Paquete CP: estado de las variables de horas extra en Variables (las pendientes no entran a la liquidación).
+        { titulo: "Horas en Variables", valor: (t) => ESTADOS_HORAS[t.variablesHoras?.estado]?.[0] ?? "", html: textoEstadoHoras },
+        { titulo: "", orden: false, valor: () => "", html: (t) => `<button type="button" class="chico secundario" data-ver="${t.trabajador_id}">Ver días</button>`
+            + (t.variablesHoras?.pendientes > 0 && periodoAbierto && jefaturaEnEmpresaActual()
+                ? ` <button type="button" class="chico" data-aprobar="${t.trabajador_id}">Aprobar horas</button>` : "") }
+    ],
+    filtros: [{ titulo: "Horas en Variables", valor: (t) => t.variablesHoras?.estado ?? "", opciones: [["pendiente", "Pendientes"], ["mixto", "Algunas pendientes"], ["aprobada", "Aprobadas"], ["sin_variables", "Sin variables"]] }]
 })
+
+const ESTADOS_HORAS = {
+    pendiente: ["Pendientes", "advertencia"],
+    mixto: ["Algunas pendientes", "advertencia"],
+    aprobada: ["Aprobadas", "exito"],
+    sin_variables: ["Sin variables", ""]
+}
+let periodoAbierto = false
+
+function textoEstadoHoras(t) {
+    const v = t.variablesHoras
+    if (!v) return ""
+    const [texto, clase] = ESTADOS_HORAS[v.estado] ?? [v.estado, ""]
+    const detalle = [
+        v.pendientes ? `${horas(v.horas_pendientes)} h pendientes` : "",
+        v.aprobadas ? `${horas(v.horas_aprobadas)} h aprobadas` : ""
+    ].filter(Boolean).join(" · ")
+    return `<span class="insignia ${clase}">${escaparHtml(texto)}</span>${detalle ? `<div class="nota">${escaparHtml(detalle)}</div>` : ""}`
+}
 
 function tablaDias(t) {
     if (t.filas.length === 0) {
@@ -88,8 +114,14 @@ async function cargarInforme() {
         return
     }
     const trabajadores = resultado.datos.trabajadores
+    periodoAbierto = resultado.datos.periodo?.estado === "abierto"
     tabla.mostrar(trabajadores)
     document.getElementById("detalles").innerHTML = trabajadores.map(detalleTrabajador).join("")
+    // Paquete CP: ?trabajador= (desde Variables) abre su detalle por día.
+    if (selectorTrabajador.value && trabajadores.length === 1) {
+        const detalle = document.getElementById(`detalle-${trabajadores[0].trabajador_id}`)
+        if (detalle) detalle.open = true
+    }
 }
 
 async function cargarTrabajadores() {
@@ -104,7 +136,23 @@ async function cargarTrabajadores() {
     llenarSelect(selectorTrabajador, trabajadores, "Todos (con horas extra o atrasos)")
 }
 
-document.getElementById("tablaResumen").addEventListener("click", function (evento) {
+document.getElementById("tablaResumen").addEventListener("click", async function (evento) {
+    const aprobar = evento.target.closest("[data-aprobar]")?.dataset.aprobar
+    if (aprobar) {
+        limpiarMensajes()
+        const t = tabla.visibles().find((x) => String(x.trabajador_id) === aprobar)
+        if (!confirm(`¿Aprobar las horas extra pendientes de ${t?.nombre ?? "este trabajador"}${t ? ` (${horas(t.variablesHoras.horas_pendientes)} h)` : ""}?`)) {
+            return
+        }
+        const r = await llamarApi("/api/variables/aprobar-horas-extra", { method: "POST", body: JSON.stringify({ periodo_id: Number(selectorPeriodo.value), trabajador_id: Number(aprobar) }) })
+        if (r.status !== 200) {
+            mensaje("error", r.datos?.error ?? "No se pudieron aprobar")
+            return
+        }
+        await cargarInforme()
+        mensaje("info", `Se aprobaron ${r.datos.aprobadas} variable(s) de horas extra (${horas(r.datos.horas)} h). Si su liquidación ya estaba calculada, recalcúlala.`)
+        return
+    }
     const id = evento.target.closest("[data-ver]")?.dataset.ver
     if (!id) {
         return
@@ -132,5 +180,8 @@ selectorTrabajador.addEventListener("change", cargarInforme)
 document.addEventListener("empresa-lista", async function () {
     await cargarTrabajadores()
     await llenarSelectorPeriodos(selectorPeriodo)
+    if (TRABAJADOR_PEDIDO && [...selectorTrabajador.options].some((o) => o.value === TRABAJADOR_PEDIDO)) {
+        selectorTrabajador.value = TRABAJADOR_PEDIDO
+    }
     cargarInforme()
 })

@@ -12,6 +12,9 @@ function periodoElegido() {
     return periodos.find((p) => String(p.id) === selectorPeriodo.value) ?? null
 }
 
+// Paquete CP: ?horas=pendientes (desde el cierre de asistencia) abre la lista filtrada en las horas extra pendientes.
+const PEDIDO_HORAS = new URLSearchParams(location.search).get("horas")
+
 function esHoras(concepto) {
     return concepto?.recargo_hora_extra !== null && concepto?.recargo_hora_extra !== undefined
 }
@@ -28,14 +31,21 @@ const tabla = crearTabla({
         { titulo: "Trabajador", valor: (v) => datosTrabajadores.porId.get(v.trabajador_id)?.nombre ?? `Trabajador ${v.trabajador_id}` },
         { titulo: "Concepto", valor: (v) => conceptoPorId.get(v.concepto_id)?.nombre ?? `Concepto ${v.concepto_id}` },
         { titulo: "Tipo", valor: (v) => conceptoPorId.get(v.concepto_id)?.tipo === "descuento" ? "Descuento" : "Haber" },
-        { titulo: "Valor", valor: (v) => Number(v.monto ?? v.cantidad ?? 0), html: (v) => escaparHtml(valorVariable(v)), numero: true },
+        // Paquete CP: las horas extra que vienen de la asistencia llevan al detalle por día.
+        { titulo: "Valor", valor: (v) => Number(v.monto ?? v.cantidad ?? 0), numero: true,
+            html: (v) => escaparHtml(valorVariable(v)) + (esHoras(conceptoPorId.get(v.concepto_id)) && v.fuente === "asistencia"
+                ? `<div class="nota"><a href="informe-horas.html?periodo=${v.periodo_id}&trabajador=${v.trabajador_id}">ver días</a></div>` : "") },
         { titulo: "Mes de origen", valor: (v) => v.mes_origen ?? "", html: (v) => v.mes_origen ? escaparHtml(v.mes_origen.slice(5, 7) + "-" + v.mes_origen.slice(0, 4)) : "" },
         { titulo: "Glosa", valor: (v) => v.glosa ?? "" },
         { titulo: "Fuente", valor: (v) => TEXTOS.fuenteRegistro[v.fuente] ?? v.fuente },
         { titulo: "Estado", valor: (v) => textoEstado("variable", v.estado), html: (v) => insignia("variable", v.estado) },
         { titulo: "", orden: false, valor: () => "", html: botones }
     ],
-    filtros: [{ titulo: "Estado", valor: (v) => v.estado, opciones: opcionesDe("variable") }]
+    filtros: [
+        { titulo: "Estado", valor: (v) => v.estado, opciones: opcionesDe("variable"), inicial: PEDIDO_HORAS === "pendientes" ? "pendiente" : undefined },
+        // Paquete CP: separar las horas extra del resto de las variables.
+        { titulo: "Clase", valor: (v) => (esHoras(conceptoPorId.get(v.concepto_id)) ? "horas" : "otras"), opciones: [["horas", "Horas extra"], ["otras", "Otras variables"]], inicial: PEDIDO_HORAS ? "horas" : undefined }
+    ]
 })
 
 function botones(v) {
@@ -285,7 +295,60 @@ async function cargarVariables() {
     }
     variables = resultado.datos
     tabla.mostrar(variables)
+    dibujarPanelHoras()
 }
+
+// ---------- Paquete CP: horas extra del mes ----------
+
+const horasTexto = (n) => `${Number(n).toLocaleString("es-CL", { maximumFractionDigits: 2 })} h`
+
+function dibujarPanelHoras() {
+    const periodo = periodoElegido()
+    const deHoras = variables.filter((v) => esHoras(conceptoPorId.get(v.concepto_id)))
+    const panel = document.getElementById("panelHoras")
+    panel.hidden = !periodo || deHoras.length === 0
+    if (panel.hidden) return
+    const suma = (lista) => lista.reduce((s, v) => s + Number(v.cantidad ?? 0), 0)
+    const pendientes = deHoras.filter((v) => v.estado === "pendiente")
+    const aprobadas = deHoras.filter((v) => v.estado === "aprobada")
+    const personas = (lista) => new Set(lista.map((v) => v.trabajador_id)).size
+    document.getElementById("textoHoras").innerHTML =
+        `<span class="insignia ${pendientes.length ? "advertencia" : "exito"}">${pendientes.length} pendiente(s) · ${horasTexto(suma(pendientes))}${pendientes.length ? ` · ${personas(pendientes)} trabajador(es)` : ""}</span> `
+        + `<span class="insignia exito">${aprobadas.length} aprobada(s) · ${horasTexto(suma(aprobadas))}</span>`
+        + (pendientes.length ? `<br><span class="texto-suave">Las pendientes no entran a la liquidación, y ni la liquidación ni el periodo se cierran mientras haya pendientes.</span>` : "")
+    document.getElementById("enlaceInformeHoras").href = `informe-horas.html?periodo=${periodo.id}`
+    const aprobar = document.getElementById("btnAprobarHoras")
+    aprobar.hidden = !(pendientes.length > 0 && periodo.estado === "abierto" && jefaturaEnEmpresaActual())
+    aprobar.textContent = `Aprobar horas extra pendientes (${pendientes.length})`
+}
+
+function filtroDeTabla(indice) {
+    return document.querySelector(`#tablaVariables .tabla-filtro[data-filtro="${indice}"]`)
+}
+
+document.getElementById("btnSoloHoras").addEventListener("click", function () {
+    const clase = filtroDeTabla(1)
+    clase.value = clase.value === "horas" ? "" : "horas"
+    clase.dispatchEvent(new Event("change"))
+    this.textContent = clase.value === "horas" ? "Ver todas las variables" : "Ver solo horas extra"
+})
+
+document.getElementById("btnAprobarHoras").addEventListener("click", async function () {
+    limpiarMensajes()
+    const periodo = periodoElegido()
+    const pendientes = variables.filter((v) => v.estado === "pendiente" && esHoras(conceptoPorId.get(v.concepto_id)))
+    const horas = pendientes.reduce((s, v) => s + Number(v.cantidad ?? 0), 0)
+    if (!confirm(`¿Aprobar ${pendientes.length} variable(s) de horas extra pendientes (${horasTexto(horas)}) de ${new Set(pendientes.map((v) => v.trabajador_id)).size} trabajador(es)?\n\nRevisa antes el detalle por día si tienes dudas.`)) {
+        return
+    }
+    const resultado = await llamarApi("/api/variables/aprobar-horas-extra", { method: "POST", body: JSON.stringify({ periodo_id: periodo.id }) })
+    if (resultado.status !== 200) {
+        mensaje("error", resultado.datos?.error ?? "No se pudieron aprobar las horas extra")
+        return
+    }
+    mensaje("info", `Se aprobaron ${resultado.datos.aprobadas} variable(s) de horas extra (${horasTexto(resultado.datos.horas)}). Si alguna liquidación ya estaba calculada, recalcúlala.`)
+    cargarVariables()
+})
 
 function salirDeEdicion() {
     variableEnEdicion = null

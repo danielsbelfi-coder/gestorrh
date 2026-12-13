@@ -114,7 +114,10 @@ async function mesAsistencia({ empresa_id, anio, mes }, empresasPermitidas) {
         const diaSemana = new Date(`${fecha}T00:00:00Z`).getUTCDay() || 7
         return { fecha, dia: i + 1, diaSemana, corto: DIAS_CORTOS[diaSemana] }
     })
-    return { empresa_id: empresaId, anio: m.anio, mes: m.mes, periodo: periodo ? { id: periodo.id, estado: periodo.estado } : null, dias, trabajadores: filas }
+    // Paquete CP: horas extra del mes en Variables (pendientes de aprobar y aprobadas), para el panel del cierre.
+    const horasExtra = periodo === null ? null
+        : await require("../remuneraciones/variable_periodo.service.js").horasExtraDelPeriodo(periodo.id, trabajadores.map((t) => t.id))
+    return { empresa_id: empresaId, anio: m.anio, mes: m.mes, periodo: periodo ? { id: periodo.id, estado: periodo.estado } : null, horas_extra: horasExtra, dias, trabajadores: filas }
 }
 
 module.exports = { LETRAS, celdaDelDia, totalesDe, mesAsistencia }

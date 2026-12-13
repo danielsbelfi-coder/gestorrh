@@ -2336,3 +2336,17 @@ body.rol-digitador [data-aprobar-descanso] {
 .cifra-cierre.exito strong { color: #116329; }
 .cifra-cierre.advertencia strong { color: #9a6700; }
 .cifra-cierre.peligro strong { color: var(--peligro); }
+
+/* Paquete CP: horas extra del mes en Variables */
+.panel-horas {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    border-left: 4px solid #ba7517;
+}
+
+.panel-horas p {
+    margin: 6px 0 0;
+}

@@ -1,7 +1,12 @@
 const {
     crearVariable, listarVariables, editarVariable,
-    eliminarVariable, aprobarVariable, devolverVariable
+    eliminarVariable, aprobarVariable, devolverVariable, aprobarHorasExtra
 } = require("./variable_periodo.service.js")
+
+// Paquete CP: aprobar en bloque las horas extra pendientes.
+async function aprobarHoras(req, res) {
+    res.status(200).json(await aprobarHorasExtra(req.body ?? {}, req.empresasPermitidas, req.usuario.id))
+}
 const { importarVariables, plantillaDeImportacion } = require("./importacion_variables.service.js")
 
 async function importar(req, res) {
@@ -46,6 +51,7 @@ async function devolver(req, res) {
 }
 
 module.exports = {
+    aprobarHoras,
     importar,
     plantillaImportacion,
     listar,
