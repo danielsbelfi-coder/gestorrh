@@ -2287,3 +2287,43 @@ body.rol-digitador [data-aprobar-descanso] {
 .grilla-asis tr.fila-cerrada .celda-asis {
     opacity: 0.6;
 }
+
+/* Paquete CL: panel del paso 3 (cierre de asistencia) */
+.panel-cierre {
+    border-left: 4px solid var(--primario);
+    margin-bottom: 16px;
+}
+
+.panel-cierre h2 {
+    margin-top: 0;
+}
+
+.cifras-cierre {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+    margin: 10px 0;
+}
+
+.cifra-cierre {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 12px;
+    border: 1px solid var(--borde);
+    border-radius: var(--radio-chico);
+    background: var(--fondo);
+}
+
+.cifra-cierre strong {
+    font-size: 1.4rem;
+}
+
+.cifra-cierre span {
+    font-size: 0.85rem;
+    color: var(--texto-suave);
+}
+
+.cifra-cierre.exito strong { color: #116329; }
+.cifra-cierre.advertencia strong { color: #9a6700; }
+.cifra-cierre.peligro strong { color: var(--peligro); }

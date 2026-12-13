@@ -18,6 +18,24 @@
             </div>
             <label>Mes<input type="month" id="mes"></label>
         </div>
+        <!-- Paquete CL: al entrar desde «Cierre de asistencia» (paso 3) se ve el estado del cierre del mes. -->
+        <section class="tarjeta panel-cierre" id="panelCierre" hidden>
+            <h2>Paso 3 · Cierre de asistencia <span id="mesCierre" class="texto-suave"></span></h2>
+            <div class="cifras-cierre">
+                <div class="cifra-cierre exito"><strong id="cifraCerrados">0</strong><span>Cerrados</span></div>
+                <div class="cifra-cierre"><strong id="cifraListos">0</strong><span>Listos para cerrar</span></div>
+                <div class="cifra-cierre advertencia"><strong id="cifraPendientes">0</strong><span>Con marcas pendientes</span></div>
+                <div class="cifra-cierre peligro"><strong id="cifraAvisos">0</strong><span>Con avisos (revisar)</span></div>
+            </div>
+            <p id="textoCierre"></p>
+            <div class="acciones">
+                <button type="button" id="panelCerrar">Cerrar los listos</button>
+                <button type="button" class="secundario" id="panelAprobar">Aprobar pendientes</button>
+                <button type="button" class="secundario" id="panelFaltan">Ver solo los que faltan</button>
+                <a class="boton secundario" id="panelSiguiente" href="variables.html">Paso 4: Variables →</a>
+            </div>
+        </section>
+
         <p id="mensajeError" role="alert"></p>
         <p id="mensajeInfo" role="status"></p>
 
@@ -27,6 +45,7 @@
                 <select id="filtroCentro" aria-label="Centro de costo"><option value="">Centro de costo: todos</option></select>
                 <select id="filtroJornada" aria-label="Jornada"><option value="">Jornada: todas</option></select>
                 <label class="casilla"><input type="checkbox" id="soloExcepciones"> Solo con excepciones o avisos</label>
+                <label class="casilla"><input type="checkbox" id="soloSinCerrar"> Solo sin cerrar</label>
                 <button type="button" class="secundario" id="btnAprobarPendientes" hidden>Aprobar pendientes</button>
                 <button type="button" id="btnCerrarMes" hidden>Cerrar asistencia del mes</button>
             </div>

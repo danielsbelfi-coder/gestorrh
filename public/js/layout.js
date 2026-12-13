@@ -264,12 +264,16 @@ function guardarLateralOculto(oculto) {
 
 function armarLateral(usuario) {
     // Una pantalla de detalle (por ejemplo persona.html) puede marcar en el menú a su lista con data-menu.
-    const paginaActual = document.querySelector("main.contenido")?.dataset.menu
-        || location.pathname.split("/").pop() || "index.html"
+    const archivo = location.pathname.split("/").pop() || "index.html"
+    const definidos = gruposDelMenu(usuario)
+    // Paquete CL: un enlace con consulta (asistencia-mes.html?cierre) se marca cuando la URL empieza con ella.
+    const conConsulta = definidos.flatMap((g) => g.enlaces.map(([href]) => href))
+        .find((href) => href.includes("?") && location.search && (archivo + location.search).startsWith(href))
+    const paginaActual = document.querySelector("main.contenido")?.dataset.menu || conConsulta || archivo
 
     const estado = estadoGrupos()
 
-    const grupos = gruposDelMenu(usuario).map((grupo) => {
+    const grupos = definidos.map((grupo) => {
         const tieneActivo = grupo.enlaces.some(([href]) => href === paginaActual)
         const enlaces = grupo.enlaces.map(([href, texto, nombreIcono, paso]) => {
             const activo = href === paginaActual ? " activo" : ""

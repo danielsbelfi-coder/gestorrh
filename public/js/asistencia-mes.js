@@ -46,7 +46,9 @@ function visibles() {
     const centro = document.getElementById("filtroCentro").value
     const jornada = document.getElementById("filtroJornada").value
     const solo = document.getElementById("soloExcepciones").checked
+    const sinCerrar = document.getElementById("soloSinCerrar").checked
     return datos.trabajadores.filter((t) =>
+        (!sinCerrar || !t.cerrado) &&
         (!texto || normalizar(`${t.nombre} ${t.rut}`).includes(texto))
         && (!centro || (centro === "sin" ? !t.centro : String(t.centro?.id) === centro))
         && (!jornada || t.jornada === jornada)
@@ -85,6 +87,77 @@ function tituloCelda(t, d) {
     return partes.join("\n")
 }
 
+// ---------- Paquete CL: panel del paso 3 (al entrar desde «Cierre de asistencia») ----------
+
+const modoCierre = new URLSearchParams(location.search).has("cierre")
+
+function listaNombres(trabajadores) {
+    const nombres = trabajadores.map((t) => t.nombre)
+    return nombres.length <= 4 ? nombres.join(", ") : `${nombres.slice(0, 4).join(", ")} y ${nombres.length - 4} más`
+}
+
+function dibujarPanelCierre() {
+    const panel = document.getElementById("panelCierre")
+    panel.hidden = !modoCierre
+    if (!modoCierre) return
+    const { anio, mes } = mesElegido()
+    document.getElementById("mesCierre").textContent = `· ${NOMBRES_MES[mes - 1].toLowerCase()} ${anio}`
+    const todos = datos.trabajadores
+    const cerrados = todos.filter((t) => t.cerrado)
+    const conPendientes = todos.filter((t) => !t.cerrado && t.totales.pendientes > 0)
+    const listos = todos.filter((t) => !t.cerrado && t.totales.pendientes === 0)
+    const conAvisos = todos.filter((t) => !t.cerrado && t.totales.avisos > 0)
+    document.getElementById("cifraCerrados").textContent = `${cerrados.length} de ${todos.length}`
+    document.getElementById("cifraListos").textContent = listos.length
+    document.getElementById("cifraPendientes").textContent = conPendientes.length
+    document.getElementById("cifraAvisos").textContent = conAvisos.length
+
+    const jefatura = jefaturaEnEmpresaActual()
+    const abierto = datos.periodo?.estado === "abierto"
+    let texto
+    if (!datos.periodo) texto = "Este mes todavía no tiene periodo de remuneraciones: ábrelo en el paso 1 (Periodo) para poder cerrar la asistencia."
+    else if (!abierto) texto = "El periodo de remuneraciones de este mes ya está cerrado."
+    else if (todos.length > 0 && cerrados.length === todos.length) texto = "Toda la asistencia del mes está cerrada. Siguiente: revisa y aprueba las horas extra propuestas en Variables (paso 4)."
+    else {
+        const partes = []
+        if (conPendientes.length) partes.push(`Antes de cerrar, aprueba o quita las marcas pendientes de: ${listaNombres(conPendientes)}.`)
+        if (conAvisos.length) partes.push(`Revisa los avisos (celdas con contorno rojo) de: ${listaNombres(conAvisos)}; no impiden cerrar.`)
+        if (listos.length) partes.push(`${listos.length} trabajador(es) se pueden cerrar ahora.`)
+        if (!jefatura) partes.push("El cierre lo hace la jefatura (ADMIN o JEFE_RRHH).")
+        texto = partes.join(" ")
+    }
+    document.getElementById("textoCierre").textContent = texto
+
+    const cerrar = document.getElementById("panelCerrar")
+    cerrar.hidden = !(jefatura && abierto && listos.length > 0)
+    cerrar.textContent = `Cerrar los ${listos.length} listos`
+    const aprobar = document.getElementById("panelAprobar")
+    const pendientes = todos.reduce((s, t) => s + (t.cerrado ? 0 : t.totales.pendientes), 0)
+    aprobar.hidden = !(jefatura && abierto && pendientes > 0)
+    aprobar.textContent = `Aprobar pendientes (${pendientes})`
+    const faltan = document.getElementById("panelFaltan")
+    faltan.hidden = cerrados.length === 0 || cerrados.length === todos.length
+    faltan.textContent = document.getElementById("soloSinCerrar").checked ? "Ver a todos" : "Ver solo los que faltan"
+    const siguiente = document.getElementById("panelSiguiente")
+    siguiente.hidden = !datos.periodo
+    if (datos.periodo) siguiente.href = `variables.html?periodo=${datos.periodo.id}`
+}
+
+document.getElementById("panelCerrar").addEventListener("click", () => {
+    // Cierra a los listos de todo el mes (sin los filtros de la grilla).
+    for (const id of ["buscar", "filtroCentro", "filtroJornada"]) document.getElementById(id).value = ""
+    for (const id of ["soloExcepciones", "soloSinCerrar"]) document.getElementById(id).checked = false
+    dibujar()
+    document.getElementById("btnCerrarMes").click()
+})
+document.getElementById("panelAprobar").addEventListener("click", () => document.getElementById("btnAprobarPendientes").click())
+document.getElementById("panelFaltan").addEventListener("click", () => {
+    const casilla = document.getElementById("soloSinCerrar")
+    casilla.checked = !casilla.checked
+    cerrarSeleccion()
+    dibujar()
+})
+
 function textoCierre(t) {
     if (t.cerrado) return `<span class="insignia exito" title="Cerrada el ${new Date(t.fecha_cierre).toLocaleDateString("es-CL")}">Cerrada</span>`
     if (t.totales.pendientes > 0) return `<span class="insignia advertencia" title="Marcas pendientes de aprobación: no se puede cerrar">${t.totales.pendientes} pend.</span>`
@@ -92,6 +165,7 @@ function textoCierre(t) {
 }
 
 function dibujar() {
+    dibujarPanelCierre()
     const lista = visibles()
     const total = datos.trabajadores.length
     const pendientes = datos.trabajadores.reduce((s, t) => s + t.totales.pendientes, 0)
@@ -363,7 +437,7 @@ document.getElementById("btnCerrarMes").addEventListener("click", async () => {
     }
 })
 
-for (const id of ["buscar", "filtroCentro", "filtroJornada", "soloExcepciones"]) {
+for (const id of ["buscar", "filtroCentro", "filtroJornada", "soloExcepciones", "soloSinCerrar"]) {
     document.getElementById(id).addEventListener(id === "buscar" ? "input" : "change", () => { cerrarSeleccion(); dibujar() })
 }
 document.getElementById("mes").addEventListener("change", () => { limpiarMensajes(); cargar() })
