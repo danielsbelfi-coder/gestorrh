@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GestorRH - Asistencia del mes</title>
+    <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="css/app.css">
+</head>
+
+<body>
+    <main class="contenido" data-empresa data-titulo="Asistencia del mes">
+        <div class="encabezado-pagina">
+            <div>
+                <h1>Asistencia del mes</h1>
+                <p>Cada trabajador cumple su jornada salvo lo que se registre aquí: fallas, permisos, atrasos, vacaciones y licencias. Selecciona un día, o arrastra sobre varios días de un trabajador, y elige qué pasó. Es la misma información del libro de asistencia: el anticipo, el resumen y la liquidación la leen de ahí.</p>
+            </div>
+            <label>Mes<input type="month" id="mes"></label>
+        </div>
+        <p id="mensajeError" role="alert"></p>
+        <p id="mensajeInfo" role="status"></p>
+
+        <section class="tarjeta">
+            <div class="filtros-asistencia">
+                <input type="search" id="buscar" placeholder="Buscar por nombre o RUT…" aria-label="Buscar">
+                <select id="filtroCentro" aria-label="Centro de costo"><option value="">Centro de costo: todos</option></select>
+                <select id="filtroJornada" aria-label="Jornada"><option value="">Jornada: todas</option></select>
+                <label class="casilla"><input type="checkbox" id="soloExcepciones"> Solo con excepciones o avisos</label>
+                <button type="button" class="secundario" id="btnAprobarPendientes" hidden>Aprobar pendientes</button>
+            </div>
+            <p id="resumenMes" class="texto-suave"></p>
+            <div class="tabla-ancha" id="grillaAsistencia"></div>
+
+            <div class="barra-seleccion" id="barraSeleccion" hidden>
+                <p id="textoSeleccion"></p>
+                <div class="acciones" id="accionesSeleccion">
+                    <button type="button" data-accion="inasistencia">Falla</button>
+                    <button type="button" data-accion="permiso_con_goce">Permiso con goce</button>
+                    <button type="button" data-accion="permiso_sin_goce">Sin goce</button>
+                    <button type="button" data-accion="atraso">Atraso</button>
+                    <button type="button" class="secundario" data-accion="vacaciones">Vacaciones ↗</button>
+                    <button type="button" class="secundario" data-accion="licencia">Licencia ↗</button>
+                    <button type="button" class="secundario" data-accion="trabaja" data-art25>Programar: trabaja</button>
+                    <button type="button" class="secundario" data-accion="descansa" data-art25>Programar: descansa</button>
+                    <button type="button" class="secundario peligro" data-accion="quitar">Quitar</button>
+                    <button type="button" class="secundario" data-accion="cancelar">Cancelar</button>
+                </div>
+                <form class="atraso-hora" id="formAtraso" hidden>
+                    <label>Hora real de llegada<input type="time" id="horaLlegada" required></label>
+                    <button type="submit">Guardar atraso</button>
+                </form>
+            </div>
+
+            <p class="leyenda-asistencia texto-suave">
+                <span class="celda-asis"></span> Trabaja según su jornada
+                <span class="celda-asis dia-libre">·</span> Descanso o feriado
+                <span class="celda-asis letra-F">F</span> Falla
+                <span class="celda-asis letra-P">P</span> Permiso con goce
+                <span class="celda-asis letra-S">S</span> Sin goce
+                <span class="celda-asis letra-V">V</span> Vacaciones
+                <span class="celda-asis letra-L">L</span> Licencia
+                <span class="celda-asis letra-A">A</span> Atraso
+                <span class="celda-asis letra-T">T</span><span class="celda-asis letra-D">D</span> Chofer art. 25 programado
+                <span class="celda-asis pendiente">F</span> Pendiente de aprobación
+                <span class="celda-asis con-aviso"></span> Con aviso
+            </p>
+        </section>
+    </main>
+
+    <script src="js/api.js"></script>
+    <script src="js/layout.js"></script>
+    <script src="js/avisos.js"></script>
+    <script src="js/componentes.js"></script>
+    <script src="js/asistencia-mes.js"></script>
+</body>
+
+</html>

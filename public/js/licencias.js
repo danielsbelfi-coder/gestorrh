@@ -98,5 +98,7 @@ document.addEventListener("empresa-lista", async function () {
     limpiarMensajes()
     datosTrabajadores = (await trabajadoresDeLaEmpresa()) ?? datosTrabajadores
     buscadorVigenteEnFecha(document.getElementById("trabajador"), document.getElementById("fechaInicio"), datosTrabajadores.trabajadores, (t) => t.textoBuscador)
+    // Paquete CI: viene de «Asistencia del mes» con el trabajador y las fechas.
+    prellenarDesdeUrl({ panel: document.getElementById("panelCrear"), campoDesde: document.getElementById("fechaInicio"), campoHasta: document.getElementById("fechaTermino"), buscador: document.getElementById("trabajador"), trabajadores: datosTrabajadores.trabajadores, textoDe: (t) => t.textoBuscador })
     cargarLicencias()
 })

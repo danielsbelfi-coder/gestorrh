@@ -142,7 +142,7 @@ async function libroDelTrabajador(trabajador, anio, mes, transaction, { conSeman
 
     return {
         ...libro,
-        contrato: { id: contrato.id, comuna_prestacion: contrato.comuna_prestacion, tipo_jornada: contrato.tipo_jornada },
+        contrato: { id: contrato.id, comuna_prestacion: contrato.comuna_prestacion, tipo_jornada: contrato.tipo_jornada, cargo_id: contrato.cargo_id ?? null },
         tramos: tramos.map(({ desde, jornada_id, nombre, tipo, ciclo_dias, inicio_ciclo, dias_trabajados, horas_mensuales, festivos, festivo_compensacion }) => ({ desde, jornada_id, nombre, tipo, ciclo_dias, inicio_ciclo, dias_trabajados, horas_mensuales, festivos, festivo_compensacion }))
     }
 }

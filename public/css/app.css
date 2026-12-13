@@ -2169,3 +2169,116 @@ body.rol-digitador [data-aprobar-descanso] {
 .grilla-dias .dia-no-aplica {
     color: #9aa4ae;
 }
+
+/* Paquete CI: grilla de la asistencia del mes */
+.filtros-asistencia {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.filtros-asistencia input[type="search"] {
+    flex: 1 1 220px;
+}
+
+.grilla-asis {
+    border-collapse: separate;
+    border-spacing: 2px;
+    font-size: 0.8rem;
+    user-select: none;
+}
+
+.grilla-asis th,
+.grilla-asis td {
+    padding: 0;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.grilla-asis th.fin-semana {
+    background: var(--fondo);
+}
+
+.grilla-asis td.numero,
+.grilla-asis th[title] {
+    padding: 0 6px;
+}
+
+.grilla-asis .grilla-nombre {
+    text-align: left;
+    min-width: 230px;
+    max-width: 260px;
+    padding-right: 10px;
+    white-space: normal;
+    position: sticky;
+    left: 0;
+    background: var(--superficie);
+    z-index: 1;
+}
+
+.celda-asis {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 26px;
+    border-radius: 6px;
+    border: 1px solid #d0d7de;
+    background: #fff;
+    font-weight: 700;
+    font-size: 0.78rem;
+    cursor: pointer;
+    vertical-align: middle;
+}
+
+.celda-asis.dia-libre { background: #eef1f4; color: #8a96a3; border-color: #e1e6eb; }
+.celda-asis.fuera { background: repeating-linear-gradient(45deg, #f3f4f6, #f3f4f6 4px, #e5e7eb 4px, #e5e7eb 8px); border-color: #e5e7eb; cursor: default; }
+.celda-asis.letra-F { background: #fde8e8; color: #a40e26; border-color: #f5b5b5; }
+.celda-asis.letra-P { background: #e6f1fb; color: #0c447c; border-color: #b5d4f4; }
+.celda-asis.letra-S { background: #faeeda; color: #633806; border-color: #fac775; }
+.celda-asis.letra-V { background: #e1f5ee; color: #085041; border-color: #9fe1cb; }
+.celda-asis.letra-L { background: #eeedfe; color: #3c3489; border-color: #cecbf6; }
+.celda-asis.letra-A { background: #faeeda; color: #633806; border: 1px dashed #ba7517; }
+.celda-asis.letra-T { background: #dff3e4; color: #116329; border-color: #9fd8ad; }
+.celda-asis.letra-D { background: #eef1f4; color: #57606a; border-color: #d0d7de; }
+.celda-asis.pendiente { border-style: dashed; border-width: 2px; }
+.celda-asis.con-aviso { box-shadow: 0 0 0 2px var(--peligro); }
+.celda-asis.seleccionada { outline: 3px solid var(--primario); outline-offset: 1px; }
+
+.leyenda-asistencia {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    margin-top: 12px;
+}
+
+.leyenda-asistencia .celda-asis {
+    width: 20px;
+    height: 20px;
+    cursor: default;
+}
+
+.barra-seleccion {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    margin-top: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--primario);
+    border-radius: var(--radio-chico);
+    background: var(--superficie);
+}
+
+.barra-seleccion p {
+    margin: 0 0 8px;
+}
+
+.atraso-hora {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    margin-top: 8px;
+}

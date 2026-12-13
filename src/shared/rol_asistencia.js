@@ -11,6 +11,8 @@ const ROL = "ASISTENCIA"
 const RUTAS = [
     ["*", "/api/asistencias"],
     ["*", "/api/turnos-conduccion"],
+    // Paquete CI: la grilla de la asistencia del mes (solo lectura; registra con /api/asistencias).
+    ["GET", "/api/asistencia-mes"],
     ["GET", "/api/tipos-espera"],
     ["GET", "/api/feriados"],
     ["GET", "/api/empresas"],

@@ -775,3 +775,27 @@ async function anularContratoConMotivo(id, { firmado = false } = {}) {
     mensaje("info", `Contrato #${id} anulado.`)
     return true
 }
+
+// Paquete CI: abre el formulario de una pantalla con el trabajador y las fechas que vienen en la URL
+// (?trabajador=ID&desde=AAAA-MM-DD&hasta=AAAA-MM-DD), por ejemplo desde «Asistencia del mes».
+function prellenarDesdeUrl({ panel, campoDesde, campoHasta, buscador, trabajadores, textoDe }) {
+    const params = new URLSearchParams(location.search)
+    const id = Number(params.get("trabajador"))
+    const desde = params.get("desde")
+    const hasta = params.get("hasta") ?? desde
+    if (!id || !desde) return false
+    campoDesde.value = desde
+    campoHasta.value = hasta
+    campoDesde.dispatchEvent(new Event("change"))
+    campoHasta.dispatchEvent(new Event("change"))
+    const trabajador = trabajadores.find((t) => t.id === id)
+    if (trabajador) {
+        buscador.value = textoDe(trabajador)
+        buscador.dispatchEvent(new Event("input"))
+    }
+    if (panel) {
+        panel.open = true
+        panel.scrollIntoView({ block: "start" })
+    }
+    return true
+}

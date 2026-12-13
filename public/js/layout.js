@@ -73,7 +73,7 @@ function gruposDelMenu(usuario) {
 
     // Paquete AO: digitador de asistencia en todas sus empresas: solo sus tres pantallas.
     if (esDigitador(usuario)) {
-        return [{ titulo: "Asistencia", enlaces: [["libro.html", "Libro de asistencia", "libro"], ["asistencias.html", "Marcas de asistencia", "asistencias"], ["turnos.html", "Turnos de conducción", "bus"]] }]
+        return [{ titulo: "Asistencia", enlaces: [["asistencia-mes.html", "Asistencia del mes", "calendario"], ["libro.html", "Libro de asistencia", "libro"], ["asistencias.html", "Marcas de asistencia", "asistencias"], ["turnos.html", "Turnos de conducción", "bus"]] }]
     }
 
     // Orden del proceso: primero la empresa y sus usuarios, luego las personas, el periodo y la asistencia, y al final las liquidaciones.
@@ -117,6 +117,8 @@ function gruposDeEmpresa(usuario, conInicio, empresa = [["empresas.html", "Empre
         {
             titulo: "Asistencia y turnos",
             enlaces: [
+                // Paquete CI: la grilla del mes, primera de la sección.
+                ["asistencia-mes.html", "Asistencia del mes", "calendario"],
                 ["libro.html", "Libro de asistencia", "libro"],
                 ["asistencias.html", "Marcas de asistencia", "asistencias"],
                 ["programacion-turnos.html", "Programación de turnos", "calendario"],
