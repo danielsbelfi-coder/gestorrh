@@ -14,7 +14,7 @@
         <div class="encabezado-pagina">
             <div>
                 <h1>Asistencia del mes</h1>
-                <p>Cada trabajador cumple su jornada salvo lo que se registre aquí: fallas, permisos, atrasos, vacaciones y licencias. Selecciona un día, o arrastra sobre varios días de un trabajador, y elige qué pasó. Lo que registra la jefatura (ADMIN o JEFE_RRHH) queda aprobado al instante; lo de RRHH o el digitador queda pendiente (borde punteado) hasta que la jefatura lo apruebe. Es la misma información del libro de asistencia: el anticipo, el resumen y la liquidación la leen de ahí.</p>
+                <p>Cada trabajador cumple su jornada salvo lo que se registre aquí: fallas, permisos, atrasos, vacaciones y licencias. Selecciona un día, o arrastra sobre varios días de un trabajador, y elige qué pasó. Lo que registra la jefatura (ADMIN o JEFE_RRHH) queda aprobado al instante; lo de RRHH o el digitador queda pendiente (letra hueca, con borde punteado) hasta que la jefatura lo apruebe. Es la misma información del libro de asistencia: el anticipo, el resumen y la liquidación la leen de ahí.</p>
             </div>
             <label>Mes<input type="month" id="mes"></label>
         </div>
@@ -86,7 +86,7 @@
                 <span class="celda-asis letra-V">V</span> Vacaciones
                 <span class="celda-asis letra-L">L</span> Licencia
                 <span class="celda-asis letra-A">A</span> Atraso
-                <span class="celda-asis letra-F pendiente">F</span> Pendiente de aprobación
+                <span class="celda-asis letra-F pendiente">F</span><span class="celda-asis letra-P pendiente">P</span> Pendiente de aprobación (letra hueca)
                 <span class="celda-asis con-aviso"></span> Con aviso
             </p>
             <p class="texto-suave">Al cerrar a un trabajador se fijan sus días del mes (fallas, sin goce, vacaciones, licencias y atrasos) y se proponen sus horas extra en Variables; con eso queda listo para la liquidación. No se cierra a quien tenga marcas pendientes de aprobación. Cerrado, sus marcas del mes no se pueden cambiar hasta que la jefatura lo reabra. Si cambian sus vacaciones o licencias del mes, se reabre solo y hay que volver a cerrarlo. <a href="resumenes.html">Ver los resúmenes del mes (detalle y casos manuales)</a>.</p>

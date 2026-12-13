@@ -2239,7 +2239,7 @@ body.rol-digitador [data-aprobar-descanso] {
 .celda-asis.letra-S { background: #faeeda; color: #633806; border-color: #fac775; }
 .celda-asis.letra-V { background: #e1f5ee; color: #085041; border-color: #9fe1cb; }
 .celda-asis.letra-L { background: #eeedfe; color: #3c3489; border-color: #cecbf6; }
-.celda-asis.letra-A { background: #faeeda; color: #633806; border: 1px dashed #ba7517; }
+.celda-asis.letra-A { background: #faeeda; color: #633806; border: 1px solid #ba7517; }
 .celda-asis.letra-T { background: #dff3e4; color: #116329; border-color: #9fd8ad; }
 .celda-asis.letra-D { background: #fde8e8; color: #a40e26; border-color: #f5b5b5; }
 /* Paquete CM: domingo o feriado (trabajado: T roja; de descanso: punto rojo) y art. 25 sin programar */
@@ -2247,7 +2247,12 @@ body.rol-digitador [data-aprobar-descanso] {
 .celda-asis.descanso-especial { background: #fde8e8; color: #cf222e; border-color: #f5b5b5; font-size: 1.05rem; }
 .celda-asis.sin-programar { background: #fff; border: 1px dashed #b6bec8; }
 .grilla-asis th.dia-especial, .grilla-asis th.dia-especial .texto-suave { color: #cf222e; }
-.celda-asis.pendiente { border-style: dashed; border-width: 2px; }
+/* Paquete CN: pendiente de aprobación = letra hueca (fondo blanco, borde punteado); aprobada = llena. */
+.celda-asis.pendiente { background: #fff; border-style: dashed; border-width: 2px; }
+.celda-asis.letra-F.pendiente { color: #cf222e; border-color: #cf222e; }
+.celda-asis.letra-P.pendiente { border-color: #6fa8dc; }
+.celda-asis.letra-S.pendiente,
+.celda-asis.letra-A.pendiente { border-color: #ba7517; }
 .celda-asis.con-aviso { box-shadow: 0 0 0 2px var(--peligro); }
 .celda-asis.seleccionada { outline: 3px solid var(--primario); outline-offset: 1px; }
 
