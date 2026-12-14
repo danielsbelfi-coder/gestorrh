@@ -115,7 +115,7 @@ async function libroDelTrabajador(trabajador, anio, mes, transaction, { conSeman
 
     // Paquete CG: choferes del art. 25: días de trabajo y descanso programados y avisos contra los turnos registrados.
     if (tramos.some((t) => t.tipo === "art25")) {
-        await marcarProgramacionArt25(libro, trabajador.id, primerDia, ultimoDia, transaction)
+        await marcarProgramacionArt25(libro, trabajador.id, primerDia, ultimoDia, transaction, tramos)
     }
 
     // Paquete AE: descanso dominical de los exceptuados del art. 38 (dos domingos libres al mes).
@@ -148,7 +148,10 @@ async function libroDelTrabajador(trabajador, anio, mes, transaction, { conSeman
 }
 
 // Paquete CG: en los días del art. 25 (esperado «turnos»), lo programado (trabaja / descansa) y su aviso.
-async function marcarProgramacionArt25(libro, trabajadorId, primerDia, ultimoDia, transaction) {
+// Paquete CU: también los feriados de un tramo del art. 25 (el libro los deja como «feriado», pero el chofer puede estar
+// programado para trabajarlos o descansarlos); antes solo se marcaban los días «turnos» y el feriado trabajado se veía
+// como descanso en la grilla.
+async function marcarProgramacionArt25(libro, trabajadorId, primerDia, ultimoDia, transaction, tramos = []) {
     const { ProgramacionDia } = require("./programacion_dia.model.js")
     const { TurnoConduccion } = require("../shared/associations.js")
     const { avisoDelDia } = require("./programacion_dias.js")
@@ -161,8 +164,10 @@ async function marcarProgramacionArt25(libro, trabajadorId, primerDia, ultimoDia
         turnos.set(f, (turnos.get(f) ?? 0) + 1)
     }
     const hoy = hoyEnChile()
+    const esArt25 = (fecha) => [...tramos].reverse().find((t) => String(t.desde) <= fecha)?.tipo === "art25"
     for (const dia of libro.dias) {
-        if (dia.esperado?.tipo !== "turnos") continue
+        const tipo = dia.esperado?.tipo
+        if (tipo !== "turnos" && !(tipo === "feriado" && esArt25(dia.fecha))) continue
         const programado = programados.has(dia.fecha) ? programados.get(dia.fecha) : null
         dia.esperado = { ...dia.esperado, programado }
         const aviso = avisoDelDia({ fecha: dia.fecha, programado, turnos: turnos.get(dia.fecha) ?? 0, hoy, justificado: Boolean(dia.marca) })
