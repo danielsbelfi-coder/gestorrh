@@ -475,3 +475,43 @@ for (const id of ["buscar", "filtroCentro", "filtroJornada", "soloExcepciones", 
 document.getElementById("mes").addEventListener("change", () => { limpiarMensajes(); cargar() })
 document.getElementById("mes").value = new URLSearchParams(location.search).get("mes") ?? hoyIso().slice(0, 7)
 document.addEventListener("empresa-lista", cargar)
+
+// ---------- Paquete CR: descargar en Excel o PDF lo que se ve (con los filtros) ----------
+
+function descripcionDelFiltro() {
+    const partes = []
+    const texto = document.getElementById("buscar").value.trim()
+    if (texto) partes.push(`búsqueda «${texto}»`)
+    const centro = document.getElementById("filtroCentro")
+    if (centro.value) partes.push(`centro de costo: ${centro.selectedOptions[0].textContent}`)
+    const jornada = document.getElementById("filtroJornada")
+    if (jornada.value) partes.push(`jornada: ${jornada.value}`)
+    if (document.getElementById("soloExcepciones").checked) partes.push("solo con excepciones o avisos")
+    if (document.getElementById("soloSinCerrar").checked) partes.push("solo sin cerrar")
+    return partes.join(", ")
+}
+
+async function descargarGrilla(formato) {
+    limpiarMensajes()
+    if (!datos) return
+    const lista = visibles()
+    if (lista.length === 0) {
+        mensaje("error", "No hay trabajadores con esos filtros")
+        return
+    }
+    const { anio, mes } = mesElegido()
+    const parametros = new URLSearchParams({ empresa_id: empresaActual(), anio, mes, filtro: descripcionDelFiltro() })
+    // Solo se mandan los trabajadores si hay filtro (sin filtro van todos).
+    if (lista.length < datos.trabajadores.length) parametros.set("ids", lista.map((t) => t.trabajador_id).join(","))
+    const boton = document.getElementById(formato === "pdf" ? "btnPdf" : "btnExcel")
+    boton.disabled = true
+    try {
+        const r = await descargarArchivo(`/api/asistencia-mes/${formato}?${parametros}`)
+        if (r?.status >= 300) mensaje("error", r.datos?.error ?? "No se pudo descargar")
+    } finally {
+        boton.disabled = false
+    }
+}
+
+document.getElementById("btnExcel").addEventListener("click", () => descargarGrilla("excel"))
+document.getElementById("btnPdf").addEventListener("click", () => descargarGrilla("pdf"))

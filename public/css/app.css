@@ -2350,3 +2350,10 @@ body.rol-digitador [data-aprobar-descanso] {
 .panel-horas p {
     margin: 6px 0 0;
 }
+
+/* Paquete CR: botones de descarga de la grilla */
+.acciones-descarga {
+    display: inline-flex;
+    gap: 6px;
+    margin-left: auto;
+}
