@@ -21,6 +21,12 @@ const Cargo = sequelize.define("Cargo", {
     estado: {
         type: DataTypes.ENUM("activo", "inactivo"),
         defaultValue: "activo"
+    },
+    // Paquete CT: si el cargo conduce vehículos (chofer). null = sin indicar (se trata como chofer); false = no conduce.
+    conduce: {
+        type: DataTypes.BOOLEAN,
+        allowNull: true,
+        defaultValue: null
     }
 }, {
     tableName: "cargos",

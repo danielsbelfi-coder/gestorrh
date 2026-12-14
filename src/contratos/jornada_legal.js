@@ -474,10 +474,14 @@ function notasTipo(jornada) {
 }
 
 // Cláusula de una jornada. horas: horas semanales (promedio) del contrato.
-function clausulaDistribucion(jornada, horas) {
+// Paquete CT: en el art. 25, el límite de manejo (5 horas continuas) es solo del chofer; conduce === false (cargo
+// marcado como que no conduce: auxiliar u otro) lo omite. Sin indicar (null), como chofer. Para los dos: el descanso
+// mínimo en tierra de 8 horas al llegar al terminal tras 8 o más horas en ruta (art. 25 del Código del Trabajo).
+function clausulaDistribucion(jornada, horas, { conduce = null } = {}) {
     const tipo = jornada.tipo ?? "semanal"
     if (tipo === "art25") {
-        return `La jornada ordinaria de trabajo será de ${numeroTexto(jornada.horas_mensuales ?? HORAS_MENSUALES_ART25)} horas mensuales, conforme al artículo 25 del Código del Trabajo, y se distribuirá según la programación de los servicios. El tiempo de los descansos a bordo o en tierra y de las esperas que corresponda cumplir entre turnos sin realizar labor no se imputará a la jornada, y su retribución o compensación se ajustará al acuerdo de las partes. El TRABAJADOR tendrá un descanso mínimo ininterrumpido de ocho horas dentro de cada veinticuatro horas y no manejará más de cinco horas continuas, después de las cuales tendrá un descanso de al menos dos horas.`
+        const base = `La jornada ordinaria de trabajo será de ${numeroTexto(jornada.horas_mensuales ?? HORAS_MENSUALES_ART25)} horas mensuales, conforme al artículo 25 del Código del Trabajo, y se distribuirá según la programación de los servicios. El tiempo de los descansos a bordo o en tierra y de las esperas que corresponda cumplir entre turnos sin realizar labor no se imputará a la jornada, y su retribución o compensación se ajustará al acuerdo de las partes. El TRABAJADOR tendrá un descanso mínimo ininterrumpido de ocho horas dentro de cada veinticuatro horas y, cuando arribe a un terminal después de cumplir en la ruta una jornada de ocho o más horas, un descanso mínimo en tierra de ocho horas.`
+        return conduce === false ? base : `${base} Asimismo, no manejará más de cinco horas continuas, después de las cuales tendrá un descanso de al menos dos horas.`
     }
     const ciclo = conCiclo(jornada)
     const promedio = ciclo ? " en promedio" : ""
@@ -496,8 +500,8 @@ function clausulaDistribucion(jornada, horas) {
 
 // Paquete BQ/BS: varias jornadas pactadas (principal y alternativas) en una sola cláusula breve. Sin plazo de aviso: la
 // programación puede informarse con menos anticipación por necesidades de la empresa.
-function clausulaTurnos(jornadas, horas) {
-    if (jornadas.length === 1) return clausulaDistribucion(jornadas[0], horas)
+function clausulaTurnos(jornadas, horas, opciones = {}) {
+    if (jornadas.length === 1) return clausulaDistribucion(jornadas[0], horas, opciones)
     const colaciones = [...new Set(jornadas.map((j) => lineaColacion(j.dias)))]
     const unaColacion = colaciones.length === 1
     const lineas = [`La jornada ordinaria será de ${numeroTexto(horas)} horas semanales en promedio, en los siguientes turnos pactados:`]

@@ -27,10 +27,17 @@
                 <label>Nombre<input type="text" id="nombre" required></label>
                 <label>Departamento (id, opcional)<input type="text" id="departamentoId"></label>
                 <label class="campo-ancho">Descripción (opcional)<input type="text" id="descripcion"></label>
+                <!-- Paquete CT: para la jornada del art. 25 (cláusula de manejo y alertas de conducción continua). -->
+                <label>¿Conduce vehículos?<select id="conduce">
+                    <option value="">Sin indicar</option>
+                    <option value="si">Sí (chofer)</option>
+                    <option value="no">No (auxiliar u otro)</option>
+                </select></label>
                 <button type="submit">Crear cargo</button>
             </form>
         </details>
 
+        <p class="texto-suave">«¿Conduce vehículos?» se usa en los contratos y anexos con jornada del art. 25: a los cargos que conducen (o sin indicar) la cláusula les agrega el límite de manejo de 5 horas continuas; a los que no conducen (auxiliares) no. También las alertas de conducción continua de los turnos son solo para quien conduce.</p>
         <div id="tablaCargos"></div>
     </main>
 

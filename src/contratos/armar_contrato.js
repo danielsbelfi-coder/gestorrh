@@ -37,7 +37,8 @@ function textoDuracion(contrato) {
     return "El presente contrato es de duración indefinida, pudiendo cualquiera de las partes ponerle término en las condiciones y por las causales establecidas en la ley."
 }
 
-function textoJornada(contrato, jornada, alternativas = [], diasAvisoTurnos = 0) {
+// Paquete CT: conduce = si el cargo conduce vehículos (para la cláusula del art. 25).
+function textoJornada(contrato, jornada, alternativas = [], diasAvisoTurnos = 0, conduce = null) {
     if (contrato.tipo_jornada === "excluido_limitacion") {
         return "El TRABAJADOR queda excluido de la limitación de jornada de trabajo, de conformidad con el inciso segundo del artículo 22 del Código del Trabajo."
     }
@@ -46,14 +47,14 @@ function textoJornada(contrato, jornada, alternativas = [], diasAvisoTurnos = 0)
     // breve, con la colación y las jornadas alternativas en la misma cláusula.
     if (jornada?.dias) {
         const { clausulaTurnos } = require("./jornada_legal.js")
-        const texto = alternativas.length ? clausulaTurnos([jornada, ...alternativas], contrato.horas_semanales) : clausulaDistribucion(jornada, contrato.horas_semanales)
+        const texto = alternativas.length ? clausulaTurnos([jornada, ...alternativas], contrato.horas_semanales, { conduce }) : clausulaDistribucion(jornada, contrato.horas_semanales, { conduce })
         return `${texto}${parcial ? `\n${parcial.trim()}` : ""}`
     }
     return `La jornada ordinaria de trabajo será de ${Number(contrato.horas_semanales)} horas semanales, distribuidas en ${contrato.dias_trabajados} días a la semana.${parcial} La jornada diaria se interrumpirá por el tiempo destinado a colación, que no se considerará trabajado para computar la duración de la jornada, conforme al artículo 34 del Código del Trabajo.`
 }
 
 // Paquete BQ: alternativas = jornadas alternativas pactadas en el contrato; diasAvisoTurnos = anticipación del aviso.
-function armarContrato({ contrato, persona, empresa, cargo, trabajador, afp, isapre, situacion, jornada = null, alternativas = [], diasAvisoTurnos = 0 }) {
+function armarContrato({ contrato, persona, empresa, cargo, trabajador, afp, isapre, situacion, jornada = null, alternativas = [], diasAvisoTurnos = 0, conduce = null }) {
     const nombre = [persona.nombres, persona.apellido_paterno, persona.apellido_materno].filter(Boolean).join(" ")
     const rutTrabajador = formatearRut(persona.rut, persona.dv)
     const rutEmpresa = formatearRut(empresa.rut, empresa.dv)
@@ -76,7 +77,7 @@ function armarContrato({ contrato, persona, empresa, cargo, trabajador, afp, isa
     const cuerpo = [
         `El TRABAJADOR se compromete a desempeñar las funciones de ${cargo.toUpperCase()}${contrato.funciones ? ` (${contrato.funciones})` : ""} y labores complementarias.`,
         `El TRABAJADOR prestará sus servicios en ${contrato.lugar_prestacion_servicios}${comunaPrestacion ? `, comuna de ${comunaPrestacion}` : ""}. Declara conocer las funciones que desempeñará y poseer salud compatible con ellas, y se obliga a cumplir las normas, procedimientos y políticas de la empresa.`,
-        textoJornada(contrato, jornada, alternativas, diasAvisoTurnos),
+        textoJornada(contrato, jornada, alternativas, diasAvisoTurnos, conduce),
         [
             `El EMPLEADOR pagará al TRABAJADOR las siguientes remuneraciones:`,
             `a) Sueldo base ${SISTEMAS[contrato.sistema_remuneracion] ?? contrato.sistema_remuneracion}: $${miles(contrato.sueldo_base)} (${pesosEnPalabras(Math.round(Number(contrato.sueldo_base)))}).`,

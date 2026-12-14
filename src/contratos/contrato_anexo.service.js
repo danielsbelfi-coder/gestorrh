@@ -462,7 +462,8 @@ async function documentoAnexo(contratoId, anexoId, empresasPermitidas) {
         persona: contrato.Trabajador.Persona.toJSON(),
         empresa: empresa.toJSON(),
         cargo: contrato.Cargo?.nombre ?? "",
-        jornadaNueva: jornadaNueva ? jornadaNueva.toJSON() : null
+        jornadaNueva: jornadaNueva ? jornadaNueva.toJSON() : null,
+        conduce: contrato.Cargo?.conduce ?? null
     }), empresaId: empresa.id }
 }
 

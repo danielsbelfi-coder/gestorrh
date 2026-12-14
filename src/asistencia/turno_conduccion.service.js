@@ -137,9 +137,13 @@ async function mapaDeTipos(empresaId) {
 // Libro, tope y jornada del art. 25 del trabajador en el mes (null si no tiene jornada del art. 25 en el mes).
 async function contextoDelMes(trabajador, anio, mes) {
     const libro = await libroDelTrabajador(trabajador, anio, mes)
+    // Paquete CT: si el cargo del contrato conduce (las alertas de conducción continua son solo para choferes).
+    const { Cargo } = require("../shared/associations.js")
+    const cargo = libro.contrato?.cargo_id ? await Cargo.findByPk(libro.contrato.cargo_id, { attributes: ["id", "conduce"] }) : null
+    const conduce = cargo?.conduce ?? null
     const art25 = (libro.tramos ?? []).filter((t) => t.tipo === "art25")
     if (art25.length === 0) {
-        return { libro, jornada: null, topeHoras: 0 }
+        return { libro, jornada: null, topeHoras: 0, conduce }
     }
     const jornada = art25[art25.length - 1]
     // Días del mes cubiertos por el contrato, en días comerciales (como el sueldo): sin descontar ausencias.
@@ -148,7 +152,7 @@ async function contextoDelMes(trabajador, anio, mes) {
         anio, mes, fechaIngreso: trabajador.fecha_ingreso, fechaTermino: trabajador.fecha_termino ?? null,
         resumen: { dias_inasistencia: 0, dias_licencia_medica: 0, dias_permiso_sin_goce: 0 }
     })
-    return { libro, jornada, topeHoras: topeDelMes(jornada.horas_mensuales ?? 180, diasPagados) }
+    return { libro, jornada, topeHoras: topeDelMes(jornada.horas_mensuales ?? 180, diasPagados), conduce }
 }
 
 function datosDelTurno(entrada) {
@@ -201,7 +205,8 @@ async function validarTurno(trabajador, datos, idActual = null, contexto = null)
     await exigirPeriodoAbierto(trabajador.empresa_id, datos.fecha)
     const anio = Number(datos.fecha.slice(0, 4))
     const mes = Number(datos.fecha.slice(5, 7))
-    const { libro, jornada } = contexto ?? await contextoDelMes(trabajador, anio, mes)
+    const delMes = contexto ?? await contextoDelMes(trabajador, anio, mes)
+    const { libro, jornada } = delMes
     const motivo = motivoParaNoRegistrar(libro, jornada, datos.fecha)
     if (motivo) {
         throw new ConflictError(motivo)
@@ -214,7 +219,8 @@ async function validarTurno(trabajador, datos, idActual = null, contexto = null)
             throw new ValidationError(`El tipo de espera «${tipo.nombre}» está desactivado`)
         }
     }
-    const calculo = calcularTurno(datos, tipos)
+    const conduce = delMes.conduce ?? null
+    const calculo = calcularTurno(datos, tipos, { conduce })
     if (calculo.errores.length > 0) {
         throw new ValidationError(calculo.errores.join(". "))
     }
@@ -223,7 +229,7 @@ async function validarTurno(trabajador, datos, idActual = null, contexto = null)
     const vecinos = await TurnoConduccion.findAll({
         where: { trabajador_id: trabajador.id, fecha: { [Op.between]: [sumarDias(datos.fecha, -1), sumarDias(datos.fecha, 1)] }, ...(idActual ? { id: { [Op.ne]: idActual } } : {}) }
     })
-    const { filas } = resumenTurnos({ turnos: [...vecinos.map((v) => v.toJSON()), { ...datos, id: 0, estado_aprobacion: "pendiente" }], tipos, topeHoras: 0 })
+    const { filas } = resumenTurnos({ turnos: [...vecinos.map((v) => v.toJSON()), { ...datos, id: 0, estado_aprobacion: "pendiente" }], tipos, topeHoras: 0, conduce })
     const propia = filas.find((f) => f.turno.id === 0)
     if (propia.calculo.errores.length > 0) {
         throw new ConflictError(propia.calculo.errores.join(". "))
@@ -360,11 +366,11 @@ async function aprobarMes({ trabajador_id, anio, mes }, empresasPermitidas, usua
 
 async function calcularMes(trabajador, anio, mes) {
     const { primerDia, ultimoDia } = rangoDelMes(anio, mes)
-    const { jornada, topeHoras } = await contextoDelMes(trabajador, anio, mes)
+    const { jornada, topeHoras, conduce } = await contextoDelMes(trabajador, anio, mes)
     const tipos = await mapaDeTipos(trabajador.empresa_id)
     const turnos = await TurnoConduccion.findAll({ where: { trabajador_id: trabajador.id, fecha: { [Op.between]: [primerDia, ultimoDia] } } })
     const anterior = await TurnoConduccion.findOne({ where: { trabajador_id: trabajador.id, fecha: { [Op.lt]: primerDia } }, order: [["fecha", "DESC"], ["hora_inicio", "DESC"]] })
-    const calculo = resumenTurnos({ turnos: turnos.map((t) => t.toJSON()), tipos, topeHoras, anterior: anterior ? anterior.toJSON() : null })
+    const calculo = resumenTurnos({ turnos: turnos.map((t) => t.toJSON()), tipos, topeHoras, anterior: anterior ? anterior.toJSON() : null, conduce })
     return { ...calculo, jornada, topeHoras, tipos: [...tipos.values()] }
 }
 

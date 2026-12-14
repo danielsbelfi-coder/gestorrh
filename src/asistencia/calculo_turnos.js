@@ -69,7 +69,8 @@ function valorizarPausa(minutos, tipo) {
 // Calcula un turno. tipos: Map id → tipo de espera.
 // Devuelve { inicio, fin (minutos desde la medianoche del día del turno), minutosTotales, minutosJornada,
 // minutosNoImputables, pausas (con detalle), monto, minutosCompensatorios, errores, alertas }.
-function calcularTurno(turno, tipos) {
+// Paquete CT: conduce === false (cargo que no conduce: auxiliar) omite la alerta de conducción continua.
+function calcularTurno(turno, tipos, { conduce = null } = {}) {
     const errores = []
     const alertas = []
     const inicio = minutosDe(turno.hora_inicio)
@@ -149,7 +150,7 @@ function calcularTurno(turno, tipos) {
     }
     continuo += Math.max(0, fin - cursor)
     maximoContinuo = Math.max(maximoContinuo, continuo)
-    if (maximoContinuo > MAXIMO_CONTINUO) {
+    if (maximoContinuo > MAXIMO_CONTINUO && conduce !== false) {
         alertas.push(`${horasTexto(maximoContinuo)} de conducción continua: el art. 25 permite hasta 5 horas, seguidas de un descanso de al menos 2 horas`)
     }
 
@@ -182,11 +183,11 @@ function topeDelMes(horasMensuales, diasContrato) {
 // turnos: [{ id, fecha, hora_inicio, hora_fin, pausas, estado_aprobacion }]; anterior: el último turno antes del mes
 // (para revisar el descanso con el primero); topeHoras: tope del mes en horas.
 // El resumen suma solo los turnos aprobados.
-function resumenTurnos({ turnos, tipos, topeHoras, anterior = null }) {
+function resumenTurnos({ turnos, tipos, topeHoras, anterior = null, conduce = null }) {
     const ordenados = [...turnos].sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)) || minutosDe(a.hora_inicio) - minutosDe(b.hora_inicio))
-    let previo = anterior ? { turno: anterior, calculo: calcularTurno(anterior, tipos) } : null
+    let previo = anterior ? { turno: anterior, calculo: calcularTurno(anterior, tipos, { conduce }) } : null
     const filas = ordenados.map((turno) => {
-        const calculo = calcularTurno(turno, tipos)
+        const calculo = calcularTurno(turno, tipos, { conduce })
         if (previo && calculo.errores.length === 0 && previo.calculo.errores.length === 0) {
             const finPrevio = minutosAbsolutos(previo.turno.fecha, previo.calculo.fin)
             const inicioActual = minutosAbsolutos(turno.fecha, calculo.inicio)

@@ -126,7 +126,7 @@ async function importarGps(datos, empresasPermitidas, usuarioId) {
             observaciones: `Importado del GPS (${t.conducciones} conducción${t.conducciones > 1 ? "es" : ""})`,
             pausas: tipoPausa === null ? [] : t.pausas.map((p) => ({ tipo_espera_id: tipoPausa.id, inicio: p.inicio, fin: p.fin, causa: "Pausa entre conducciones (GPS)" }))
         }))
-        fila.alertas = armados.filter((d) => calcularTurno(d, tipos).alertas.length > 0).length
+        fila.alertas = armados.filter((d) => calcularTurno(d, tipos, { conduce: contexto.conduce }).alertas.length > 0).length
         // Vista previa: los días que el libro no permite (fuera de contrato, licencia, falta, vacaciones...).
         const noPermitidos = armados
             .map((d) => ({ fecha: d.fecha, hora_inicio: d.hora_inicio, hora_fin: d.hora_fin, motivo: turnosServicio.motivoParaNoRegistrar(contexto.libro, contexto.jornada, d.fecha) }))

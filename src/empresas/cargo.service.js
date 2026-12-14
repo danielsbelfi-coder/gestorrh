@@ -3,6 +3,14 @@ const { Op } = require("sequelize")
 const { ConflictError, NotFoundError } = require("../shared/errors.js")
 const { exigirRol, PERMISOS } = require("../shared/permisos.js")
 
+// Paquete CT: «¿Conduce vehículos?» del cargo: true (chofer), false (no conduce: auxiliar u otro) o null (sin indicar).
+function conConduce(datos) {
+    if (!datos || !("conduce" in datos)) return datos
+    const v = datos.conduce
+    const conduce = v === true || v === "true" || v === "si" ? true : v === false || v === "false" || v === "no" ? false : null
+    return { ...datos, conduce }
+}
+
 async function crearCargo(datos, empresasPermitidas, usuarioId) {
     try {
 
@@ -12,12 +20,13 @@ async function crearCargo(datos, empresasPermitidas, usuarioId) {
 
         await exigirRol(usuarioId, Number(datos.empresa_id), PERMISOS.GESTIONAR_FICHAS)
 
-        return await Cargo.create(datos, {
+        return await Cargo.create(conConduce(datos), {
             fields: [
                 "empresa_id",
                 "nombre",
                 "departamento_id",
-                "descripcion"
+                "descripcion",
+                "conduce"
             ]
         })
     } catch (error) {
@@ -51,8 +60,8 @@ async function actualizarCargo(id, datos, empresasPermitidas, usuarioId) {
 
     await exigirRol(usuarioId, cargo.empresa_id, PERMISOS.GESTIONAR_CARGOS)
 
-    const actualizar = await cargo.update(datos, {
-        fields: ["departamento_id", "nombre", "descripcion", "estado"]
+    const actualizar = await cargo.update(conConduce(datos), {
+        fields: ["departamento_id", "nombre", "descripcion", "estado", "conduce"]
     })
 
     return actualizar

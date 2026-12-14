@@ -456,6 +456,8 @@ async function documentoContrato(id, empresasPermitidas) {
                 .sort((a, b) => contrato.jornadas_alternativas.map(Number).indexOf(a.id) - contrato.jornadas_alternativas.map(Number).indexOf(b.id))
             : [],
         diasAvisoTurnos: empresa.dias_aviso_turnos ?? 7,
+        // Paquete CT: el cargo dice si conduce (cláusula del art. 25).
+        conduce: contrato.Cargo?.conduce ?? null,
         trabajador: contrato.Trabajador,
         afp: persona.Afp,
         isapre: persona.Isapre,

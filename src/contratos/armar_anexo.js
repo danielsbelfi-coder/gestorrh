@@ -15,7 +15,8 @@ const nombreComuna = (codigo) => (codigo && COMUNAS[codigo] ? COMUNAS[codigo].no
 const miles = (monto) => Math.round(Number(monto)).toLocaleString("es-CL")
 
 // Cláusula de la modificación según el campo.
-function textoModificacion(anexo, jornadaNueva, empresa = null) {
+// Paquete CT: conduce = si el cargo conduce vehículos (para la cláusula del art. 25).
+function textoModificacion(anexo, jornadaNueva, empresa = null, conduce = null) {
     const desde = `a contar del ${fechaEnTexto(anexo.fecha_vigencia)}`
     const nuevo = anexo.valor_nuevo
     switch (anexo.campo_modificado) {
@@ -43,11 +44,11 @@ function textoModificacion(anexo, jornadaNueva, empresa = null) {
         case "jornada_id":
             if (jornadaNueva?.dias && (jornadaNueva.tipo ?? "semanal") !== "semanal") {
                 // Cambio a una jornada por ciclo: la cláusula completa con su base legal.
-                const clausula = clausulaDistribucion(jornadaNueva, jornadaNueva.horas_semanales)
+                const clausula = clausulaDistribucion(jornadaNueva, jornadaNueva.horas_semanales, { conduce })
                 return `Las partes acuerdan que, ${desde}, ${clausula.charAt(0).toLowerCase()}${clausula.slice(1)}`
             }
             if (jornadaNueva?.dias) {
-                const clausula = clausulaDistribucion(jornadaNueva, jornadaNueva.horas_semanales)
+                const clausula = clausulaDistribucion(jornadaNueva, jornadaNueva.horas_semanales, { conduce })
                 return `Las partes acuerdan que, ${desde}, ${clausula.charAt(0).toLowerCase()}${clausula.slice(1)}`
             }
             return `Las partes acuerdan modificar, ${desde}, la distribución de la jornada ordinaria de trabajo.`
@@ -77,7 +78,7 @@ function textoModificacion(anexo, jornadaNueva, empresa = null) {
     }
 }
 
-function armarAnexo({ anexo, contrato, tipoOriginal, persona, empresa, cargo, jornadaNueva = null }) {
+function armarAnexo({ anexo, contrato, tipoOriginal, persona, empresa, cargo, jornadaNueva = null, conduce = null }) {
     const nombre = [persona.nombres, persona.apellido_paterno, persona.apellido_materno].filter(Boolean).join(" ")
     const rutTrabajador = formatearRut(persona.rut, persona.dv)
     const rutEmpresa = formatearRut(empresa.rut, empresa.dv)
@@ -91,7 +92,7 @@ function armarAnexo({ anexo, contrato, tipoOriginal, persona, empresa, cargo, jo
 
     const clausulas = [
         `Las partes celebraron con fecha ${fechaEnTexto(contrato.fecha_inicio)} un contrato de trabajo ${TIPOS[tipoOriginal] ?? ""}, en virtud del cual el TRABAJADOR se desempeña como ${cargo.toUpperCase()}.`.replace("  ", " "),
-        textoModificacion(anexo, jornadaNueva, empresa),
+        textoModificacion(anexo, jornadaNueva, empresa, conduce),
         "En todo lo no modificado por el presente anexo, rige íntegramente el contrato de trabajo individual y sus anexos anteriores, los que se entienden formar un solo todo con este instrumento.",
         "El presente anexo se firma en dos ejemplares de igual tenor y fecha, quedando uno en poder de cada parte."
     ]
