@@ -15,7 +15,10 @@ const sequelize = new Sequelize(
         port: process.env.DB_PORT || 5432,
         dialect: process.env.DB_DIALECT,
         dialectOptions: opcionesSsl,
-        logging: false
+        logging: false,
+        // Paquete CS: hasta 10 conexiones a la vez (antes 5, el valor por omisión), para las pantallas que calculan
+        // varios trabajadores en paralelo.
+        pool: { max: Number(process.env.DB_POOL_MAX ?? 10), min: 0, acquire: 60000, idle: 10000 }
     }
 
 )

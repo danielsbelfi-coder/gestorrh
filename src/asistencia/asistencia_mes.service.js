@@ -50,7 +50,8 @@ function totalesDe(celdas) {
     }
 }
 
-async function mesAsistencia({ empresa_id, anio, mes }, empresasPermitidas) {
+// Paquete CS: con ?trabajador_id= devuelve solo esa fila (la pantalla la usa para refrescar tras un movimiento).
+async function mesAsistencia({ empresa_id, anio, mes, trabajador_id }, empresasPermitidas) {
     const empresaId = Number(empresa_id)
     if (!Number.isInteger(empresaId) || !empresasPermitidas.includes(empresaId)) throw new NotFoundError("Empresa no encontrada")
     const m = exigirMes(anio, mes)
@@ -68,22 +69,30 @@ async function mesAsistencia({ empresa_id, anio, mes }, empresasPermitidas) {
             empresa_id: empresaId,
             estado: { [Op.ne]: "postulante" },
             fecha_ingreso: { [Op.lte]: ultimoDia },
-            [Op.or]: [{ fecha_termino: null }, { fecha_termino: { [Op.gte]: primerDia } }]
+            [Op.or]: [{ fecha_termino: null }, { fecha_termino: { [Op.gte]: primerDia } }],
+            ...(trabajador_id !== undefined && trabajador_id !== "" ? { id: Number(trabajador_id) || 0 } : {})
         },
         include: [Persona]
     })
-    const centros = await centrosDelPeriodo({ empresa_id: empresaId, anio: m.anio, mes: m.mes }, trabajadores.map((t) => t.id))
-    const cargos = new Map((await Cargo.findAll({ where: { empresa_id: empresaId }, attributes: ["id", "nombre"] })).map((c) => [c.id, c.nombre]))
-
+    // Paquete CS: las consultas generales del mes van en paralelo (en serie se suma la demora de cada viaje a la base).
+    const ids = trabajadores.map((t) => t.id)
+    const [centros, listaCargos, periodo] = await Promise.all([
+        centrosDelPeriodo({ empresa_id: empresaId, anio: m.anio, mes: m.mes }, ids),
+        Cargo.findAll({ where: { empresa_id: empresaId }, attributes: ["id", "nombre"] }),
+        PeriodoRemuneracion.findOne({ where: { empresa_id: empresaId, anio: m.anio, mes: m.mes } })
+    ])
+    const cargos = new Map(listaCargos.map((c) => [c.id, c.nombre]))
     // Paquete CK: el cierre del mes de cada trabajador es su resumen aprobado del periodo.
-    const periodo = await PeriodoRemuneracion.findOne({ where: { empresa_id: empresaId, anio: m.anio, mes: m.mes } })
-    const resumenes = periodo === null ? new Map() : new Map((await ResumenAsistencia.findAll({
-        where: { periodo_id: periodo.id, trabajador_id: trabajadores.map((t) => t.id) },
-        attributes: ["trabajador_id", "estado", "fecha_aprobacion"]
-    })).map((r) => [r.trabajador_id, r]))
+    // Paquete CP: horas extra del mes en Variables (pendientes de aprobar y aprobadas), para el panel del cierre.
+    const [listaResumenes, horasExtra] = periodo === null ? [[], null] : await Promise.all([
+        ResumenAsistencia.findAll({ where: { periodo_id: periodo.id, trabajador_id: ids }, attributes: ["trabajador_id", "estado", "fecha_aprobacion"] }),
+        require("../remuneraciones/variable_periodo.service.js").horasExtraDelPeriodo(periodo.id, ids)
+    ])
+    const resumenes = new Map(listaResumenes.map((r) => [r.trabajador_id, r]))
 
-    const filas = []
-    for (const t of trabajadores) {
+    // Paquete CS: hasta 8 trabajadores a la vez (cada libro son ~10 consultas; en serie se suma la demora de cada una).
+    const { enParalelo } = require("../shared/en_paralelo.js")
+    const filas = await enParalelo(trabajadores, 8, async (t) => {
         const libro = await libroDelTrabajador(t, m.anio, m.mes, undefined, { conSemanas: false })
         const celdas = libro.dias.map(celdaDelDia)
         // Art. 25: los días que se pueden programar como trabajo o descanso (también los feriados).
@@ -93,7 +102,7 @@ async function mesAsistencia({ empresa_id, anio, mes }, empresasPermitidas) {
         }
         const jornadas = [...new Set((libro.tramos ?? []).map((tr) => tr.nombre).filter(Boolean))]
         const centro = centros.get(t.id)
-        filas.push({
+        return {
             trabajador_id: t.id,
             nombre: nombreDe(t.Persona),
             rut: `${t.Persona.rut}-${t.Persona.dv}`,
@@ -105,8 +114,8 @@ async function mesAsistencia({ empresa_id, anio, mes }, empresasPermitidas) {
             totales: totalesDe(celdas),
             cerrado: resumenes.get(t.id)?.estado === "aprobado",
             fecha_cierre: resumenes.get(t.id)?.estado === "aprobado" ? resumenes.get(t.id).fecha_aprobacion : null
-        })
-    }
+        }
+    })
     filas.sort((a, b) => a.nombre.localeCompare(b.nombre, "es"))
     const DIAS_CORTOS = ["", "lu", "ma", "mi", "ju", "vi", "sá", "do"]
     const dias = Array.from({ length: ultimo }, (_, i) => {
@@ -114,9 +123,6 @@ async function mesAsistencia({ empresa_id, anio, mes }, empresasPermitidas) {
         const diaSemana = new Date(`${fecha}T00:00:00Z`).getUTCDay() || 7
         return { fecha, dia: i + 1, diaSemana, corto: DIAS_CORTOS[diaSemana] }
     })
-    // Paquete CP: horas extra del mes en Variables (pendientes de aprobar y aprobadas), para el panel del cierre.
-    const horasExtra = periodo === null ? null
-        : await require("../remuneraciones/variable_periodo.service.js").horasExtraDelPeriodo(periodo.id, trabajadores.map((t) => t.id))
     return { empresa_id: empresaId, anio: m.anio, mes: m.mes, periodo: periodo ? { id: periodo.id, estado: periodo.estado } : null, horas_extra: horasExtra, dias, trabajadores: filas }
 }
 

@@ -316,13 +316,29 @@ document.addEventListener("keydown", (evento) => { if (evento.key === "Escape" &
 
 // ---------- Acciones ----------
 
-async function ejecutar(promesa, exito) {
+// Paquete CS: tras un movimiento de un trabajador se recarga solo su fila (recargar todo el mes es lo lento).
+async function recargarFila(trabajadorId) {
+    const { anio, mes } = mesElegido()
+    const r = await llamarApi(`/api/asistencia-mes?empresa_id=${empresaActual()}&anio=${anio}&mes=${mes}&trabajador_id=${trabajadorId}`)
+    const nueva = r.status === 200 ? r.datos.trabajadores[0] : null
+    const indice = datos?.trabajadores.findIndex((t) => t.trabajador_id === trabajadorId) ?? -1
+    if (!nueva || indice < 0) {
+        await cargar()
+        return
+    }
+    datos.trabajadores[indice] = nueva
+    cerrarSeleccion()
+    dibujar()
+}
+
+async function ejecutar(promesa, exito, trabajadorId = null) {
     const resultado = await promesa
     if (resultado.status >= 300) {
         mensaje("error", resultado.datos?.error ?? "No se pudo completar la acción")
         return false
     }
-    await cargar()
+    if (trabajadorId) await recargarFila(trabajadorId)
+    else await cargar()
     mensaje("info", typeof exito === "function" ? exito(resultado.datos) : exito)
     return true
 }
@@ -341,7 +357,7 @@ async function registrarRango(tipo) {
     }
     const nombres = { inasistencia: "Falla registrada", permiso_con_goce: "Permiso con goce registrado", permiso_sin_goce: "Permiso sin goce registrado" }
     await ejecutar(llamarApi("/api/asistencias/rango", { method: "POST", body: JSON.stringify({ trabajador_id: t.trabajador_id, desde: dias[0].fecha, hasta: dias[dias.length - 1].fecha, tipo }) }),
-        (r) => `${nombres[tipo]} para ${t.nombre}: ${r?.registradas ?? "los"} día(s)${r?.omitidos?.length ? `; ${r.omitidos.length} día(s) de descanso o feriado no se marcaron` : ""}.${r?.estado_aprobacion === "aprobada" ? (tipo === "inasistencia" ? " Queda aprobada." : " Queda aprobado.") : " Queda pendiente de aprobación de la jefatura."}`)
+        (r) => `${nombres[tipo]} para ${t.nombre}: ${r?.registradas ?? "los"} día(s)${r?.omitidos?.length ? `; ${r.omitidos.length} día(s) de descanso o feriado no se marcaron` : ""}.${r?.estado_aprobacion === "aprobada" ? (tipo === "inasistencia" ? " Queda aprobada." : " Queda aprobado.") : " Queda pendiente de aprobación de la jefatura."}`, t.trabajador_id)
 }
 
 async function quitar() {
@@ -367,11 +383,14 @@ async function quitar() {
         return
     }
     if (!confirm(`¿Quitar ${conMarca.length} registro(s) de ${t.nombre}?`)) return
-    for (const d of conMarca) {
-        const r = await llamarApi(`/api/asistencias/${d.marca.id}`, { method: "DELETE" })
-        if (r.status >= 300) { mensaje("error", `${fechaDiaMes(d.fecha)}: ${r.datos?.error ?? "no se pudo quitar"}`); await cargar(); return }
+    // Paquete CS: se quitan todas a la vez (una tras otra se suma la demora de cada una).
+    const resultados = await Promise.all(conMarca.map((d) => llamarApi(`/api/asistencias/${d.marca.id}`, { method: "DELETE" }).then((r) => ({ d, r }))))
+    const fallidos = resultados.filter(({ r }) => r.status >= 300)
+    await recargarFila(t.trabajador_id)
+    if (fallidos.length) {
+        mensaje("error", fallidos.map(({ d, r }) => `${fechaDiaMes(d.fecha)}: ${r.datos?.error ?? "no se pudo quitar"}`).join(" · "))
+        return
     }
-    await cargar()
     mensaje("info", `Se quitaron ${conMarca.length} registro(s) de ${t.nombre}.`)
 }
 
@@ -383,7 +402,7 @@ async function programar(trabaja) {
         return
     }
     await ejecutar(llamarApi("/api/programacion-dias", { method: "PUT", body: JSON.stringify({ empresa_id: empresaActual(), cambios: dias.map((d) => ({ trabajador_id: t.trabajador_id, fecha: d.fecha, trabaja })) }) }),
-        `Programación de ${t.nombre}: ${dias.length} día(s) ${trabaja === true ? "de trabajo" : trabaja === false ? "de descanso" : "sin programar"}.`)
+        `Programación de ${t.nombre}: ${dias.length} día(s) ${trabaja === true ? "de trabajo" : trabaja === false ? "de descanso" : "sin programar"}.`, t.trabajador_id)
 }
 
 document.getElementById("accionesSeleccion").addEventListener("click", async (evento) => {
@@ -413,7 +432,7 @@ document.getElementById("accionesSeleccion").addEventListener("click", async (ev
         if (!confirm(`¿Reabrir la asistencia del mes de ${t.nombre}? Podrás cambiar sus marcas; después hay que volver a cerrarla para liquidar.`)) return
         const { anio, mes } = mesElegido()
         return ejecutar(llamarApi("/api/asistencia-mes/reabrir", { method: "POST", body: JSON.stringify({ empresa_id: empresaActual(), anio, mes, trabajador_id: t.trabajador_id }) }),
-            `Asistencia de ${t.nombre} reabierta.`)
+            `Asistencia de ${t.nombre} reabierta.`, t.trabajador_id)
     }
 })
 
@@ -422,7 +441,7 @@ document.getElementById("formAtraso").addEventListener("submit", async (evento) 
     const t = filaDe(seleccion.trabajadorId)
     const d = diasSeleccionados()[0]
     await ejecutar(llamarApi("/api/asistencias", { method: "POST", body: JSON.stringify({ trabajador_id: t.trabajador_id, fecha: d.fecha, tipo: "atraso", hora_entrada: document.getElementById("horaLlegada").value }) }),
-        (r) => `Atraso registrado para ${t.nombre} el ${fechaDiaMes(d.fecha)}${r?.estado_aprobacion === "aprobada" ? "" : " (pendiente de aprobación)"}.`)
+        (r) => `Atraso registrado para ${t.nombre} el ${fechaDiaMes(d.fecha)}${r?.estado_aprobacion === "aprobada" ? "" : " (pendiente de aprobación)"}.`, t.trabajador_id)
 })
 
 document.getElementById("btnAprobarPendientes").addEventListener("click", async () => {

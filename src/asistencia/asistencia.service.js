@@ -70,7 +70,9 @@ async function exigirAsistenciaAbierta(trabajadorId, empresaId, fecha, transacti
 
 // Valida una marca contra lo esperado ese día según el libro (jornada, feriados, licencias, contrato).
 // Devuelve los datos normalizados.
-async function validarMarca(trabajador, entrada, idActual = null) {
+// Paquete CS: `contexto` = { libro, revisado } evita recalcular el libro del mes en cada día de un rango (y repetir la
+// revisión de periodo y cierre, que el rango ya hizo por mes). Sin contexto, todo como antes.
+async function validarMarca(trabajador, entrada, idActual = null, contexto = null) {
     const datos = {
         fecha: entrada.fecha,
         tipo: entrada.tipo,
@@ -98,10 +100,12 @@ async function validarMarca(trabajador, entrada, idActual = null) {
         datos.recargo_hora_extra = 50
     }
 
-    await exigirPeriodoAbierto(trabajador.empresa_id, datos.fecha)
-    await exigirAsistenciaAbierta(trabajador.id, trabajador.empresa_id, datos.fecha)
+    if (!contexto?.revisado) {
+        await exigirPeriodoAbierto(trabajador.empresa_id, datos.fecha)
+        await exigirAsistenciaAbierta(trabajador.id, trabajador.empresa_id, datos.fecha)
+    }
 
-    const libro = await libroDelTrabajador(trabajador, Number(datos.fecha.slice(0, 4)), Number(datos.fecha.slice(5, 7)))
+    const libro = contexto?.libro ?? await libroDelTrabajador(trabajador, Number(datos.fecha.slice(0, 4)), Number(datos.fecha.slice(5, 7)))
     // Lo esperado según la jornada, antes de aplicar la marca que ya tiene el día (paquete AD: un festivo libre o un
     // descanso compensatorio aprobados cambian lo esperado del día).
     const dia = libro.dias.find((d) => d.fecha === datos.fecha)
@@ -290,6 +294,7 @@ async function crearAsistenciasRango(datos, empresasPermitidas, usuarioId) {
     }
 
     for (const primerDia of new Set(fechas.map((f) => `${f.slice(0, 7)}-01`))) {
+        await exigirPeriodoAbierto(trabajador.empresa_id, primerDia)
         await exigirAsistenciaAbierta(trabajador.id, trabajador.empresa_id, primerDia)
     }
 
@@ -324,7 +329,7 @@ async function crearAsistenciasRango(datos, empresasPermitidas, usuarioId) {
             continue
         }
         try {
-            const marca = await validarMarca(trabajador, { ...datos, fecha })
+            const marca = await validarMarca(trabajador, { ...datos, fecha }, null, { libro: await libroDe(fecha), revisado: true })
             registros.push({ ...marca, trabajador_id: trabajador.id, fuente: datos.fuente || "manual", usuario_registro_id: usuarioId })
         } catch (error) {
             errores.push(`${fechaTexto(fecha)}: ${error.message}`)

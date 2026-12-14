@@ -65,8 +65,26 @@ app.use(express.json({ limit: "1mb" }));
 
 // Para que el hosting compruebe que el servidor está vivo. No requiere sesión ni toca la base de datos.
 // "ip" es la IP con que el servidor ve a quien consulta (la suya propia): sirve para comprobar TRUST_PROXY al desplegar.
-app.get("/api/salud", (req, res) => {
-    res.status(200).json({ estado: "ok", ip: req.ip })
+// Paquete CS: con ?base=1 mide también cuánto demora un viaje a la base de datos (mejor de 5 intentos, en ms): si pasa
+// de unos 10 ms, la app y la base están lejos (regiones distintas) y las pantallas que hacen muchas consultas se ponen lentas.
+app.get("/api/salud", async (req, res) => {
+    const respuesta = { estado: "ok", ip: req.ip }
+    if (req.query.base === "1") {
+        const { sequelize } = require("./shared/database.js")
+        const tiempos = []
+        try {
+            for (let i = 0; i < 5; i++) {
+                const inicio = process.hrtime.bigint()
+                await sequelize.query("SELECT 1")
+                tiempos.push(Number(process.hrtime.bigint() - inicio) / 1e6)
+            }
+            respuesta.base_ms = Math.round(Math.min(...tiempos) * 10) / 10
+            respuesta.base_ms_primera = Math.round(tiempos[0] * 10) / 10
+        } catch {
+            respuesta.base = "sin conexión"
+        }
+    }
+    res.status(200).json(respuesta)
 })
 
 // Las respuestas de la API traen datos de personas: el navegador no debe guardarlas en su caché
