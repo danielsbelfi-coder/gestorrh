@@ -6,6 +6,7 @@ const { fechaEnTexto } = require("../shared/fechas.js")
 const { pesosEnPalabras } = require("../shared/numero_en_palabras.js")
 const { COMUNAS } = require("../shared/comunas_lre.js")
 const { armarAnexo } = require("./armar_anexo.js")
+const { nombreBanco } = require("../shared/bancos.js")
 
 const MAX_CLAUSULAS = 25
 const MAX_TEXTO = 8000
@@ -63,7 +64,7 @@ function valoresDe({ contrato, persona, empresa, cargo, trabajador, fechaAnexo }
         domicilio_trabajador: persona.direccion || null,
         correo_trabajador: persona.email || null,
         telefono_trabajador: persona.telefono || null,
-        banco: persona.banco || null,
+        banco: nombreBanco(persona) || null,
         tipo_cuenta: persona.tipo_cuenta || null,
         numero_cuenta: persona.numero_cuenta || null,
         empresa: empresa.razon_social || null,

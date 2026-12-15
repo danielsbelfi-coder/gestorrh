@@ -26,3 +26,19 @@ test("motivoSinTransferencia: forma de pago y datos incompletos", () => {
     assert.equal(motivoSinTransferencia({ ...completa, forma_pago: "efectivo" }), "Forma de pago: efectivo")
     assert.equal(motivoSinTransferencia({ ...completa, banco_codigo: null, numero_cuenta: " " }), "Faltan datos bancarios: banco, número de cuenta")
 })
+
+// Paquete CV: el banco se muestra desde el código del catálogo (lo que guarda la ficha), no desde el texto antiguo.
+test("nombreBanco: manda el código; el texto antiguo solo si no hay código", () => {
+    const { nombreBanco } = require("../src/shared/bancos.js")
+    assert.equal(nombreBanco({ banco_codigo: "012", banco: null }), "BancoEstado")
+    assert.equal(nombreBanco({ banco_codigo: "037", banco: "Banco de Chile" }), "Banco Santander") // se cambió en la ficha
+    assert.equal(nombreBanco({ banco_codigo: null, banco: "Banco Raro" }), "Banco Raro")
+    assert.equal(nombreBanco({ banco_codigo: null, banco: null }), "")
+    assert.equal(nombreBanco(null), "")
+})
+
+test("nómina de trabajadores: la columna Banco usa el catálogo", () => {
+    const { COLUMNAS } = require("../src/informes/nomina_trabajadores.js")
+    const [, , valor] = COLUMNAS.find(([titulo]) => titulo === "Banco")
+    assert.equal(valor({ persona: { banco_codigo: "016", banco: null } }), "BCI")
+})

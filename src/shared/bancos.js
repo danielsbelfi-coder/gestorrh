@@ -74,4 +74,11 @@ function motivoSinTransferencia(persona) {
     return faltan.length > 0 ? `Faltan datos bancarios: ${faltan.join(", ")}` : null
 }
 
-module.exports = { BANCOS, TIPOS_CUENTA, FORMAS_PAGO, bancoDeTexto, motivoSinTransferencia }
+// Paquete CV: nombre del banco de una persona para mostrarlo (nómina, anexos). Manda el código del catálogo, que es lo
+// que guarda la ficha; el texto antiguo (`banco`, anterior al catálogo) solo si no hay código. Antes se leía solo el
+// texto: quedaba vacío para quien se ingresó por la ficha y mostraba el banco anterior si se había cambiado.
+function nombreBanco(persona) {
+    return BANCOS[persona?.banco_codigo] ?? persona?.banco ?? ""
+}
+
+module.exports = { BANCOS, TIPOS_CUENTA, FORMAS_PAGO, bancoDeTexto, motivoSinTransferencia, nombreBanco }

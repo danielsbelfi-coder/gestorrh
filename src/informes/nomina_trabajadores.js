@@ -1,6 +1,7 @@
 // Paquete BK: nómina de trabajadores (datos de la ficha, sin días trabajados ni montos del mes). Función pura: arma las
 // columnas y las filas de la hoja de cálculo a partir de los datos ya leídos.
 
+const { nombreBanco } = require("../shared/bancos.js")
 const TIPOS_CONTRATO = { indefinido: "Indefinido", plazo_fijo: "Plazo fijo", obra_faena: "Obra o faena" }
 const TIPOS_JORNADA = { completa: "Completa", parcial: "Parcial", excluido_limitacion: "Excluida de limitación (art. 22)" }
 const SISTEMAS = { mensual: "Mensual", diario: "Diario", semanal: "Semanal", hora: "Por hora" }
@@ -80,7 +81,7 @@ const COLUMNAS = [
     ["Plan Isapre (UF)", 10, (f) => (f.prevision?.sistema_salud === "Isapre" && f.prevision.plan_isapre_uf != null ? Number(f.prevision.plan_isapre_uf) : "")],
     ["Código del plan Isapre", 14, (f) => (f.prevision?.sistema_salud === "Isapre" ? f.persona.plan_isapre_codigo ?? "" : "")],
     ["Forma de pago", 13, (f) => FORMAS_PAGO[f.persona.forma_pago] ?? ""],
-    ["Banco", 18, (f) => f.persona.banco ?? ""],
+    ["Banco", 18, (f) => nombreBanco(f.persona)],
     ["Tipo de cuenta", 15, (f) => (f.persona.tipo_cuenta ? f.persona.tipo_cuenta.charAt(0).toUpperCase() + f.persona.tipo_cuenta.slice(1) : "")],
     ["Número de cuenta", 16, (f) => f.persona.numero_cuenta ?? ""],
     ["Contrato firmado", 10, (f) => ESTADOS_FIRMA[f.contrato?.estado_firma] ?? ""],
